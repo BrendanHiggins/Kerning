@@ -1,0 +1,12 @@
+# Bun Configuration for Kerning Studio
+[test]
+timeout = 30000
+
+[run]
+# Auto-detect typescript without compilation step
+
+[install]
+# Fast deterministic resolution
+exact = false
+save = true
+trustedDependencies = ["electron"]

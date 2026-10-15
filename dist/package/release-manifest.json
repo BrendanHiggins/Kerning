@@ -1,0 +1,13 @@
+{
+  "name": "Kerning Studio Desktop",
+  "productName": "Kerning",
+  "version": "0.1.0",
+  "buildDate": "2026-10-15T03:45:56.672Z",
+  "platform": "win32",
+  "architecture": "x64",
+  "runtime": "node",
+  "entrypoint": "dist/electron/main.js",
+  "preload": "dist/electron/preload.js",
+  "cliExecutable": "dist/bun/kerning-cli.js",
+  "artifactsCount": 6
+}

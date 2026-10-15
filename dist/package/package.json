@@ -1,0 +1,11 @@
+{
+  "name": "kerning-desktop",
+  "productName": "Kerning",
+  "version": "0.1.0",
+  "description": "Kerning Desktop Studio — The Easy Book Formatter: Long-form Book Layout & Multi-Format Publishing",
+  "main": "dist/electron/main.js",
+  "icon": "icons/pencil-ruler.png",
+  "author": "Kerning Core Architecture Team",
+  "license": "MIT",
+  "dependencies": {}
+}

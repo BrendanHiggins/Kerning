@@ -1,0 +1,194 @@
+{
+  "id": "book-template-001",
+  "schemaVersion": "1.0.0",
+  "createdAt": "2026-10-11T20:00:00Z",
+  "updatedAt": "2026-10-14T14:57:20.097Z",
+  "metadata": {
+    "title": "Template Title",
+    "subtitle": "Lorem Ipsum Dolor Sit Amet",
+    "authors": [
+      "Brendan Higgins"
+    ],
+    "contributors": [
+      {
+        "name": "Marcus Vance",
+        "role": "editor",
+        "bio": "Senior structural editor for speculative fiction."
+      }
+    ],
+    "publisher": "Kerning Press",
+    "publisherUrl": "https://kerning.example.com",
+    "publicationDate": "2026-10-15",
+    "edition": "First Edition",
+    "language": "en-US",
+    "isbn13Print": "978-1-60309-502-0",
+    "isbn13Ebook": "978-1-60309-503-7",
+    "rights": "Copyright © 2026 Brendan Higgins. All rights reserved.",
+    "description": "Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua.",
+    "genres": [
+      "Fiction",
+      "General"
+    ],
+    "keywords": [
+      "template",
+      "lorem ipsum",
+      "book layout",
+      "typography"
+    ]
+  },
+  "theme": {
+    "name": "Trade Classic Serif",
+    "trim": {
+      "preset": "trade_5.5x8.5",
+      "width": "5.5in",
+      "height": "8.5in",
+      "bleed": "0.125in"
+    },
+    "margins": {
+      "inner": "0.85in",
+      "outer": "0.55in",
+      "top": "0.75in",
+      "bottom": "0.75in"
+    },
+    "typography": {
+      "bodyFont": "'Merriweather', 'Garamond', 'Georgia', serif",
+      "headingFont": "'Cinzel', 'Playfair Display', serif",
+      "decorativeFont": "'Baskerville', serif",
+      "baseFontSize": "10.5pt",
+      "baseLineHeight": 1.45,
+      "textIndent": "1.5em",
+      "justifyText": true,
+      "hyphenation": true,
+      "orphans": 2,
+      "widows": 2
+    },
+    "dropCaps": {
+      "enabled": true,
+      "lines": 3,
+      "font": "'Cinzel', serif",
+      "color": "#1e293b",
+      "paddingRight": "0.12em"
+    },
+    "sceneBreak": {
+      "type": "symbol",
+      "symbol": "❦",
+      "verticalSpace": "1.5em"
+    },
+    "runningHeaders": {
+      "enabled": true,
+      "rectoContent": "chapter_title",
+      "versoContent": "book_title",
+      "showRule": true,
+      "fontSize": "8.5pt",
+      "letterSpacing": "0.12em"
+    },
+    "pageNumbers": {
+      "position": "footer_center",
+      "frontmatterFormat": "roman",
+      "bodyFormat": "arabic",
+      "startOnFirstChapter": true,
+      "suppressOnFirstPageOfSection": true
+    },
+    "customCss": ""
+  },
+  "sections": [
+    {
+      "id": "sec-title-page",
+      "type": "frontmatter",
+      "subType": "title_page",
+      "title": "Title Page",
+      "slug": "title-page",
+      "htmlContent": "<p class=\"center\">Kerning Press &bull; New York &amp; London</p>",
+      "pageBreakBefore": "always",
+      "dropCap": false,
+      "showInToc": false,
+      "showTitleInPrint": true
+    },
+    {
+      "id": "sec-copyright",
+      "type": "frontmatter",
+      "subType": "copyright",
+      "title": "Copyright",
+      "slug": "copyright",
+      "htmlContent": "<p>Template Title &bull; Lorem Ipsum Dolor Sit Amet</p><p>Copyright &copy; 2026 Brendan Higgins. All rights reserved.</p><p>Published by Kerning Press, 45 Bedford Square, London WC1B 3DP.</p><p>First Edition: October 2026</p><p>ISBN 978-1-60309-502-0 (Paperback)<br/>ISBN 978-1-60309-503-7 (EPUB)</p><p>Printed in the United States of America.</p>",
+      "pageBreakBefore": "always",
+      "dropCap": false,
+      "showInToc": false,
+      "showTitleInPrint": false
+    },
+    {
+      "id": "sec-dedication",
+      "type": "frontmatter",
+      "subType": "dedication",
+      "title": "Dedication",
+      "slug": "dedication",
+      "htmlContent": "<div class=\"section-dedication\"><p><em>Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua.</em></p></div>",
+      "pageBreakBefore": "right",
+      "dropCap": false,
+      "showInToc": false,
+      "showTitleInPrint": false
+    },
+    {
+      "id": "sec-epigraph",
+      "type": "frontmatter",
+      "subType": "epigraph",
+      "title": "Epigraph",
+      "slug": "epigraph",
+      "htmlContent": "<blockquote><p>“Sed ut perspiciatis unde omnis iste natus error sit voluptatem accusantium doloremque laudantium, totam rem aperiam.”</p><p style=\"text-align: right;\">&mdash; Cicero, <em>De Finibus Bonorum et Malorum</em></p></blockquote>",
+      "pageBreakBefore": "right",
+      "dropCap": false,
+      "showInToc": false,
+      "showTitleInPrint": false
+    },
+    {
+      "id": "sec-chapter-1",
+      "type": "body",
+      "subType": "chapter",
+      "title": "Chapter 1: Lorem Ipsum",
+      "slug": "chapter-1-lorem-ipsum",
+      "number": 1,
+      "htmlContent": "<div class=\"chapter-opening\"><p>Lorem ipsum dolor sit amet, consectetur adipiscing elit. Vivamus lacinia odio vitae vestibulum vestibulum. Cras venenatis euismod malesuada. Nulla facilisi. Pellentesque habitant morbi tristique senectus et netus et malesuada fames ac turpis egestas. Mauris convallis hendrerit mi sed porta.</p><p>Duis sit amet orci et lectus dictum vehicula a non nisi. Integer vitae leo vel lectus varius sollicitudin at sed sem. Aliquam erat volutpat. Ut aliquam diam ac dictum dictum. Integer porta ipsum non sapien tincidunt venenatis.</p><p>Curabitur arcu erat, accumsan id imperdiet et, porttitor at sem. Proin eget tortor risus. Curabitur aliquet quam id dui posuere blandit. Vivamus magna justo, lacinia eget consectetur sed, convallis at tellus.</p><hr class=\"scene-break\" /><p>Nulla quis lorem ut libero malesuada feugiat. Curabitur non nulla sit amet nisl tempus convallis quis ac lectus. Vivamus suscipit tortor eget felis porttitor volutpat. Mauris blandit aliquet elit, eget tincidunt nibh pulvinar a.</p><p>Pellentesque in ipsum id orci porta dapibus. Sed porttitor lectus nibh. Vestibulum ac diam sit amet quam vehicula elementum sed sit amet dui. Donec sollicitudin molestie malesuada.</p></div>",
+      "pageBreakBefore": "right",
+      "dropCap": true,
+      "showInToc": true,
+      "showTitleInPrint": true
+    },
+    {
+      "id": "sec-chapter-2",
+      "type": "body",
+      "subType": "chapter",
+      "title": "Chapter 2: Dolor Sit Amet",
+      "slug": "chapter-2-dolor-sit-amet",
+      "number": 2,
+      "htmlContent": "<div class=\"chapter-opening\"><p>At vero eos et accusamus et iusto odio dignissimos ducimus qui blanditiis praesentium voluptatum deleniti atque corrupti quos dolores et quas molestias excepturi sint occaecati cupiditate non provident.</p><p>Similique sunt in culpa qui officia deserunt mollitia animi, id est laborum et dolorum fuga. Et harum quidem rerum facilis est et expedita distinctio. Nam libero tempore, cum soluta nobis est eligendi optio cumque nihil impedit quo minus id quod maxime placeat facere possimus.</p><p>Omnis voluptas assumenda est, omnis dolor repellendus. Temporibus autem quibusdam et aut officiis debitis aut rerum necessitatibus saepe eveniet ut et voluptates repudiandae sint et molestiae non recusandae.</p></div>",
+      "pageBreakBefore": "right",
+      "dropCap": true,
+      "showInToc": true,
+      "showTitleInPrint": true
+    },
+    {
+      "id": "sec-acknowledgments",
+      "type": "backmatter",
+      "subType": "acknowledgments",
+      "title": "Acknowledgments",
+      "slug": "acknowledgments",
+      "htmlContent": "<p>Lorem ipsum dolor sit amet, consectetur adipiscing elit. Praesent sapien massa, convallis a pellentesque nec, egestas non nisi. Mauris blandit aliquet elit, eget tincidunt nibh pulvinar a.</p><p>Nulla porttitor accumsan tincidunt. Curabitur arcu erat, accumsan id imperdiet et, porttitor at sem. Vivamus magna justo, lacinia eget consectetur sed, convallis at tellus.</p>",
+      "pageBreakBefore": "always",
+      "dropCap": false,
+      "showInToc": true,
+      "showTitleInPrint": true
+    },
+    {
+      "id": "sec-about-author",
+      "type": "backmatter",
+      "subType": "about_author",
+      "title": "About the Author",
+      "slug": "about-the-author",
+      "htmlContent": "<p>Brendan Higgins is an author and engineer. Lorem ipsum dolor sit amet, consectetur adipiscing elit. Proin eget tortor risus. Vivamus magna justo, lacinia eget consectetur sed, convallis at tellus.</p><p>Vestibulum ante ipsum primis in faucibus orci luctus et ultrices posuere cubilia curae; Donec velit neque, auctor sit amet aliquam vel, ullamcorper sit amet ligula.</p>",
+      "pageBreakBefore": "always",
+      "dropCap": false,
+      "showInToc": true,
+      "showTitleInPrint": true
+    }
+  ]
+}

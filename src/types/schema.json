@@ -1,0 +1,196 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "FolioForge BookProject Schema",
+  "description": "Standardized schema for long-form book publication projects in FolioForge",
+  "type": "object",
+  "required": [
+    "id",
+    "schemaVersion",
+    "createdAt",
+    "updatedAt",
+    "metadata",
+    "theme",
+    "sections"
+  ],
+  "properties": {
+    "id": { "type": "string" },
+    "schemaVersion": { "type": "string", "enum": ["1.0.0"] },
+    "createdAt": { "type": "string", "format": "date-time" },
+    "updatedAt": { "type": "string", "format": "date-time" },
+    "metadata": {
+      "type": "object",
+      "required": ["title", "authors", "language"],
+      "properties": {
+        "title": { "type": "string", "minLength": 1 },
+        "subtitle": { "type": "string" },
+        "series": {
+          "type": "object",
+          "required": ["name"],
+          "properties": {
+            "name": { "type": "string" },
+            "volume": { "type": ["string", "number"] }
+          }
+        },
+        "authors": {
+          "type": "array",
+          "items": { "type": "string" },
+          "minItems": 1
+        },
+        "contributors": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["name", "role"],
+            "properties": {
+              "name": { "type": "string" },
+              "role": {
+                "type": "string",
+                "enum": ["author", "editor", "translator", "illustrator", "cover_designer", "typesetter"]
+              },
+              "bio": { "type": "string" },
+              "email": { "type": "string" },
+              "website": { "type": "string" }
+            }
+          }
+        },
+        "publisher": { "type": "string" },
+        "publisherUrl": { "type": "string" },
+        "publicationDate": { "type": "string" },
+        "edition": { "type": "string" },
+        "language": { "type": "string", "default": "en-US" },
+        "isbn13Print": { "type": "string" },
+        "isbn13Ebook": { "type": "string" },
+        "asin": { "type": "string" },
+        "rights": { "type": "string" },
+        "description": { "type": "string" },
+        "genres": { "type": "array", "items": { "type": "string" } },
+        "keywords": { "type": "array", "items": { "type": "string" } },
+        "coverImage": { "type": "string" }
+      }
+    },
+    "theme": {
+      "type": "object",
+      "required": ["name", "trim", "margins", "typography", "dropCaps", "sceneBreak", "runningHeaders", "pageNumbers"],
+      "properties": {
+        "name": { "type": "string" },
+        "trim": {
+          "type": "object",
+          "required": ["preset", "width", "height"],
+          "properties": {
+            "preset": {
+              "type": "string",
+              "enum": ["digest_5x8", "trade_5.5x8.5", "us_trade_6x9", "mass_market_4.25x6.87", "a5", "royal_6.14x9.21", "custom"]
+            },
+            "width": { "type": "string" },
+            "height": { "type": "string" },
+            "bleed": { "type": "string" }
+          }
+        },
+        "margins": {
+          "type": "object",
+          "required": ["inner", "outer", "top", "bottom"],
+          "properties": {
+            "inner": { "type": "string" },
+            "outer": { "type": "string" },
+            "top": { "type": "string" },
+            "bottom": { "type": "string" }
+          }
+        },
+        "typography": {
+          "type": "object",
+          "required": ["bodyFont", "headingFont", "baseFontSize", "baseLineHeight", "textIndent", "justifyText", "hyphenation"],
+          "properties": {
+            "bodyFont": { "type": "string" },
+            "headingFont": { "type": "string" },
+            "decorativeFont": { "type": "string" },
+            "baseFontSize": { "type": "string" },
+            "baseLineHeight": { "type": "number" },
+            "textIndent": { "type": "string" },
+            "justifyText": { "type": "boolean" },
+            "hyphenation": { "type": "boolean" },
+            "orphans": { "type": "integer", "minimum": 1 },
+            "widows": { "type": "integer", "minimum": 1 }
+          }
+        },
+        "dropCaps": {
+          "type": "object",
+          "required": ["enabled", "lines"],
+          "properties": {
+            "enabled": { "type": "boolean" },
+            "style": { "type": "string", "enum": ["classic", "inline_bold"] },
+            "lines": { "type": "integer", "minimum": 2, "maximum": 5 },
+            "font": { "type": "string" },
+            "color": { "type": "string" },
+            "paddingRight": { "type": "string" }
+          }
+        },
+        "sceneBreak": {
+          "type": "object",
+          "required": ["type"],
+          "properties": {
+            "type": { "type": "string", "enum": ["symbol", "image", "space"] },
+            "symbol": { "type": "string" },
+            "imageUrl": { "type": "string" },
+            "verticalSpace": { "type": "string" }
+          }
+        },
+        "runningHeaders": {
+          "type": "object",
+          "required": ["enabled", "rectoContent", "versoContent", "showRule"],
+          "properties": {
+            "enabled": { "type": "boolean" },
+            "rectoContent": { "type": "string", "enum": ["chapter_title", "book_title", "author_name", "custom", "none"] },
+            "rectoCustomText": { "type": "string" },
+            "versoContent": { "type": "string", "enum": ["book_title", "author_name", "chapter_title", "custom", "none"] },
+            "versoCustomText": { "type": "string" },
+            "showRule": { "type": "boolean" },
+            "font": { "type": "string" },
+            "fontSize": { "type": "string" },
+            "letterSpacing": { "type": "string" }
+          }
+        },
+        "pageNumbers": {
+          "type": "object",
+          "required": ["position", "frontmatterFormat", "bodyFormat", "startOnFirstChapter", "suppressOnFirstPageOfSection"],
+          "properties": {
+            "position": { "type": "string", "enum": ["header_outer", "footer_center", "footer_outer", "header_top_right"] },
+            "frontmatterFormat": { "type": "string", "enum": ["roman", "arabic", "none"] },
+            "bodyFormat": { "type": "string", "enum": ["arabic"] },
+            "startOnFirstChapter": { "type": "boolean" },
+            "suppressOnFirstPageOfSection": { "type": "boolean" }
+          }
+        },
+        "customCss": { "type": "string" }
+      }
+    },
+    "sections": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "type", "subType", "title", "htmlContent"],
+        "properties": {
+          "id": { "type": "string" },
+          "type": { "type": "string", "enum": ["frontmatter", "body", "backmatter"] },
+          "subType": {
+            "type": "string",
+            "enum": [
+              "half_title", "title_page", "copyright", "dedication", "epigraph", "table_of_contents", "foreword", "preface", "prologue",
+              "part_banner", "chapter", "subchapter", "epilogue",
+              "acknowledgments", "about_author", "afterword", "appendix", "glossary", "colophon"
+            ]
+          },
+          "title": { "type": "string" },
+          "subtitle": { "type": "string" },
+          "slug": { "type": "string" },
+          "number": { "type": "integer" },
+          "htmlContent": { "type": "string" },
+          "markdownContent": { "type": "string" },
+          "pageBreakBefore": { "type": "string", "enum": ["auto", "always", "right", "left"] },
+          "dropCap": { "type": "boolean" },
+          "showInToc": { "type": "boolean" },
+          "showTitleInPrint": { "type": "boolean" }
+        }
+      }
+    }
+  }
+}

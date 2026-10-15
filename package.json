@@ -1,0 +1,75 @@
+{
+  "name": "kerning",
+  "productName": "Kerning",
+  "version": "0.1.0",
+  "description": "Kerning — The Easy Book Formatter: Long-form book layout and multi-format publishing studio",
+  "main": "dist/electron/main.js",
+  "module": "dist/src/index.js",
+  "types": "dist/src/index.d.ts",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/src/index.d.ts",
+      "import": "./dist/src/index.js",
+      "default": "./dist/src/index.js"
+    },
+    "./electron": {
+      "import": "./dist/electron/main.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "bin": {
+    "kerning": "dist/cli/kerning-cli.js",
+    "folioforge": "dist/cli/kerning-cli.js"
+  },
+  "scripts": {
+    "dev": "bun run scripts/dev.ts",
+    "bun:dev": "bun run scripts/dev.ts",
+    "dev:web": "bun run scripts/dev.ts --web",
+    "start": "node scripts/run-electron.js",
+    "desktop": "node scripts/build-bun.js && node scripts/run-electron.js",
+    "electron": "electron .",
+    "electron:dev": "tsc && node scripts/run-electron.js",
+    "build": "tsc",
+    "build:bun": "bun run scripts/build-bun.ts",
+    "bun:build": "bun run scripts/build-bun.ts",
+    "bun:start": "bun run scripts/run-electron.ts",
+    "bun:desktop": "bun run scripts/build-bun.ts && bun run scripts/run-electron.ts",
+    "bun:compile-cli": "bun build ./cli/kerning-cli.ts --compile --outfile dist/bin/kerning",
+    "bun:test": "bun run tests/run-tests.js",
+    "package": "node scripts/package-electron.js",
+    "package:bun": "bun run scripts/package-electron.ts",
+    "watch": "tsc --watch",
+    "test": "node tests/run-tests.js",
+    "cli:build-sample": "node dist/cli/kerning-cli.js build src/sample/sample-project.json --out output",
+    "cli:build-md": "node dist/cli/kerning-cli.js build src/sample/sample-novel.md --out output"
+  },
+  "keywords": [
+    "book-layout",
+    "electron",
+    "bun",
+    "desktop-app",
+    "epub",
+    "epub3",
+    "pdf",
+    "css-paged-media",
+    "pagedjs",
+    "publishing",
+    "typography",
+    "novel"
+  ],
+  "author": "Kerning Core Architecture Team",
+  "license": "MIT",
+  "devDependencies": {
+    "@types/node": "^20.11.0",
+    "bun-types": "^1.1.0",
+    "electron": "^30.0.0",
+    "typescript": "^5.3.3"
+  },
+  "optionalDependencies": {
+    "puppeteer": "^22.0.0"
+  },
+  "trustedDependencies": [
+    "electron"
+  ]
+}

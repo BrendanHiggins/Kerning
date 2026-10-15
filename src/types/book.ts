@@ -1,0 +1,193 @@
+/**
+ * FolioForge - Core Document Model & TypeScript Definitions
+ * 
+ * Standardized data schemas for long-form book publication,
+ * covering metadata, micro-typographic styling themes, and section models.
+ */
+
+export type TrimPreset =
+  | 'digest_5x8'
+  | 'trade_5.5x8.5'
+  | 'us_trade_6x9'
+  | 'mass_market_4.25x6.87'
+  | 'a5'
+  | 'royal_6.14x9.21'
+  | 'custom';
+
+export type SectionType = 'frontmatter' | 'body' | 'backmatter';
+
+export type SectionSubType =
+  // Front Matter
+  | 'half_title'
+  | 'title_page'
+  | 'copyright'
+  | 'dedication'
+  | 'epigraph'
+  | 'table_of_contents'
+  | 'foreword'
+  | 'preface'
+  | 'prologue'
+  // Body Matter
+  | 'part_banner'
+  | 'chapter'
+  | 'subchapter'
+  | 'epilogue'
+  // Back Matter
+  | 'acknowledgments'
+  | 'about_author'
+  | 'afterword'
+  | 'appendix'
+  | 'glossary'
+  | 'colophon';
+
+export type PageBreakRule = 'auto' | 'always' | 'right' | 'left';
+
+export interface Contributor {
+  name: string;
+  role: 'author' | 'editor' | 'translator' | 'illustrator' | 'cover_designer' | 'typesetter';
+  bio?: string;
+  email?: string;
+  website?: string;
+}
+
+export interface BookMetadata {
+  title: string;
+  subtitle?: string;
+  series?: {
+    name: string;
+    volume?: number | string;
+  };
+  authors: string[];
+  contributors?: Contributor[];
+  publisher?: string;
+  publisherUrl?: string;
+  publicationDate?: string; // YYYY-MM-DD
+  edition?: string;
+  language: string; // BCP 47 language code (e.g. 'en-US')
+  isbn13Print?: string;
+  isbn13Ebook?: string;
+  asin?: string;
+  rights?: string; // e.g., "Copyright © 2026 Jane Doe. All rights reserved."
+  description?: string; // Synopsis / book description
+  genres?: string[];
+  keywords?: string[];
+  coverImage?: string; // Data URL or relative image file path
+}
+
+export interface TrimDimensions {
+  preset: TrimPreset;
+  width: string;  // e.g. "5.5in" or "139.7mm"
+  height: string; // e.g. "8.5in" or "215.9mm"
+  bleed?: string; // e.g. "0.125in" or "3.175mm"
+}
+
+export interface MarginSettings {
+  inner: string;  // Gutter margin (spine-side, e.g. "0.85in")
+  outer: string;  // Edge margin (face-side, e.g. "0.55in")
+  top: string;    // Top margin including header zone (e.g. "0.75in")
+  bottom: string; // Bottom margin including footer zone (e.g. "0.75in")
+}
+
+export interface CustomFontDefinition {
+  name: string;        // Font family name, e.g. "Orbitron"
+  role?: 'body' | 'heading' | 'inset' | 'all';
+  path?: string;       // Relative path alongside project, e.g. "fonts/orbitron.woff2"
+  dataUrl?: string;    // Base64 data URL for standalone web preview
+  format?: 'woff2' | 'woff' | 'truetype' | 'opentype';
+}
+
+export interface TypographyTheme {
+  bodyFont: string;       // e.g. 'Merriweather, Georgia, serif'
+  headingFont: string;    // e.g. 'Cinzel, "Playfair Display", serif'
+  insetFont?: string;     // Secondary font for insets, computer readouts, blockquotes e.g. 'Courier Prime, monospace'
+  decorativeFont?: string;// e.g. 'Baskerville, serif'
+  baseFontSize: string;   // e.g. '10.5pt'
+  baseLineHeight: number; // e.g. 1.45
+  textIndent: string;     // First line indent e.g. '1.5em'
+  justifyText: boolean;   // true for classic trade book justification
+  hyphenation: boolean;   // true for automatic hyphenation
+  orphans: number;        // default: 2
+  widows: number;         // default: 2
+  customFonts?: CustomFontDefinition[];
+}
+
+export interface DropCapSettings {
+  enabled: boolean;
+  style?: 'classic' | 'inline_bold'; // 'classic' (multi-line drop cap) or 'inline_bold' (1 line tall bold initial)
+  lines: number;          // Typically 2 to 4 lines high
+  font?: string;          // Drop cap font family override
+  color?: string;         // Drop cap font color (e.g., "#333333" or accent)
+  paddingRight?: string;  // Space between drop cap and adjacent text
+}
+
+export interface SceneBreakSettings {
+  type: 'symbol' | 'image' | 'space';
+  symbol?: string;        // e.g., "❦", "* * *", "✦ ✦ ✦"
+  imageUrl?: string;      // Optional SVG / PNG ornament URL
+  verticalSpace?: string; // Space above and below break, e.g. "1.5em"
+}
+
+export interface RunningHeadersSettings {
+  enabled: boolean;
+  rectoContent: 'chapter_title' | 'book_title' | 'author_name' | 'custom' | 'none';
+  rectoCustomText?: string;
+  versoContent: 'book_title' | 'author_name' | 'chapter_title' | 'custom' | 'none';
+  versoCustomText?: string;
+  showRule: boolean;      // Subtle horizontal rule under header
+  font?: string;
+  fontSize?: string;      // e.g. '8.5pt'
+  letterSpacing?: string; // e.g. '0.12em' (uppercase small caps style)
+}
+
+export interface PageNumberSettings {
+  position: 'header_outer' | 'footer_center' | 'footer_outer' | 'header_top_right';
+  frontmatterFormat: 'roman' | 'arabic' | 'none'; // Roman numerals (i, ii, iii)
+  bodyFormat: 'arabic';                          // Arabic numerals (1, 2, 3)
+  startOnFirstChapter: boolean;                  // Reset to page 1 at chapter 1
+  suppressOnFirstPageOfSection: boolean;         // Hide on chapter title pages
+}
+
+export interface TocSettings {
+  enabled: boolean;
+  includePartBreakers: boolean;
+  title?: string;
+}
+
+export interface BookTheme {
+  name: string;
+  trim: TrimDimensions;
+  margins: MarginSettings;
+  typography: TypographyTheme;
+  dropCaps: DropCapSettings;
+  sceneBreak: SceneBreakSettings;
+  runningHeaders: RunningHeadersSettings;
+  pageNumbers: PageNumberSettings;
+  toc?: TocSettings;
+  customCss?: string;
+}
+
+export interface BookSection {
+  id: string;                      // Unique ID (e.g., "sec-ch-01")
+  type: SectionType;               // 'frontmatter' | 'body' | 'backmatter'
+  subType: SectionSubType;         // Specific semantic role
+  title: string;                   // Display title
+  subtitle?: string;               // Optional chapter subtitle / epigraph
+  slug?: string;                   // URL / filename safe identifier
+  number?: number;                 // Numeric index for chapters (e.g. 1)
+  htmlContent: string;             // Clean semantic HTML
+  markdownContent?: string;        // Raw source markdown if available
+  pageBreakBefore?: PageBreakRule; // Print break behavior (default: 'right' for body chapters)
+  dropCap?: boolean;               // Enable drop cap for this section's opening paragraph
+  showInToc?: boolean;             // Whether to display in Table of Contents
+  showTitleInPrint?: boolean;      // Whether to render the section title on the page
+}
+
+export interface BookProject {
+  id: string;                      // Unique project ID
+  schemaVersion: '1.0.0';
+  createdAt: string;               // ISO 8601
+  updatedAt: string;               // ISO 8601
+  metadata: BookMetadata;
+  theme: BookTheme;
+  sections: BookSection[];
+}

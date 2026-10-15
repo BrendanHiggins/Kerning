@@ -1,0 +1,224 @@
+/**
+ * Kerning - Fast Bun Build & Packaging Pipeline (ESM)
+ */
+
+import * as fs from 'fs';
+import * as path from 'path';
+import { fileURLToPath } from 'url';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const rootDir = path.resolve(__dirname, '..');
+
+export async function runBunBuild() {
+  const isBun = typeof globalThis.Bun !== 'undefined';
+  const startTime = Date.now();
+  console.log(`\n======================================================`);
+  console.log(` Kerning - Bun Build Pipeline (${isBun ? 'Bun Native' : 'Node Fallback'})`);
+  console.log(`======================================================\n`);
+
+  const dirs = [
+    path.join(rootDir, 'dist'),
+    path.join(rootDir, 'dist/bun'),
+    path.join(rootDir, 'dist/cli'),
+    path.join(rootDir, 'dist/electron'),
+    path.join(rootDir, 'dist/sample'),
+    path.join(rootDir, 'dist/web-preview')
+  ];
+  for (const d of dirs) {
+    if (!fs.existsSync(d)) fs.mkdirSync(d, { recursive: true });
+  }
+
+  const artifacts = [];
+
+  if (isBun) {
+    const Bun = globalThis.Bun;
+
+    console.log('[1/4] Bundling Kerning Core Engine with Bun.build...');
+    const coreBuild = await Bun.build({
+      entrypoints: [path.join(rootDir, 'src/index.ts')],
+      outdir: path.join(rootDir, 'dist/bun'),
+      naming: 'kerning-core.js',
+      target: 'node',
+      format: 'esm',
+      minify: false,
+      sourcemap: 'external'
+    });
+    if (!coreBuild.success) {
+      console.error('Core build failed:', coreBuild.logs);
+      throw new Error('Bun.build core failure');
+    }
+    fs.copyFileSync(
+      path.join(rootDir, 'dist/bun/kerning-core.js'),
+      path.join(rootDir, 'dist/bun/folioforge-core.js')
+    );
+
+    console.log('[2/4] Bundling Kerning CLI with Bun.build...');
+    const cliBuild = await Bun.build({
+      entrypoints: [path.join(rootDir, 'cli/kerning-cli.ts')],
+      outdir: path.join(rootDir, 'dist/bun'),
+      naming: 'kerning-cli.js',
+      target: 'node',
+      format: 'esm',
+      minify: false
+    });
+    if (!cliBuild.success) {
+      console.error('CLI build failed:', cliBuild.logs);
+      throw new Error('Bun.build CLI failure');
+    }
+    fs.copyFileSync(
+      path.join(rootDir, 'dist/bun/kerning-cli.js'),
+      path.join(rootDir, 'dist/bun/folioforge-cli.js')
+    );
+    fs.copyFileSync(
+      path.join(rootDir, 'dist/bun/kerning-cli.js'),
+      path.join(rootDir, 'dist/cli/kerning-cli.js')
+    );
+    fs.copyFileSync(
+      path.join(rootDir, 'dist/bun/kerning-cli.js'),
+      path.join(rootDir, 'dist/cli/folioforge-cli.js')
+    );
+
+    console.log('[3/4] Bundling Electron scripts with Bun.build...');
+    const electronMainBuild = await Bun.build({
+      entrypoints: [path.join(rootDir, 'src/electron/main.ts')],
+      outdir: path.join(rootDir, 'dist/src/electron'),
+      naming: 'main.js',
+      target: 'node',
+      format: 'esm',
+      external: ['electron']
+    });
+    if (!electronMainBuild.success) {
+      console.error('Electron main build failed:', electronMainBuild.logs);
+      throw new Error('Bun.build Electron main failure');
+    }
+
+    const preloadBuild = await Bun.build({
+      entrypoints: [path.join(rootDir, 'src/electron/preload.ts')],
+      outdir: path.join(rootDir, 'dist/electron'),
+      naming: 'preload.js',
+      target: 'node',
+      format: 'esm',
+      external: ['electron']
+    });
+    if (!preloadBuild.success) {
+      console.error('Electron preload build failed:', preloadBuild.logs);
+      throw new Error('Bun.build Electron preload failure');
+    }
+
+    fs.writeFileSync(
+      path.join(rootDir, 'dist/electron/main.js'),
+      "export * from '../src/electron/main.js';\nimport '../src/electron/main.js';\n",
+      'utf8'
+    );
+    fs.writeFileSync(
+      path.join(rootDir, 'dist/electron/desktop-bridge.js'),
+      "export * from '../src/electron/desktop-bridge.js';\n",
+      'utf8'
+    );
+  } else {
+    console.log('[Note] Running in Node environment: ensuring dist/ mirrors pre-compiled distributions.');
+    const coreSource = path.join(rootDir, 'dist/src/index.js');
+    const cliSource = fs.existsSync(path.join(rootDir, 'dist/cli/kerning-cli.js'))
+      ? path.join(rootDir, 'dist/cli/kerning-cli.js')
+      : path.join(rootDir, 'dist/cli/folioforge-cli.js');
+
+    if (fs.existsSync(coreSource)) {
+      fs.copyFileSync(coreSource, path.join(rootDir, 'dist/bun/kerning-core.js'));
+      fs.copyFileSync(coreSource, path.join(rootDir, 'dist/bun/folioforge-core.js'));
+    }
+    if (fs.existsSync(cliSource)) {
+      fs.copyFileSync(cliSource, path.join(rootDir, 'dist/bun/kerning-cli.js'));
+      fs.copyFileSync(cliSource, path.join(rootDir, 'dist/bun/folioforge-cli.js'));
+      fs.copyFileSync(cliSource, path.join(rootDir, 'dist/cli/kerning-cli.js'));
+      fs.copyFileSync(cliSource, path.join(rootDir, 'dist/cli/folioforge-cli.js'));
+    }
+
+    const preloadSrc = path.join(rootDir, 'dist/src/electron/preload.js');
+    const bridgeSrc = path.join(rootDir, 'dist/src/electron/desktop-bridge.js');
+    if (fs.existsSync(preloadSrc)) {
+      fs.copyFileSync(preloadSrc, path.join(rootDir, 'dist/electron/preload.js'));
+    }
+    if (fs.existsSync(bridgeSrc)) {
+      fs.writeFileSync(
+        path.join(rootDir, 'dist/electron/desktop-bridge.js'),
+        "export * from '../src/electron/desktop-bridge.js';\n",
+        'utf8'
+      );
+    }
+    fs.writeFileSync(
+      path.join(rootDir, 'dist/electron/main.js'),
+      "export * from '../src/electron/main.js';\nimport '../src/electron/main.js';\n",
+      'utf8'
+    );
+  }
+
+  console.log('[4/4] Staging sample projects and web-preview assets...');
+  const sampleSrc = path.join(rootDir, 'src/sample/sample-project.json');
+  const sampleDest = path.join(rootDir, 'dist/sample/sample-project.json');
+  if (fs.existsSync(sampleSrc)) {
+    fs.copyFileSync(sampleSrc, sampleDest);
+  }
+
+  const webSrc = path.join(rootDir, 'web-preview/index.html');
+  const webDest = path.join(rootDir, 'dist/web-preview/index.html');
+  if (fs.existsSync(webSrc)) {
+    fs.copyFileSync(webSrc, webDest);
+  }
+
+  const cssSrc = path.join(rootDir, 'web-preview/css');
+  const cssDest = path.join(rootDir, 'dist/web-preview/css');
+  if (fs.existsSync(cssSrc)) {
+    fs.cpSync(cssSrc, cssDest, { recursive: true });
+  }
+
+  const iconsSrc = path.join(rootDir, 'icons');
+  const iconsDest = path.join(rootDir, 'dist/icons');
+  if (fs.existsSync(iconsSrc)) {
+    fs.cpSync(iconsSrc, iconsDest, { recursive: true });
+  }
+
+  const webIconsSrc = path.join(rootDir, 'web-preview/icons');
+  const webIconsDest = path.join(rootDir, 'dist/web-preview/icons');
+  if (fs.existsSync(webIconsSrc)) {
+    fs.cpSync(webIconsSrc, webIconsDest, { recursive: true });
+  }
+
+  const targetFiles = [
+    { name: 'Kerning Core Bundle', rel: 'dist/bun/kerning-core.js' },
+    { name: 'Kerning CLI Executable', rel: 'dist/bun/kerning-cli.js' },
+    { name: 'Electron Main Process', rel: 'dist/electron/main.js' },
+    { name: 'Electron Preload Script', rel: 'dist/electron/preload.js' },
+    { name: 'Sample Book JSON', rel: 'dist/sample/sample-project.json' },
+    { name: 'Studio HTML Preview', rel: 'dist/web-preview/index.html' }
+  ];
+
+  for (const item of targetFiles) {
+    const full = path.join(rootDir, item.rel);
+    if (fs.existsSync(full)) {
+      const stat = fs.statSync(full);
+      artifacts.push({ name: item.name, path: full, sizeBytes: stat.size });
+      console.log(`  + ${item.name.padEnd(26)} -> ${item.rel} (${(stat.size / 1024).toFixed(1)} KB)`);
+    }
+  }
+
+  const elapsedMs = Date.now() - startTime;
+  console.log(`\nKerning build completed successfully in ${elapsedMs}ms.\n`);
+
+  const summary = {
+    success: true,
+    timestamp: new Date().toISOString(),
+    runtime: isBun ? 'bun' : 'node',
+    artifacts
+  };
+
+  fs.writeFileSync(path.join(rootDir, 'dist/build-manifest.json'), JSON.stringify(summary, null, 2), 'utf8');
+  return summary;
+}
+
+if (process.argv[1] && (process.argv[1].endsWith('build-bun.ts') || process.argv[1].endsWith('build-bun.js'))) {
+  runBunBuild().catch(err => {
+    console.error('Build execution failed:', err);
+    process.exit(1);
+  });
+}

@@ -1,0 +1,839 @@
+<!DOCTYPE html>
+<html lang="en-US">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Arimo:ital,wght@0,400..700;1,400..700&family=Crimson+Pro:ital,wght@0,400..900;1,400..900&family=EB+Garamond:ital,wght@0,400..800;1,400..800&family=Gelasio:ital,wght@0,400..700;1,400..700&family=Inconsolata:wght@400..700&family=Inter:wght@400..800&family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&family=PT+Serif:ital,wght@0,400;0,700;1,400;1,700&family=Roboto+Mono:ital,wght@0,400..700;1,400..700&family=Tinos:ital,wght@0,400;0,700;1,400;1,700&display=swap" />
+  <style id="folioforge-print-styles">
+/* FolioForge Base Book Typography */
+
+
+:root {
+  --body-font: 'EB Garamond', serif;
+  --heading-font: 'Arimo', sans-serif;
+  --inset-font: 'Inconsolata', monospace;
+  --base-font-size: 10.5pt;
+  --base-line-height: 1.45;
+  --text-indent: 1.5em;
+  --drop-cap-color: #1e293b;
+}
+
+body {
+  font-family: var(--body-font);
+  font-size: var(--base-font-size);
+  line-height: var(--base-line-height);
+  color: #1a1a1a;
+  background-color: transparent;
+  margin: 0;
+  padding: 0;
+  text-rendering: optimizeLegibility;
+  font-variant-numeric: proportional-nums;
+  text-align: justify;
+  hyphens: auto; -webkit-hyphens: auto;
+  orphans: 2;
+  widows: 2;
+}
+
+/* Headings */
+h1, h2, h3, h4 {
+  font-family: var(--heading-font);
+  font-weight: 600;
+  line-height: 1.25;
+  text-align: center;
+  break-after: avoid;
+  page-break-after: avoid;
+}
+
+h1.chapter-title {
+  font-size: 1.85em;
+  margin-top: 2.5em;
+  margin-bottom: 0.8em;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+h2.chapter-subtitle {
+  font-size: 1.15em;
+  font-style: italic;
+  font-weight: normal;
+  margin-top: -0.4em;
+  margin-bottom: 2em;
+  color: #4b5563;
+}
+
+h3 {
+  font-size: 1.2em;
+  margin-top: 1.8em;
+  margin-bottom: 0.6em;
+}
+
+/* Standard Paragraphs & Indentation Rules */
+p {
+  margin-top: 0;
+  margin-bottom: 0;
+  text-indent: var(--text-indent);
+}
+
+/* The first paragraph of any chapter or after a heading or scene break has NO indent */
+h1 + p,
+h2 + p,
+h3 + p,
+header + .section-content > p:first-of-type,
+.section-content > p:first-of-type,
+.has-drop-cap .section-content > p:first-of-type,
+.chapter-opening > p:first-of-type,
+hr.scene-break + p {
+  text-indent: 0 !important;
+}
+
+/* Drop Caps / Chapter Opening Initial */
+
+/* Classic Drop Cap (2–3 lines tall) */
+.has-drop-cap:not(.dropcap-inline) .section-content > p:first-of-type::first-letter,
+.has-drop-cap:not(.dropcap-inline) .chapter-opening > p:first-of-type::first-letter,
+.has-drop-cap-classic .section-content > p:first-of-type::first-letter,
+.has-drop-cap-classic .chapter-opening > p:first-of-type::first-letter {
+  float: left;
+  font-family: 'Cinzel', serif;
+  font-size: 3.4499999999999997em;
+  line-height: 0.8;
+  padding-top: 0.08em;
+  padding-right: 0.12em;
+  padding-bottom: 0;
+  color: var(--drop-cap-color);
+  font-weight: bold;
+}
+
+
+/* Blockquotes, Inset text, Pre, and Code must NEVER be dropcapped */
+blockquote p::first-letter,
+blockquote::first-letter,
+.inset-text p::first-letter,
+.inset-text::first-letter,
+pre p::first-letter,
+pre::first-letter,
+code p::first-letter,
+code::first-letter {
+  float: none !important;
+  display: inline !important;
+  font-size: inherit !important;
+  line-height: inherit !important;
+  font-family: inherit !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  font-weight: inherit !important;
+  color: inherit !important;
+}
+
+/* Ornamental Scene Breaks */
+hr.scene-break {
+  border: none;
+  text-align: center;
+  margin: 1.5em auto;
+  height: auto;
+  overflow: visible;
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
+hr.scene-break::before {
+  content: "❦";
+  display: inline-block;
+  font-family: var(--heading-font);
+  font-size: 1.1em;
+  color: #6b7280;
+  letter-spacing: 0.4em;
+}
+
+/* Blockquotes & Inset Reading Sections */
+blockquote, .inset-text, pre, code {
+  font-family: var(--inset-font);
+}
+
+blockquote {
+  margin: 1.4em 2em;
+  padding: 0.4em 0;
+  border: none;
+  background: transparent;
+  font-style: normal;
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
+blockquote p {
+  text-indent: 0;
+  margin-bottom: 0.5em;
+}
+
+/* 1-Line Vertical Spacer Breaks (Single backslash  in manuscript) */
+p.paragraph-spacer {
+  text-indent: 0 !important;
+  margin: 0 !important;
+  height: 1.2em;
+  min-height: 1.2em;
+  line-height: 1.2em;
+}
+
+/* Part Banner / Section Breakers (Isolated Centered Page) */
+.section-part_banner,
+.part-banner-container {
+  height: 100%;
+  min-height: 55vh;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  text-align: center;
+  padding: 25% 10%;
+  page-break-before: right;
+  break-before: right;
+}
+
+.part-banner-title {
+  font-family: var(--heading-font);
+  font-size: 2.2em;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  margin: 0;
+  line-height: 1.25;
+}
+
+.part-banner-subtitle {
+  font-family: var(--heading-font);
+  font-size: 1.2em;
+  font-style: italic;
+  font-weight: normal;
+  color: #4b5563;
+  margin-top: 0.8em;
+}
+
+/* Table of Contents */
+.section-table_of_contents {
+  page-break-before: right;
+  break-before: right;
+}
+
+.toc-title {
+  font-family: var(--heading-font);
+  font-size: 1.85em;
+  margin-top: 2.5em;
+  margin-bottom: 1.5em;
+  text-align: center;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.toc-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.toc-entry {
+  margin-bottom: 0.6em;
+  font-size: 0.95em;
+}
+
+.toc-entry.toc-part-banner {
+  margin-top: 1.4em;
+  margin-bottom: 0.4em;
+  font-family: var(--heading-font);
+  font-weight: bold;
+  font-size: 1.05em;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.toc-link {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  text-decoration: none;
+  color: inherit;
+  width: 100%;
+}
+
+.toc-text {
+  flex: 0 1 auto;
+}
+
+.toc-leader {
+  flex: 1 1 auto;
+  border-bottom: 1px dotted #888;
+  margin: 0 8px;
+  transform: translateY(-4px);
+}
+
+.toc-page {
+  flex: 0 0 auto;
+  font-variant-numeric: tabular-nums;
+}
+
+.toc-page::after {
+  content: target-counter(attr(href), page);
+}
+
+/* Front & Back Matter Specifics */
+.section-title_page {
+  text-align: center;
+}
+
+.title-page-title {
+  font-size: 2.4em;
+  margin-top: 30%;
+  margin-bottom: 0.3em;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.title-page-subtitle {
+  font-size: 1.3em;
+  font-style: italic;
+  font-weight: 300;
+  margin-bottom: 2em;
+  color: #4b5563;
+}
+
+.title-page-author {
+  font-size: 1.4em;
+  margin-top: 2em;
+  letter-spacing: 0.04em;
+}
+
+.title-page-publisher {
+  font-size: 0.9em;
+  letter-spacing: 0.08em;
+  margin-top: 35%;
+  text-transform: uppercase;
+  color: #6b7280;
+}
+
+.section-copyright {
+  font-size: 0.85em;
+  line-height: 1.4;
+  margin-top: 50%;
+}
+
+.section-copyright p {
+  text-indent: 0;
+  margin-bottom: 0.8em;
+}
+
+.section-dedication {
+  text-align: center;
+  font-style: italic;
+  margin-top: 40%;
+}
+
+.section-dedication p {
+  text-indent: 0;
+}
+
+/* User Custom CSS Overrides */
+
+
+
+
+/* ==========================================================================
+   CSS PAGED MEDIA RULES (W3C Paged Media Module Level 3)
+   ========================================================================== */
+
+@page {
+  size: 5.5in 8.5in;
+  marks: crop;
+  bleed: 0.125in;
+  margin-top: 0.75in;
+  margin-bottom: 0.75in;
+
+  /* Default bottom-center page counter if configured */
+  
+  @bottom-center {
+    content: counter(page);
+    font-family: var(--body-font);
+    font-size: 8.5pt;
+    color: #4b5563;
+  }
+  
+}
+
+/* Verso (Left / Even) Pages */
+@page :left {
+  margin-left: 0.55in;
+  margin-right: 0.85in; /* Binding Gutter on Right */
+
+  
+  @top-left {
+    content: none;
+  }
+
+  @top-center {
+    content: "Template Title";
+    font-family: var(--heading-font);
+    font-size: 8.5pt;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: #4b5563;
+  }
+  
+
+  
+}
+
+/* Recto (Right / Odd) Pages */
+@page :right {
+  margin-left: 0.85in; /* Binding Gutter on Left */
+  margin-right: 0.55in;
+
+  
+  @top-center {
+    content: string(chapter-title);
+    font-family: var(--heading-font);
+    font-size: 8.5pt;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: #4b5563;
+  }
+
+  @top-right {
+    content: none;
+  }
+  
+
+  
+}
+
+/* Blank Pages (created automatically by break-before: right) */
+@page :blank {
+  @top-left { content: none; }
+  @top-center { content: none; }
+  @top-right { content: none; }
+  @bottom-left { content: none; }
+  @bottom-center { content: none; }
+  @bottom-right { content: none; }
+}
+
+/* Named Page for Section Title / Opening Pages */
+@page chapter-page:first {
+  @top-left { content: none; }
+  @top-center { content: none; }
+  @top-right { content: none; }
+  
+  @bottom-center { content: none; }
+  @bottom-left { content: none; }
+  @bottom-right { content: none; }
+  
+}
+
+/* Front Matter Page Numbering (Roman Numerals or Suppressed) */
+
+@page frontmatter-page {
+  size: 5.5in 8.5in;
+  margin-top: 0.75in;
+  margin-bottom: 0.75in;
+
+  
+  @bottom-center {
+    content: counter(page, lower-roman);
+    font-family: var(--body-font);
+    font-size: 8.5pt;
+    color: #4b5563;
+  }
+  
+}
+
+@page frontmatter-page:left {
+  margin-left: 0.55in;
+  margin-right: 0.85in;
+  
+}
+
+@page frontmatter-page:right {
+  margin-left: 0.85in;
+  margin-right: 0.55in;
+  
+}
+
+section.folio-section-type-frontmatter {
+  page: frontmatter-page;
+}
+
+
+/* String set mapping for dynamic running headers */
+h1.chapter-title {
+  string-set: chapter-title content();
+}
+
+/* Book Sections and Page Breaks */
+section.folio-section {
+  page: chapter-page;
+}
+
+section.section-break-right {
+  break-before: right;
+  page-break-before: right;
+}
+
+section.section-break-always {
+  break-before: page;
+  page-break-before: always;
+}
+
+/* Page Counter Reset on First Body Chapter */
+
+section.folio-first-body-chapter,
+section.folio-section-type-body:first-of-type {
+  counter-reset: page 1;
+}
+
+
+/* Suppress headers and footers on title, copyright, part banners, and unnumbered pages */
+section.folio-section-title_page,
+section.folio-section-half_title,
+section.folio-section-copyright,
+section.folio-section-part_banner {
+  page: unnumbered-page;
+}
+
+@page unnumbered-page {
+  @top-left { content: none; }
+  @top-center { content: none; }
+  @top-right { content: none; }
+  @bottom-left { content: none; }
+  @bottom-center { content: none; }
+  @bottom-right { content: none; }
+}
+
+/* Paged.js Header Rule Accent */
+
+.pagedjs_margin-top-center-corner,
+.pagedjs_margin-top-center {
+  border-bottom: 0.5pt solid #d1d5db;
+  padding-bottom: 4pt;
+}
+  </style>
+
+  
+  <style id="folioforge-preview-ui-styles">
+    /* Screen Preview Shell & Bookspread Staging */
+    @media screen {
+      body {
+        background-color: #2b2e38;
+        margin: 0;
+        padding: 40px 0 80px 0;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        min-height: 100vh;
+        box-sizing: border-box;
+      }
+
+      #folio-toolbar {
+        position: fixed;
+        top: 0;
+        left: 0;
+        right: 0;
+        height: 52px;
+        background: #18191f;
+        border-bottom: 1px solid #3f4251;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 0 20px;
+        color: #f3f4f6;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        font-size: 13px;
+        z-index: 9999;
+        box-shadow: 0 2px 10px rgba(0,0,0,0.3);
+      }
+
+      .toolbar-left, .toolbar-right {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+      }
+
+      .toolbar-title {
+        font-weight: 600;
+        color: #e5e7eb;
+        letter-spacing: 0.02em;
+      }
+
+      .toolbar-badge {
+        background: #374151;
+        color: #93c5fd;
+        padding: 3px 8px;
+        border-radius: 4px;
+        font-size: 11px;
+        font-weight: 500;
+      }
+
+      .toolbar-button {
+        background: #374151;
+        color: #f3f4f6;
+        border: 1px solid #4b5563;
+        padding: 6px 14px;
+        border-radius: 6px;
+        cursor: pointer;
+        font-size: 12px;
+        font-weight: 500;
+        transition: all 0.15s ease;
+      }
+
+      .toolbar-button:hover {
+        background: #4b5563;
+        border-color: #6b7280;
+      }
+
+      .toolbar-button.primary {
+        background: #2563eb;
+        border-color: #3b82f6;
+      }
+
+      .toolbar-button.primary:hover {
+        background: #1d4ed8;
+      }
+
+      /* View mode segmented toggle in preview toolbar */
+      .view-mode-group {
+        display: inline-flex;
+        background: #111827;
+        border-radius: 6px;
+        padding: 2px;
+        gap: 2px;
+        border: 1px solid #374151;
+      }
+      .view-mode-group .toolbar-button {
+        background: transparent;
+        border: none;
+        border-radius: 4px;
+        padding: 5px 10px;
+        font-size: 11px;
+      }
+      .view-mode-group .toolbar-button.active {
+        background: #2563eb;
+        color: #ffffff;
+      }
+      .view-mode-group .toolbar-button:hover:not(.active) {
+        background: rgba(255, 255, 255, 0.08);
+      }
+
+      /* Paged.js Generated Pages Base */
+      .pagedjs_pages {
+        display: flex;
+        justify-content: center;
+        align-items: flex-start;
+        box-sizing: border-box;
+      }
+
+      .pagedjs_page {
+        background: #ffffff;
+        box-shadow: 0 8px 30px rgba(0, 0, 0, 0.45);
+        border-radius: 1px;
+        box-sizing: border-box;
+        margin: 0;
+        flex-shrink: 0;
+      }
+
+      /* 1. Spread Mode: Facing pages bound with center spine */
+      body.view-mode-spread .pagedjs_pages,
+      body.spread-mode .pagedjs_pages {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 0;
+        max-width: calc(2 * 5.5in + 24px);
+        margin: 30px auto;
+      }
+      body.view-mode-spread .pagedjs_left_page,
+      body.spread-mode .pagedjs_left_page {
+        box-shadow: -8px 8px 24px rgba(0,0,0,0.35);
+        border-right: 1px solid #d4d4d8;
+        margin-bottom: 28px;
+      }
+      body.view-mode-spread .pagedjs_right_page,
+      body.spread-mode .pagedjs_right_page {
+        box-shadow: 8px 8px 24px rgba(0,0,0,0.35);
+        margin-bottom: 28px;
+      }
+      body.view-mode-spread .pagedjs_first_page,
+      body.spread-mode .pagedjs_first_page {
+        margin-left: 5.5in;
+      }
+
+      /* 2. Dynamic Grid Mode: Uniform margins reflowing to window */
+      body.view-mode-dynamic .pagedjs_pages {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 28px;
+        max-width: 100%;
+        margin: 30px auto;
+      }
+      body.view-mode-dynamic .pagedjs_page {
+        box-shadow: 0 8px 24px rgba(0,0,0,0.35);
+        margin: 0;
+      }
+
+      /* 3. Single Page Mode: Centered vertical stream */
+      body.view-mode-single .pagedjs_pages {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 32px;
+        margin: 30px auto;
+      }
+      body.view-mode-single .pagedjs_page {
+        box-shadow: 0 8px 24px rgba(0,0,0,0.35);
+        margin: 0;
+      }
+    }
+
+    @media print {
+      #folio-toolbar {
+        display: none !important;
+      }
+    }
+  </style>
+  
+
+  <script src="https://unpkg.com/pagedjs/dist/paged.polyfill.js"></script>
+  <script>
+    function setPreviewMode(mode) {
+      document.body.classList.remove('view-mode-single', 'view-mode-spread', 'view-mode-dynamic', 'spread-mode');
+      document.body.classList.add('view-mode-' + mode);
+      if (mode === 'spread') document.body.classList.add('spread-mode');
+      document.querySelectorAll('.view-mode-group .toolbar-button').forEach(function(b) {
+        b.classList.toggle('active', b.id === 'btn-mode-' + mode);
+      });
+    }
+  </script>
+</head>
+<body class="view-mode-spread spread-mode">
+  
+  <div id="folio-toolbar">
+    <div class="toolbar-left">
+      <span class="toolbar-title">FolioForge Print Preview</span>
+      <span class="toolbar-badge">TRADE 5.5X8.5 (5.5in × 8.5in)</span>
+      <span class="toolbar-badge">Gutter: 0.85in</span>
+    </div>
+    <div class="toolbar-right">
+      <div class="view-mode-group" role="radiogroup" aria-label="View Mode">
+        <button class="toolbar-button" id="btn-mode-single" onclick="setPreviewMode('single')">Single</button>
+        <button class="toolbar-button active" id="btn-mode-spread" onclick="setPreviewMode('spread')">Facing Spread</button>
+        <button class="toolbar-button" id="btn-mode-dynamic" onclick="setPreviewMode('dynamic')">Dynamic Grid</button>
+      </div>
+      <button class="toolbar-button primary" onclick="window.print()">Print / Export PDF</button>
+    </div>
+  </div>
+  
+
+  <div id="book-content">
+
+    <!-- Section: Title Page (frontmatter/title_page) -->
+    <section id="sec-title-page" class="folio-section folio-section-title_page folio-section-type-frontmatter  section-break-always ">
+      
+      <div class="title-page-container">
+        <h1 class="title-page-title">Template Title</h1>
+        <h2 class="title-page-subtitle">Lorem Ipsum Dolor Sit Amet</h2>
+        <div class="title-page-author">Brendan Higgins</div>
+        <div class="title-page-publisher">Kerning Press</div>
+      </div>
+      <div class="section-content">
+        <p class="center">Kerning Press &bull; New York &amp; London</p>
+      </div>
+    </section>
+      
+
+    <!-- Section: Copyright (frontmatter/copyright) -->
+    <section id="sec-copyright" class="folio-section folio-section-copyright folio-section-type-frontmatter  section-break-always ">
+      
+      <div class="section-content">
+        <p>Template Title &bull; Lorem Ipsum Dolor Sit Amet</p><p>Copyright &copy; 2026 Brendan Higgins. All rights reserved.</p><p>Published by Kerning Press, 350 Fifth Avenue, New York, NY 10118.</p><p>First Edition: October 2026</p><p>ISBN 999-9-999-99999-9 (Paperback)<br/>ISBN 999-9-999-99999-9 (EPUB)</p><p>Printed in the United States of America.</p>
+      </div>
+    </section>
+      
+
+    <!-- Section: Dedication (frontmatter/dedication) -->
+    <section id="sec-dedication" class="folio-section folio-section-dedication folio-section-type-frontmatter  section-break-right ">
+      
+      <div class="section-content">
+        <div class="section-dedication"><p><em>Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua.</em></p></div>
+      </div>
+    </section>
+      
+
+    <!-- Section: Epigraph (frontmatter/epigraph) -->
+    <section id="sec-epigraph" class="folio-section folio-section-epigraph folio-section-type-frontmatter  section-break-right ">
+      
+      <div class="section-content">
+        <blockquote><p>“Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua.”</p><p style="text-align: right;">&mdash; Brendan Higgins</p></blockquote>
+      </div>
+    </section>
+      
+
+    <!-- Section: Book 1: Lorem Ipsum (body/part_banner) -->
+    <section id="sec-part-1" class="folio-section folio-section-part_banner folio-section-type-body folio-first-body-chapter section-break-right ">
+      
+      <div class="section-content">
+        <div class="part-banner-container"><h1 class="part-banner-title">Book 1: Lorem Ipsum</h1><p class="part-banner-content">Dolor sit amet, consectetur adipiscing elit</p></div>
+      </div>
+    </section>
+      
+
+    <!-- Section: Chapter 1: Lorem Ipsum (body/chapter) -->
+    <section id="sec-chapter-1" class="folio-section folio-section-chapter folio-section-type-body  section-break-right has-drop-cap">
+      
+      <header class="section-header">
+        <h1 class="chapter-title">Chapter 1: Lorem Ipsum</h1>
+        
+      </header>
+      <div class="section-content">
+        <div class="chapter-opening"><p>Lorem ipsum dolor sit amet, consectetur adipiscing elit. Vivamus lacinia odio vitae vestibulum vestibulum. Cras venenatis euismod malesuada. Nulla facilisi. Pellentesque habitant morbi tristique senectus et netus et malesuada fames ac turpis egestas. Mauris convallis hendrerit mi sed porta.</p><p>Duis sit amet orci et lectus dictum vehicula a non nisi. Integer vitae leo vel lectus varius sollicitudin at sed sem. Aliquam erat volutpat. Ut aliquam diam ac dictum dictum. Integer porta ipsum non sapien tincidunt venenatis.</p><p>Curabitur arcu erat, accumsan id imperdiet et, porttitor at sem. Proin eget tortor risus. Curabitur aliquet quam id dui posuere blandit. Vivamus magna justo, lacinia eget consectetur sed, convallis at tellus.</p><hr class="scene-break" /><p>Nulla quis lorem ut libero malesuada feugiat. Curabitur non nulla sit amet nisl tempus convallis quis ac lectus. Vivamus suscipit tortor eget felis porttitor volutpat. Mauris blandit aliquet elit, eget tincidunt nibh pulvinar a.</p><p>Pellentesque in ipsum id orci porta dapibus. Sed porttitor lectus nibh. Vestibulum ac diam sit amet quam vehicula elementum sed sit amet dui. Donec sollicitudin molestie malesuada.</p></div>
+      </div>
+    </section>
+      
+
+    <!-- Section: Chapter 2: Dolor Sit Amet (body/chapter) -->
+    <section id="sec-chapter-2" class="folio-section folio-section-chapter folio-section-type-body  section-break-right has-drop-cap">
+      
+      <header class="section-header">
+        <h1 class="chapter-title">Chapter 2: Dolor Sit Amet</h1>
+        
+      </header>
+      <div class="section-content">
+        <div class="chapter-opening"><p>At vero eos et accusamus et iusto odio dignissimos ducimus qui blanditiis praesentium voluptatum deleniti atque corrupti quos dolores et quas molestias excepturi sint occaecati cupiditate non provident.</p><p>Similique sunt in culpa qui officia deserunt mollitia animi, id est laborum et dolorum fuga. Et harum quidem rerum facilis est et expedita distinctio. Nam libero tempore, cum soluta nobis est eligendi optio cumque nihil impedit quo minus id quod maxime placeat facere possimus.</p><blockquote><p>01001001 01001110 01010011: Terminal subsystem 09 online. Automated telemetry scan indicates orbital parameters are nominal. All core log entries verified and archived.</p></blockquote><p>Omnis voluptas assumenda est, omnis dolor repellendus. Temporibus autem quibusdam et aut officiis debitis aut rerum necessitatibus saepe eveniet ut et voluptates repudiandae sint et molestiae non recusandae.</p></div>
+      </div>
+    </section>
+      
+
+    <!-- Section: Acknowledgments (backmatter/acknowledgments) -->
+    <section id="sec-acknowledgments" class="folio-section folio-section-acknowledgments folio-section-type-backmatter  section-break-always ">
+      
+      <header class="section-header">
+        <h1 class="chapter-title">Acknowledgments</h1>
+        
+      </header>
+      <div class="section-content">
+        <p>Lorem ipsum dolor sit amet, consectetur adipiscing elit. Praesent sapien massa, convallis a pellentesque nec, egestas non nisi. Mauris blandit aliquet elit, eget tincidunt nibh pulvinar a.</p><p>Nulla porttitor accumsan tincidunt. Curabitur arcu erat, accumsan id imperdiet et, porttitor at sem. Vivamus magna justo, lacinia eget consectetur sed, convallis at tellus.</p>
+      </div>
+    </section>
+      
+
+    <!-- Section: About the Author (backmatter/about_author) -->
+    <section id="sec-about-author" class="folio-section folio-section-about_author folio-section-type-backmatter  section-break-always ">
+      
+      <header class="section-header">
+        <h1 class="chapter-title">About the Author</h1>
+        
+      </header>
+      <div class="section-content">
+        <p>Brendan Higgins is an author and engineer. Lorem ipsum dolor sit amet, consectetur adipiscing elit. Proin eget tortor risus. Vivamus magna justo, lacinia eget consectetur sed, convallis at tellus.</p><p>Vestibulum ante ipsum primis in faucibus orci luctus et ultrices posuere cubilia curae; Donec velit neque, auctor sit amet aliquam vel, ullamcorper sit amet ligula.</p>
+      </div>
+    </section>
+      
+  </div>
+</body>
+</html>

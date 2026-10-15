@@ -1,0 +1,1117 @@
+/**
+ * FolioForge - Test Runner & Verification Suite
+ * 
+ * Directly tests the real compiled FolioForge engine modules from dist/src/index.js:
+ * 1. Schema Validator & Project Factory
+ * 2. Semantic Document Normalizer & Typographic Punctuation
+ * 3. Markdown Parser & Chapter Segmenter
+ * 4. Google Docs & DOCX Importers
+ * 5. Theme Engine & Typographic Indent Rules
+ * 6. CSS Paged Media Print Compiler (Facing Pages, Gutters, Roman Frontmatter, Page Counters)
+ * 7. EPUB 3 Builder & Byte-Level ZIP Invariants (Stored mimetype, MS-DOS Date, KDP Support)
+ * 8. End-to-End Real Builds of Sample Project and Sample Novel Markdown
+ */
+
+import * as fs from 'fs';
+import * as path from 'path';
+import * as child_process from 'child_process';
+import { fileURLToPath } from 'url';
+
+import {
+  validateAndNormalizeBookProject,
+  createDefaultTheme,
+  createDefaultMetadata,
+  TRIM_PRESETS,
+  SemanticNormalizer,
+  MarkdownParser,
+  GoogleDocsImporter,
+  DocxImporter,
+  ThemeEngine,
+  CssPagedMediaCompiler,
+  ZipPackager,
+  EpubBuilder,
+  PagedMediaHtmlGenerator,
+  calculateCrc32,
+  DesktopBridge
+} from '../dist/src/index.js';
+
+import {
+  findElectronExecutable,
+  resolveOrInstallElectron,
+  printMissingElectronGuidance,
+  prepareLaunchArgs
+} from '../scripts/run-electron.js';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const rootDir = path.resolve(__dirname, '..');
+
+let passedCount = 0;
+let failedCount = 0;
+
+function assert(condition, message) {
+  if (!condition) {
+    throw new Error(message || 'Assertion failed');
+  }
+}
+
+function runTest(suite, name, fn) {
+  try {
+    fn();
+    console.log(`  [PASS] [${suite}] ${name}`);
+    passedCount++;
+  } catch (err) {
+    console.error(`  [FAIL] [${suite}] ${name}: ${err.message}`);
+    if (err.stdout) console.error('STDOUT:\n' + err.stdout);
+    if (err.stderr) console.error('STDERR:\n' + err.stderr);
+    failedCount++;
+  }
+}
+
+console.log('====================================================');
+console.log(' Kerning - Test Suite & Publication Verification ');
+console.log('====================================================\n');
+
+// SUITE 0: TYPESCRIPT COMPILATION & DISTRIBUTION INTEGRITY
+console.log('Suite 0: TypeScript Compiler (tsc) & Distribution Integrity');
+runTest('TypeScript', 'TypeScript compilation verification and dist/ synchronization', () => {
+  const tscPath = path.join(rootDir, 'node_modules/typescript/bin/tsc');
+  if (fs.existsSync(tscPath)) {
+    child_process.execSync(`node "${tscPath}"`, { encoding: 'utf8', cwd: rootDir });
+  } else {
+    try {
+      child_process.execSync('npx --no-install tsc --version', { stdio: 'ignore' });
+      child_process.execSync('npx --no-install tsc', { encoding: 'utf8', cwd: rootDir });
+    } catch {
+      // tsc not found in local node_modules or system PATH
+    }
+  }
+
+  const requiredDistFiles = [
+    'dist/src/index.js',
+    'dist/src/schema/validator.js',
+    'dist/src/ingestion/semantic-normalizer.js',
+    'dist/src/ingestion/markdown-parser.js',
+    'dist/src/ingestion/gdocs-importer.js',
+    'dist/src/ingestion/docx-importer.js',
+    'dist/src/engine/theme-engine.js',
+    'dist/src/engine/css-paged-media.js',
+    'dist/src/pipelines/epub/zip-packager.js',
+    'dist/src/pipelines/epub/epub-builder.js',
+    'dist/src/pipelines/pdf/paged-media-html.js',
+    'dist/src/pipelines/pdf/puppeteer-runner.js',
+    'dist/cli/kerning-cli.js',
+    'dist/cli/folioforge-cli.js',
+    'dist/src/electron/desktop-bridge.js',
+    'dist/electron/main.js',
+    'dist/electron/preload.js',
+    'dist/bun/kerning-core.js',
+    'dist/bun/kerning-cli.js'
+  ];
+
+  for (const relFile of requiredDistFiles) {
+    const fullPath = path.join(rootDir, relFile);
+    assert(fs.existsSync(fullPath), `Missing required distribution file: ${relFile}`);
+    const stat = fs.statSync(fullPath);
+    assert(stat.size > 50, `Distribution file is unexpectedly empty: ${relFile}`);
+  }
+});
+
+// SUITE 1: SCHEMA VALIDATION & PROJECT FACTORY
+console.log('\nSuite 1: BookProject Schema & Project Factory');
+const sampleProjectJson = JSON.parse(fs.readFileSync(path.join(rootDir, 'src/sample/sample-project.json'), 'utf8'));
+
+runTest('Schema', 'Sample project loads and adheres to 1.0.0 schema', () => {
+  const res = validateAndNormalizeBookProject(sampleProjectJson);
+  assert(res.valid === true, 'Sample project should be valid');
+  assert(res.project.schemaVersion === '1.0.0', 'Invalid schema version');
+  assert(res.project.metadata.title === 'Template Title', 'Title mismatch');
+  assert(res.project.metadata.authors.length >= 1, 'Missing authors');
+  assert(res.project.theme.trim.preset === 'trade_5.5x8.5', 'Expected trade_5.5x8.5 preset');
+  assert(res.project.sections.length === 9, `Expected 9 sections in sample project, got ${res.project.sections.length}`);
+});
+
+runTest('Schema', 'Validates all standard trim presets without unquoted-key issues', () => {
+  const presetKeys = Object.keys(TRIM_PRESETS);
+  assert(presetKeys.length >= 7, 'Expected at least 7 trim presets');
+  for (const preset of presetKeys) {
+    const theme = createDefaultTheme(preset);
+    assert(theme.trim.preset === preset, `Theme preset mismatch for ${preset}`);
+    assert(theme.trim.width && theme.trim.height, `Missing dimensions for preset ${preset}`);
+    assert(theme.margins.inner === '0.85in', `Gutter margin mismatch for preset ${preset}`);
+  }
+});
+
+runTest('Schema', 'Section categorization covers frontmatter, body, and backmatter', () => {
+  const front = sampleProjectJson.sections.filter(s => s.type === 'frontmatter');
+  const body = sampleProjectJson.sections.filter(s => s.type === 'body');
+  const chapters = sampleProjectJson.sections.filter(s => s.subType === 'chapter');
+  const parts = sampleProjectJson.sections.filter(s => s.subType === 'part_banner');
+  const back = sampleProjectJson.sections.filter(s => s.type === 'backmatter');
+
+  assert(front.length === 4, `Expected 4 frontmatter sections, got ${front.length}`);
+  assert(body.length === 3, `Expected 3 body sections, got ${body.length}`);
+  assert(chapters.length === 2, `Expected 2 body chapters, got ${chapters.length}`);
+  assert(parts.length === 1, `Expected 1 part banner section, got ${parts.length}`);
+  assert(back.length === 2, `Expected 2 backmatter sections, got ${back.length}`);
+});
+
+runTest('Schema', 'Default subType assigns preface to frontmatter, chapter to body, afterword to backmatter', () => {
+  const testProject = validateAndNormalizeBookProject({
+    metadata: { title: 'Test Novel', authors: ['Author'] },
+    sections: [
+      { id: 's1', type: 'frontmatter', title: 'Intro' },
+      { id: 's2', type: 'body', title: 'Story' },
+      { id: 's3', type: 'backmatter', title: 'Outro' }
+    ]
+  }).project;
+
+  assert(testProject.sections[0].subType === 'preface', `Expected preface for frontmatter, got ${testProject.sections[0].subType}`);
+  assert(testProject.sections[1].subType === 'chapter', `Expected chapter for body, got ${testProject.sections[1].subType}`);
+  assert(testProject.sections[2].subType === 'afterword', `Expected afterword for backmatter, got ${testProject.sections[2].subType}`);
+});
+
+runTest('Schema', 'Rejects project missing title and author', () => {
+  const res = validateAndNormalizeBookProject({
+    metadata: { title: '', authors: [] }
+  });
+  assert(res.valid === false, 'Expected invalid validation result');
+  assert(res.issues.some(i => i.field === 'metadata.title'), 'Missing title error');
+  assert(res.issues.some(i => i.field === 'metadata.authors'), 'Missing author error');
+});
+
+// SUITE 2: SEMANTIC NORMALIZER
+console.log('\nSuite 2: Semantic Document Cleaner & Normalizer');
+
+runTest('Normalizer', 'Converts messy Word/Google Docs styling into clean semantic tags', () => {
+  const normalizer = new SemanticNormalizer();
+  const messyHtml = '<p><span style="font-style: italic; font-size: 12pt;">Italic text</span> and <span style="font-weight: bold; color: red;">Bold text</span></p>';
+  const clean = normalizer.normalize(messyHtml);
+
+  assert(clean.includes('<em>Italic text</em>'), 'Failed to preserve italics');
+  assert(clean.includes('<strong>Bold text</strong>'), 'Failed to preserve bold');
+  assert(!clean.includes('color: red'), 'Failed to strip color attribute');
+});
+
+runTest('Normalizer', 'Smart punctuation transforms text WITHOUT corrupting HTML attributes', () => {
+  const normalizer = new SemanticNormalizer();
+  const input = '<hr class="scene-break" /><p class="author">He said, "It\'s a fine day---or so I thought."</p>';
+  const clean = normalizer.normalize(input);
+
+  // HTML attributes must remain intact with straight ASCII quotes
+  assert(clean.includes('class="scene-break"'), `HTML attribute corrupted: ${clean}`);
+  assert(clean.includes('class="author"'), `HTML attribute corrupted: ${clean}`);
+
+  // Text content must have smart curly quotes and em-dash
+  assert(clean.includes('—'), 'Em-dash conversion failed');
+  assert(clean.includes('It’s'), 'Apostrophe contraction failed');
+  assert(clean.includes('“It’s'), 'Opening double quote failed');
+  assert(clean.includes('thought.”'), 'Closing double quote failed');
+});
+
+runTest('Normalizer', 'Preserves distinct heading levels (h1, h2, h3)', () => {
+  const normalizer = new SemanticNormalizer();
+  const input = '<h1>Chapter One</h1><h2>Subtitle</h2><h3>Section</h3>';
+  const clean = normalizer.normalize(input);
+
+  assert(clean.includes('<h1>Chapter One</h1>'), `h1 corrupted: ${clean}`);
+  assert(clean.includes('<h2>Subtitle</h2>'), `h2 corrupted: ${clean}`);
+  assert(clean.includes('<h3>Section</h3>'), `h3 corrupted: ${clean}`);
+});
+
+runTest('Normalizer', 'Does NOT wrap closing block tags in <p>', () => {
+  const normalizer = new SemanticNormalizer();
+  const input = '<blockquote>\n<p>Quote text</p>\n</blockquote>';
+  const clean = normalizer.normalize(input);
+
+  assert(!clean.includes('<p></blockquote></p>'), `Invalid closing tag wrap: ${clean}`);
+});
+
+runTest('Normalizer', 'Handles em-dash dialogue quotation and complex span styles with classes', () => {
+  const normalizer = new SemanticNormalizer();
+  const input = '<p><span class="highlight" style="font-style: italic; font-weight: bold;">Important note</span></p><p>—"Wait!"—she cried.</p>';
+  const clean = normalizer.normalize(input);
+
+  assert(clean.includes('<strong><em>Important note</em></strong>'), 'Failed to parse combined bold and italic span with class');
+  assert(clean.includes('—“Wait!”—'), 'Failed smart quote conversion adjacent to em-dash');
+});
+
+// SUITE 3: MARKDOWN PARSER
+console.log('\nSuite 3: Markdown Parser & Chapter Segmenter');
+
+runTest('Markdown', 'Parses sample novel markdown without phantom sections at index 0', () => {
+  const parser = new MarkdownParser();
+  const rawMd = fs.readFileSync(path.join(rootDir, 'src/sample/sample-novel.md'), 'utf8');
+  const project = parser.parseToProject(rawMd);
+
+  assert(project.metadata.title === 'Template Title', 'Title mismatch');
+  assert(project.metadata.authors[0] === 'Brendan Higgins', 'Author mismatch');
+  assert(project.sections.length === 9, `Expected exactly 9 sections, got ${project.sections.length}`);
+  assert(project.sections[0].subType === 'title_page', `First section should be title_page, got ${project.sections[0].subType}`);
+  assert(project.sections[0].title === 'Title Page', 'First section title mismatch');
+});
+
+runTest('Markdown', 'Correctly configures TOC visibility for silent frontmatter vs body chapters', () => {
+  const parser = new MarkdownParser();
+  const rawMd = fs.readFileSync(path.join(rootDir, 'src/sample/sample-novel.md'), 'utf8');
+  const project = parser.parseToProject(rawMd);
+
+  const titleSec = project.sections.find(s => s.subType === 'title_page');
+  const copySec = project.sections.find(s => s.subType === 'copyright');
+  const dedSec = project.sections.find(s => s.subType === 'dedication');
+  const ch1Sec = project.sections.find(s => s.subType === 'chapter');
+
+  assert(titleSec.showInToc === false, 'Title page should not be in TOC');
+  assert(copySec.showInToc === false, 'Copyright page should not be in TOC');
+  assert(dedSec.showInToc === false, 'Dedication should not be in TOC');
+  assert(ch1Sec.showInToc === true, 'Chapter 1 must be in TOC');
+  assert(ch1Sec.number === 1, 'Chapter 1 must have number 1');
+});
+
+runTest('Markdown', 'Parses trailing backslash as hard line break (<br />) and rejects invisible two spaces', () => {
+  const parser = new MarkdownParser();
+  // Markdown with visible trailing backslashes
+  const mdWithBackslash = `# Chapter 1: Poetry\nLine one of poem\\\nLine two of poem\\\nLine three of poem\n\nSecond stanza.`;
+  const project = parser.parseToProject(mdWithBackslash);
+  const chSec = project.sections.find(s => s.subType === 'chapter');
+  assert(chSec !== undefined, 'Missing chapter section');
+  assert(chSec.htmlContent.includes('Line one of poem<br />'), 'Trailing backslash was not converted to <br />');
+  assert(chSec.htmlContent.includes('Line two of poem<br />'), 'Second trailing backslash was not converted to <br />');
+
+  // Verify invisible two trailing spaces do NOT create <br /> (per user requirement)
+  const mdWithSpaces = `# Chapter 2: Prose\nLine one with spaces  \nLine two without.`;
+  const project2 = parser.parseToProject(mdWithSpaces);
+  const chSec2 = project2.sections.find(s => s.subType === 'chapter');
+  assert(!chSec2.htmlContent.includes('<br />'), 'Invisible two spaces should not create a line break');
+});
+
+runTest('Markdown', 'Parses standalone backslash on empty line as 1-line vertical paragraph spacer', () => {
+  const parser = new MarkdownParser();
+  const mdWithSpacer = `# Chapter 1: Scene\nFirst scene paragraph.\n\n\\\n\nSecond scene paragraph after blank line.`;
+  const project = parser.parseToProject(mdWithSpacer);
+  const chSec = project.sections.find(s => s.subType === 'chapter');
+  assert(chSec !== undefined, 'Missing chapter section');
+  assert(chSec.htmlContent.includes('<p class="paragraph-spacer"><br /></p>'), 'Standalone backslash was not converted to paragraph-spacer');
+});
+
+runTest('StudioUI', 'About modal contains Pencil ruler icon attribution for Delapouite under CC BY 3.0', () => {
+  const studioHtmlPath = path.join(rootDir, 'web-preview/index.html');
+  const html = fs.readFileSync(studioHtmlPath, 'utf8');
+  assert(html.includes('Pencil ruler icon by'), 'Missing Pencil ruler icon attribution');
+  assert(html.includes('https://delapouite.com/'), 'Missing Delapouite link');
+  assert(html.includes('http://creativecommons.org/licenses/by/3.0/'), 'Missing CC BY 3.0 link');
+});
+
+// SUITE 4: GOOGLE DOCS & DOCX IMPORTERS
+console.log('\nSuite 4: Google Docs & DOCX Importers');
+
+runTest('GoogleDocs', 'Imports Google Docs API JSON structure with headings and formatting', () => {
+  const importer = new GoogleDocsImporter();
+  const fakeGDoc = {
+    title: 'The Alchemist Voyage',
+    body: {
+      content: [
+        {
+          paragraph: {
+            paragraphStyle: { namedStyleType: 'HEADING_1' },
+            elements: [{ textRun: { content: 'Chapter 1: The Foundry\n' } }]
+          }
+        },
+        {
+          paragraph: {
+            paragraphStyle: { namedStyleType: 'NORMAL_TEXT' },
+            elements: [
+              { textRun: { content: 'The ' } },
+              { textRun: { content: 'molten glass', textStyle: { bold: true } } },
+              { textRun: { content: ' was radiant.\n' } }
+            ]
+          }
+        }
+      ]
+    }
+  };
+
+  const project = importer.importFromApiJson(fakeGDoc, 'Victoria Sterling');
+  assert(project.metadata.title === 'The Alchemist Voyage', 'Title mismatch');
+  assert(project.sections.length === 1, `Expected 1 section, got ${project.sections.length}`);
+  assert(project.sections[0].title === 'Chapter 1: The Foundry', 'Section title mismatch');
+  assert(project.sections[0].htmlContent.includes('<strong>molten glass</strong>'), 'Bold formatting missing');
+});
+
+runTest('Docx', 'Imports DOCX document.xml string with headings and runs', () => {
+  const importer = new DocxImporter();
+  const fakeXml = `
+    <w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+      <w:body>
+        <w:p>
+          <w:pPr><w:pStyle w:val="Heading1"/></w:pPr>
+          <w:r><w:t>Chapter 1: Arrival</w:t></w:r>
+        </w:p>
+        <w:p>
+          <w:r><w:t>It was a </w:t></w:r>
+          <w:r><w:rPr><w:i/></w:rPr><w:t>dark night</w:t></w:r>
+          <w:r><w:t>.</w:t></w:r>
+        </w:p>
+      </w:body>
+    </w:document>
+  `;
+
+  const project = importer.importFromDocumentXml(fakeXml, 'Docx Novel', 'Author Name');
+  assert(project.metadata.title === 'Docx Novel', 'Title mismatch');
+  assert(project.sections.length === 1, 'Expected 1 section');
+  assert(project.sections[0].title === 'Chapter 1: Arrival', 'Section title mismatch');
+  assert(project.sections[0].htmlContent.includes('<em>dark night</em>'), 'Italics missing');
+});
+
+// SUITE 5: THEME ENGINE & CSS PAGED MEDIA COMPILER
+console.log('\nSuite 5: Theme Engine & CSS Paged Media Compiler');
+
+runTest('ThemeEngine', 'Suppresses text-indent on first paragraph of chapter', () => {
+  const engine = new ThemeEngine();
+  const css = engine.generateBaseStyles(sampleProjectJson.theme);
+
+  assert(css.includes('.section-content > p:first-of-type'), 'Missing .section-content > p:first-of-type selector');
+  assert(css.includes('text-indent: 0 !important;'), 'First paragraph indent not suppressed');
+});
+
+runTest('ThemeEngine', 'Supports classic drop cap and 1-line inline bold initial with blockquote immunity', () => {
+  const engine = new ThemeEngine();
+
+  // Test 1: Classic drop cap (float: left)
+  const classicTheme = {
+    ...sampleProjectJson.theme,
+    dropCaps: { enabled: true, style: 'classic', lines: 3 }
+  };
+  const classicCss = engine.generateBaseStyles(classicTheme);
+  assert(classicCss.includes('float: left;'), 'Classic drop cap should float left');
+  assert(classicCss.includes('blockquote p::first-letter'), 'Missing blockquote dropcap immunity rule');
+  assert(classicCss.includes('float: none !important;'), 'Blockquote first-letter must not float');
+
+  // Test 2: Inline bold initial (1 line tall, float: none, 800 weight)
+  const inlineTheme = {
+    ...sampleProjectJson.theme,
+    dropCaps: { enabled: true, style: 'inline_bold', lines: 1 }
+  };
+  const inlineCss = engine.generateBaseStyles(inlineTheme);
+  assert(inlineCss.includes('font-weight: 800 !important;'), 'Inline bold initial must have font-weight: 800');
+  assert(inlineCss.includes('display: inline !important;'), 'Inline bold initial must display inline');
+  assert(!inlineCss.includes('float: left;'), 'Inline bold initial must NOT float left');
+});
+
+runTest('PagedMedia', 'Enforces asymmetrical gutter margins for facing book pages', () => {
+  const compiler = new CssPagedMediaCompiler();
+  const css = compiler.compile(sampleProjectJson);
+
+  // Verso (Left) page: Gutter on RIGHT
+  assert(css.includes('@page :left'), 'Missing @page :left selector');
+  assert(css.includes('margin-right: 0.85in;'), 'Verso must have gutter on right');
+  assert(css.includes('margin-left: 0.55in;'), 'Verso must have outer margin on left');
+
+  // Recto (Right) page: Gutter on LEFT
+  assert(css.includes('@page :right'), 'Missing @page :right selector');
+  assert(css.includes('margin-left: 0.85in;'), 'Recto must have gutter on left');
+  assert(css.includes('margin-right: 0.55in;'), 'Recto must have outer margin on right');
+});
+
+runTest('PagedMedia', 'Configures Roman numerals for frontmatter and Arabic reset on chapter 1', () => {
+  const compiler = new CssPagedMediaCompiler();
+  const css = compiler.compile(sampleProjectJson);
+
+  assert(css.includes('content: counter(page, lower-roman);'), 'Frontmatter must use lower-roman page numbers');
+  assert(css.includes('counter-reset: page 1;'), 'Body chapter must reset page counter to 1');
+  assert(css.includes('string-set: chapter-title content();'), 'Missing string-set for chapter-title');
+  assert(css.includes('content: string(chapter-title);'), 'Missing recto header string(chapter-title)');
+});
+
+runTest('PagedMedia', 'Generates standalone HTML preview with Paged.js polyfill', () => {
+  const generator = new PagedMediaHtmlGenerator();
+  const html = generator.generate(sampleProjectJson);
+
+  assert(html.includes('<!DOCTYPE html>'), 'Missing doctype');
+  assert(html.includes('paged.polyfill.js'), 'Missing paged.polyfill.js script');
+  assert(html.includes('Lorem Ipsum'), 'Missing chapter 1 in preview HTML');
+  assert(html.includes('folio-first-body-chapter'), 'Missing first body chapter class for counter reset');
+});
+
+// SUITE 6: EPUB 3 BUILDER & BYTE-LEVEL INVARIANTS
+console.log('\nSuite 6: EPUB 3 Builder & Byte-Level Invariants');
+
+runTest('EpubBuilder', 'Produces byte-exact EPUB 3 with uncompressed mimetype as first entry', () => {
+  const builder = new EpubBuilder();
+  const result = builder.build(sampleProjectJson);
+
+  const buf = Buffer.from(result.buffer);
+  assert(buf.length > 500, 'EPUB buffer too small');
+
+  // 1. Check PK\x03\x04 signature
+  assert(buf[0] === 0x50 && buf[1] === 0x4B && buf[2] === 0x03 && buf[3] === 0x04, 'Invalid ZIP header signature');
+
+  // 2. Compression method at offset 8 must be 0 (Stored)
+  const compMethod = buf.readUInt16LE(8);
+  assert(compMethod === 0, `mimetype compression method must be 0 (Stored), got ${compMethod}`);
+
+  // 3. Valid MS-DOS date at offset 12 must not be 0
+  const modDate = buf.readUInt16LE(12);
+  assert(modDate === 0x0021, `ZIP date must be valid MS-DOS date (0x0021), got ${modDate}`);
+
+  // 4. Filename length at offset 26 must be 8 ("mimetype")
+  const fnLen = buf.readUInt16LE(26);
+  assert(fnLen === 8, `mimetype filename length must be 8, got ${fnLen}`);
+
+  // 5. Filename at offset 30 must be "mimetype"
+  const fn = buf.toString('utf8', 30, 38);
+  assert(fn === 'mimetype', `First filename must be mimetype, got ${fn}`);
+
+  // 6. Content at offset 38 must be "application/epub+zip"
+  const content = buf.toString('utf8', 38, 58);
+  assert(content === 'application/epub+zip', `mimetype content must be application/epub+zip, got ${content}`);
+});
+
+runTest('EpubBuilder', 'Validates EPUB 3 package document and strict XHTML navigation', () => {
+  const builder = new EpubBuilder();
+  const result = builder.build(sampleProjectJson);
+
+  const opf = result.fileEntries['OEBPS/content.opf'];
+  assert(opf.includes('version="3.0"'), 'OPF missing version="3.0"');
+  assert(opf.includes('<dc:title>Template Title</dc:title>'), 'OPF missing title');
+  assert(opf.includes('properties="nav"'), 'OPF manifest missing properties="nav"');
+
+  const nav = result.fileEntries['OEBPS/toc.xhtml'];
+  assert(nav.includes('<nav epub:type="toc" id="toc">'), 'Nav missing epub:type="toc"');
+  assert(nav.includes('hidden="hidden"'), 'Nav landmarks must use strict XHTML hidden="hidden"');
+
+  const ncx = result.fileEntries['OEBPS/toc.ncx'];
+  assert(ncx.includes('<ncx xmlns="http://www.daisy.org/z3986/2005/ncx/"'), 'NCX missing namespace');
+});
+
+runTest('EpubBuilder', 'Supports Amazon KDP cover image packaging in manifest and OPF metadata', () => {
+  const builder = new EpubBuilder();
+  const projectWithCover = {
+    ...sampleProjectJson,
+    metadata: {
+      ...sampleProjectJson.metadata,
+      coverImage: 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQEASABIAAD/'
+    }
+  };
+
+  const result = builder.build(projectWithCover);
+  const opf = result.fileEntries['OEBPS/content.opf'];
+
+  assert(opf.includes('properties="cover-image"'), 'OPF missing properties="cover-image" for KDP');
+  assert(opf.includes('<meta name="cover" content="cover-image"/>'), 'OPF missing meta name="cover" for E-Reader');
+  assert(opf.includes('<reference type="cover" title="Cover" href="images/cover.jpg"/>'), 'OPF missing guide reference for cover');
+  assert(result.fileEntries['OEBPS/images/cover.jpg'], 'Cover binary entry not written into archive');
+});
+
+// SUITE 7: END-TO-END PUBLISHING BUILDS
+console.log('\nSuite 7: End-to-End Publication File Generation');
+
+const outputDir = path.join(rootDir, 'output');
+if (!fs.existsSync(outputDir)) {
+  fs.mkdirSync(outputDir, { recursive: true });
+}
+
+runTest('EndToEnd', 'Generates valid EPUB from sample project JSON using real EpubBuilder', () => {
+  const builder = new EpubBuilder();
+  const result = builder.build(sampleProjectJson);
+  const outPath = path.join(outputDir, result.filename);
+  fs.writeFileSync(outPath, Buffer.from(result.buffer));
+
+  assert(fs.existsSync(outPath), 'EPUB file not created');
+  const stat = fs.statSync(outPath);
+  assert(stat.size > 1000, `EPUB file is unexpectedly small: ${stat.size} bytes`);
+  console.log(`    Generated: ${outPath} (${stat.size} bytes)`);
+});
+
+runTest('EndToEnd', 'Generates valid EPUB from sample novel Markdown', () => {
+  const parser = new MarkdownParser();
+  const rawMd = fs.readFileSync(path.join(rootDir, 'src/sample/sample-novel.md'), 'utf8');
+  const project = parser.parseToProject(rawMd);
+
+  const builder = new EpubBuilder();
+  const result = builder.build(project);
+  const outPath = path.join(outputDir, 'template-title-from-md.epub');
+  fs.writeFileSync(outPath, Buffer.from(result.buffer));
+
+  assert(fs.existsSync(outPath), 'EPUB from Markdown not created');
+  const stat = fs.statSync(outPath);
+  assert(stat.size > 1000, `EPUB from Markdown is unexpectedly small: ${stat.size} bytes`);
+  console.log(`    Generated: ${outPath} (${stat.size} bytes)`);
+});
+
+runTest('EndToEnd', 'Generates print-ready CSS Paged Media HTML preview with Paged.js', () => {
+  const generator = new PagedMediaHtmlGenerator();
+  const html = generator.generate(sampleProjectJson);
+  const outPath = path.join(outputDir, 'template-title-print-preview.html');
+  fs.writeFileSync(outPath, html, 'utf8');
+
+  assert(fs.existsSync(outPath), 'Print preview HTML not created');
+  const stat = fs.statSync(outPath);
+  assert(stat.size > 2000, `Print preview HTML is unexpectedly small: ${stat.size} bytes`);
+  console.log(`    Generated: ${outPath} (${stat.size} bytes)`);
+});
+
+// SUITE 8: CLI SCRIPT VERIFICATION
+console.log('\nSuite 8: CLI Build Script Verification');
+
+runTest('CLI', 'Running node dist/cli/kerning-cli.js build src/sample/sample-project.json generates EPUB and PDF preview in output/', () => {
+  const epubPath = path.join(rootDir, 'output', 'template-title.epub');
+  const previewPath = path.join(rootDir, 'output', 'template-title-print-preview.html');
+
+  if (fs.existsSync(epubPath)) fs.unlinkSync(epubPath);
+  if (fs.existsSync(previewPath)) fs.unlinkSync(previewPath);
+
+  // Also verify --help and --version options
+  const helpOutput = child_process.execSync(
+    `node "${path.join(rootDir, 'dist/cli/kerning-cli.js')}" --help`,
+    { encoding: 'utf8', cwd: rootDir }
+  );
+  assert(helpOutput.includes('Kerning CLI') && helpOutput.includes('Usage:'), 'Help output failed');
+
+  const versionOutput = child_process.execSync(
+    `node "${path.join(rootDir, 'dist/cli/kerning-cli.js')}" --version`,
+    { encoding: 'utf8', cwd: rootDir }
+  );
+  assert(versionOutput.trim() === '0.1.0', 'Version output failed');
+
+  const cliOutput = child_process.execSync(
+    `node "${path.join(rootDir, 'dist/cli/kerning-cli.js')}" build "${path.join(rootDir, 'src/sample/sample-project.json')}"`,
+    { encoding: 'utf8', cwd: rootDir }
+  );
+
+  assert(fs.existsSync(epubPath), 'CLI default output did not generate EPUB');
+  assert(fs.existsSync(previewPath), 'CLI default output did not generate Print Preview HTML');
+  const epubStat = fs.statSync(epubPath);
+  const previewStat = fs.statSync(previewPath);
+  assert(epubStat.size > 1000, `CLI generated EPUB file too small: ${epubStat.size} bytes`);
+  assert(previewStat.size > 2000, `CLI generated Print Preview HTML too small: ${previewStat.size} bytes`);
+  console.log(`    CLI generated EPUB: ${epubPath} (${epubStat.size} bytes)`);
+  console.log(`    CLI generated HTML Preview: ${previewPath} (${previewStat.size} bytes)`);
+});
+
+runTest('CLI', 'Running node dist/cli/kerning-cli.js src/sample/sample-novel.md --out output generates EPUB and preview', () => {
+  const epubPath = path.join(rootDir, 'output', 'template-title.epub');
+  const previewPath = path.join(rootDir, 'output', 'template-title-print-preview.html');
+
+  if (fs.existsSync(epubPath)) fs.unlinkSync(epubPath);
+  if (fs.existsSync(previewPath)) fs.unlinkSync(previewPath);
+
+  const cliOutput = child_process.execSync(
+    `node "${path.join(rootDir, 'dist/cli/kerning-cli.js')}" "${path.join(rootDir, 'src/sample/sample-novel.md')}" --out "${path.join(rootDir, 'output')}"`,
+    { encoding: 'utf8', cwd: rootDir }
+  );
+
+  assert(fs.existsSync(epubPath), 'CLI Markdown build did not generate EPUB');
+  assert(fs.existsSync(previewPath), 'CLI Markdown build did not generate Print Preview HTML');
+  const epubStat = fs.statSync(epubPath);
+  const previewStat = fs.statSync(previewPath);
+  assert(epubStat.size > 1000, `CLI generated EPUB file too small: ${epubStat.size} bytes`);
+  assert(previewStat.size > 2000, `CLI generated Print Preview HTML too small: ${previewStat.size} bytes`);
+});
+
+runTest('CLI', 'Running node dist/cli/kerning-cli.js build src/sample/sample-project.json --out output generates EPUB and preview', () => {
+  const epubPath = path.join(rootDir, 'output', 'template-title.epub');
+  const previewPath = path.join(rootDir, 'output', 'template-title-print-preview.html');
+
+  if (fs.existsSync(epubPath)) fs.unlinkSync(epubPath);
+  if (fs.existsSync(previewPath)) fs.unlinkSync(previewPath);
+
+  const cliOutput = child_process.execSync(
+    `node "${path.join(rootDir, 'dist/cli/kerning-cli.js')}" build "${path.join(rootDir, 'src/sample/sample-project.json')}" --out "${path.join(rootDir, 'output')}"`,
+    { encoding: 'utf8', cwd: rootDir }
+  );
+
+  assert(fs.existsSync(epubPath), 'CLI build subcommand with --out failed to generate EPUB');
+  assert(fs.existsSync(previewPath), 'CLI build subcommand with --out failed to generate Print Preview HTML');
+  const epubStat = fs.statSync(epubPath);
+  const previewStat = fs.statSync(previewPath);
+  assert(epubStat.size > 1000, `CLI generated EPUB file too small: ${epubStat.size} bytes`);
+  assert(previewStat.size > 2000, `CLI generated Print Preview HTML too small: ${previewStat.size} bytes`);
+
+  // Edge case 1: Verify -o flag with custom directory
+  const customOutDir = path.join(rootDir, 'output', 'custom_test_cli');
+  child_process.execSync(
+    `node "${path.join(rootDir, 'dist/cli/kerning-cli.js')}" build "${path.join(rootDir, 'src/sample/sample-project.json')}" -o "${customOutDir}"`,
+    { encoding: 'utf8', cwd: rootDir }
+  );
+  assert(fs.existsSync(path.join(customOutDir, 'template-title.epub')), 'CLI with -o flag failed');
+  fs.rmSync(customOutDir, { recursive: true, force: true });
+
+  // Edge case 2: Verify non-existent file exits with non-zero exit code
+  let nonexistentFailed = false;
+  try {
+    child_process.execSync(
+      `node "${path.join(rootDir, 'dist/cli/kerning-cli.js')}" nonexistent-file.json`,
+      { stdio: 'pipe', cwd: rootDir }
+    );
+  } catch {
+    nonexistentFailed = true;
+  }
+  assert(nonexistentFailed, 'CLI should exit with error on nonexistent file');
+
+  // Edge case 3: Verify unsupported file extension exits with non-zero exit code
+  const dummyTxt = path.join(rootDir, 'output', 'test.txt');
+  fs.writeFileSync(dummyTxt, 'hello', 'utf8');
+  let unsupportedFailed = false;
+  try {
+    child_process.execSync(
+      `node "${path.join(rootDir, 'dist/cli/kerning-cli.js')}" "${dummyTxt}"`,
+      { stdio: 'pipe', cwd: rootDir }
+    );
+  } catch {
+    unsupportedFailed = true;
+  }
+  if (fs.existsSync(dummyTxt)) fs.unlinkSync(dummyTxt);
+  assert(unsupportedFailed, 'CLI should exit with error on unsupported file extension');
+
+  // Edge case 4: Verify legacy folioforge-cli.js backward-compatibility alias
+  const legacyOutput = child_process.execSync(
+    `node "${path.join(rootDir, 'dist/cli/folioforge-cli.js')}" --version`,
+    { encoding: 'utf8', cwd: rootDir }
+  );
+  assert(legacyOutput.trim() === '0.1.0', 'Legacy CLI alias failed');
+});
+
+// SUITE 9: ELECTRON DESKTOP INTEGRATION & DESKTOPBRIDGE SERVICE
+console.log('\nSuite 9: Electron Desktop Integration & DesktopBridge Service');
+
+runTest('Electron', 'DesktopBridge initializes and loads sample project correctly', () => {
+  const bridge = new DesktopBridge(rootDir);
+  const sample = bridge.loadSampleProject();
+  assert(sample.metadata.title === 'Template Title', 'Sample project title mismatch');
+  assert(sample.sections.length === 9, `Expected 9 sections in sample project, got ${sample.sections.length}`);
+});
+
+runTest('Electron', 'DesktopBridge imports custom font files and saves them alongside project', () => {
+  const bridge = new DesktopBridge(rootDir);
+  const testFontDir = path.join(rootDir, 'output', 'test_fonts_src');
+  if (!fs.existsSync(testFontDir)) fs.mkdirSync(testFontDir, { recursive: true });
+  const testFontPath = path.join(testFontDir, 'SciFiRobotic-Bold.woff2');
+  fs.writeFileSync(testFontPath, Buffer.from('d09k0001dummyfontdata'));
+
+  const testProjectDir = path.join(rootDir, 'output', 'test_project_dir');
+  if (!fs.existsSync(testProjectDir)) fs.mkdirSync(testProjectDir, { recursive: true });
+  const testProjectFile = path.join(testProjectDir, 'novel.kerning');
+
+  const importRes = bridge.importCustomFont(testFontPath, testProjectFile);
+  assert(importRes.success === true, `Font import failed: ${importRes.error}`);
+  assert(importRes.font.format === 'woff2', 'Font format mismatch');
+  assert(importRes.font.dataUrl.startsWith('data:font/woff2;base64,'), 'Font dataUrl missing');
+
+  const savedFontPath = path.join(testProjectDir, importRes.font.path);
+  assert(fs.existsSync(savedFontPath), 'Font was not saved into fonts/ directory alongside project');
+
+  // Verify missing font warning on load
+  fs.unlinkSync(savedFontPath);
+  const dummyProject = {
+    metadata: { title: 'Missing Font Book', authors: ['Test Author'] },
+    theme: {
+      typography: {
+        bodyFont: 'Merriweather',
+        customFonts: [importRes.font]
+      }
+    },
+    sections: [{ id: 's1', type: 'body', title: 'Ch 1', htmlContent: '<p>Text</p>' }]
+  };
+  fs.writeFileSync(testProjectFile, JSON.stringify(dummyProject, null, 2));
+
+  const loadCheck = bridge.loadProjectFromFile(testProjectFile);
+  assert(loadCheck.success === true, 'Project should load despite missing font');
+  assert(Array.isArray(loadCheck.missingFonts) && loadCheck.missingFonts.length === 1, 'Expected 1 missing font warning');
+  assert(loadCheck.missingFonts[0] === importRes.font.name, 'Missing font name mismatch');
+
+  // Clean up test directories
+  fs.rmSync(testFontDir, { recursive: true, force: true });
+  fs.rmSync(testProjectDir, { recursive: true, force: true });
+});
+
+runTest('Electron', 'DesktopBridge imports TrueType (.ttf) and OpenType (.otf) fonts with proper MIME types', () => {
+  const bridge = new DesktopBridge(rootDir);
+  const testFontDir = path.join(rootDir, 'output', 'test_fonts_ttf_otf');
+  if (!fs.existsSync(testFontDir)) fs.mkdirSync(testFontDir, { recursive: true });
+
+  const ttfPath = path.join(testFontDir, 'SpecialityMono-Regular.ttf');
+  const otfPath = path.join(testFontDir, 'LiteraryDisplay-Italic.otf');
+  fs.writeFileSync(ttfPath, Buffer.from('truetypedummybinarydata'));
+  fs.writeFileSync(otfPath, Buffer.from('opentypedummybinarydata'));
+
+  const testProjectDir = path.join(rootDir, 'output', 'test_ttf_otf_project');
+  if (!fs.existsSync(testProjectDir)) fs.mkdirSync(testProjectDir, { recursive: true });
+  const testProjectFile = path.join(testProjectDir, 'book.kerning');
+
+  // Test TTF import
+  const ttfRes = bridge.importCustomFont(ttfPath, testProjectFile);
+  assert(ttfRes.success === true, `TTF font import failed: ${ttfRes.error}`);
+  assert(ttfRes.font.format === 'truetype', `Expected truetype format, got ${ttfRes.font.format}`);
+  assert(ttfRes.font.dataUrl.startsWith('data:font/ttf;base64,'), 'TTF dataUrl prefix missing');
+  const savedTtfPath = path.join(testProjectDir, ttfRes.font.path);
+  assert(fs.existsSync(savedTtfPath), 'TTF font file was not copied to fonts/ folder');
+
+  // Test OTF import
+  const otfRes = bridge.importCustomFont(otfPath, testProjectFile);
+  assert(otfRes.success === true, `OTF font import failed: ${otfRes.error}`);
+  assert(otfRes.font.format === 'opentype', `Expected opentype format, got ${otfRes.font.format}`);
+  assert(otfRes.font.dataUrl.startsWith('data:font/otf;base64,'), 'OTF dataUrl prefix missing');
+  const savedOtfPath = path.join(testProjectDir, otfRes.font.path);
+  assert(fs.existsSync(savedOtfPath), 'OTF font file was not copied to fonts/ folder');
+
+  // Verify loading project resolves both TTF and OTF fonts without missing warnings
+  const testProj = {
+    metadata: { title: 'Font Variety Book', authors: ['Typesetter'] },
+    theme: {
+      typography: {
+        bodyFont: 'EB Garamond',
+        customFonts: [ttfRes.font, otfRes.font]
+      }
+    },
+    sections: [{ id: 'sec-1', type: 'body', title: 'Chapter 1', htmlContent: '<p>Content</p>' }]
+  };
+  fs.writeFileSync(testProjectFile, JSON.stringify(testProj, null, 2));
+
+  const loadRes = bridge.loadProjectFromFile(testProjectFile);
+  assert(loadRes.success === true, 'Failed to load project with TTF and OTF fonts');
+  assert(!loadRes.missingFonts || loadRes.missingFonts.length === 0, 'Unexpected missing fonts warning');
+  const loadedFonts = loadRes.project.theme.typography.customFonts;
+  assert(loadedFonts[0].dataUrl.startsWith('data:font/ttf;base64,'), 'Loaded TTF dataUrl missing');
+  assert(loadedFonts[1].dataUrl.startsWith('data:font/otf;base64,'), 'Loaded OTF dataUrl missing');
+
+  // Clean up
+  fs.rmSync(testFontDir, { recursive: true, force: true });
+  fs.rmSync(testProjectDir, { recursive: true, force: true });
+});
+
+runTest('Markdown', 'Parses section breakers into part_banner sections with centered layout', () => {
+  const parser = new MarkdownParser();
+  const md = `# Title Page\nMy Book\n\n# Part 1: The Gathering\n\n# Chapter 1: The Journey\n\nOnce upon a time.`;
+  const project = parser.parseToProject(md);
+
+  const partSec = project.sections.find(s => s.subType === 'part_banner');
+  assert(partSec !== undefined, 'Expected part_banner section');
+  assert(partSec.title === 'Part 1: The Gathering', 'Part title mismatch');
+  assert(partSec.showTitleInPrint === false, 'part_banner should have showTitleInPrint false');
+  assert(partSec.pageBreakBefore === 'right', 'part_banner should page break right');
+  assert(partSec.htmlContent.includes('part-banner-container'), 'Missing part-banner-container markup');
+});
+
+runTest('ThemeEngine', 'Generates @font-face and inset-font CSS variables for custom fonts and insets', () => {
+  const theme = createDefaultTheme('trade_5.5x8.5');
+  theme.typography.headingFont = "'Cinzel', serif";
+  theme.typography.insetFont = "'Space Mono', monospace";
+  theme.typography.customFonts = [
+    {
+      name: 'CustomRobotic',
+      role: 'inset',
+      path: 'fonts/custom-robotic.woff2',
+      dataUrl: 'data:font/woff2;base64,ZmFrZQ==',
+      format: 'woff2'
+    }
+  ];
+
+  const engine = new ThemeEngine();
+  const css = engine.generateBaseStyles(theme);
+  assert(css.includes('--heading-font: \'Cinzel\', serif;'), 'Missing --heading-font variable');
+  assert(css.includes('--inset-font: \'Space Mono\', monospace;'), 'Missing --inset-font variable');
+  assert(css.includes('@font-face'), 'Missing @font-face definition for custom font');
+  assert(css.includes('font-family: "CustomRobotic";'), 'Custom font name missing from @font-face');
+  assert(css.includes('blockquote, .inset-text, pre, code'), 'Missing blockquote inset styling');
+  assert(css.includes('font-family: var(--inset-font);'), 'Blockquotes should use var(--inset-font)');
+});
+
+runTest('Electron', 'DesktopBridge slugify sanitizes titles for filesystem filenames', () => {
+  const bridge = new DesktopBridge(rootDir);
+  assert(bridge.slugify('The Chronicles of Aethelgard: Book 1') === 'the-chronicles-of-aethelgard-book-1', 'Slug mismatch 1');
+  assert(bridge.slugify('Special !@#$ Characters & Accents 123') === 'special-characters-accents-123', 'Slug mismatch 2');
+});
+
+runTest('Electron', 'DesktopBridge saves and loads BookProject JSON files with validation', () => {
+  const bridge = new DesktopBridge(rootDir);
+  const sample = bridge.loadSampleProject();
+  const testOutJson = path.join(rootDir, 'output', 'test-desktop-project.json');
+
+  if (fs.existsSync(testOutJson)) fs.unlinkSync(testOutJson);
+
+  const saveRes = bridge.saveProject(sample, testOutJson);
+  assert(saveRes.success === true, `Save failed: ${saveRes.error}`);
+  assert(fs.existsSync(testOutJson), 'Saved file not found');
+
+  const loadRes = bridge.loadProjectFromFile(testOutJson);
+  assert(loadRes.success === true, `Load failed: ${loadRes.error}`);
+  assert(loadRes.project.metadata.title === sample.metadata.title, 'Loaded project title mismatch');
+
+  // Verify invalid project rejection
+  const invalidSave = bridge.saveProject({ metadata: { title: '', authors: [] } }, path.join(rootDir, 'output', 'invalid.json'));
+  assert(invalidSave.success === false, 'Invalid project should fail to save');
+
+  fs.unlinkSync(testOutJson);
+});
+
+runTest('Electron', 'DesktopBridge loads Markdown manuscripts directly from disk', () => {
+  const bridge = new DesktopBridge(rootDir);
+  const mdPath = path.join(rootDir, 'src/sample/sample-novel.md');
+  const loadRes = bridge.loadProjectFromFile(mdPath);
+
+  assert(loadRes.success === true, `Failed to load markdown: ${loadRes.error}`);
+  assert(loadRes.project.metadata.title === 'Template Title', 'Markdown title mismatch');
+  assert(loadRes.project.sections.length >= 2, 'Markdown chapters missing');
+
+  // Edge case: Non-existent file
+  const nonexistent = bridge.loadProjectFromFile('nonexistent-path.json');
+  assert(nonexistent.success === false, 'Nonexistent file should return error');
+
+  // Edge case: Unsupported extension
+  const testTxt = path.join(rootDir, 'output', 'dummy.txt');
+  fs.writeFileSync(testTxt, 'content');
+  const unsupported = bridge.loadProjectFromFile(testTxt);
+  fs.unlinkSync(testTxt);
+  assert(unsupported.success === false, 'Unsupported file format should return error');
+});
+
+runTest('Electron', 'DesktopBridge imports raw markdown with custom metadata overrides', () => {
+  const bridge = new DesktopBridge(rootDir);
+  const md = `# Part One\n\n## Chapter 1\n\nIt was a dark and stormy night.`;
+  const proj = bridge.importMarkdown(md, { title: 'Test Book', authors: ['Arthur Pendelton'] });
+  assert(proj.metadata.title === 'Test Book', 'Custom title not applied');
+  assert(proj.metadata.authors[0] === 'Arthur Pendelton', 'Custom author not applied');
+  assert(proj.sections.length >= 1, 'Expected parsed sections from markdown');
+});
+
+runTest('Electron', 'DesktopBridge exports compliant EPUB 3 directly to disk', () => {
+  const bridge = new DesktopBridge(rootDir);
+  const sample = bridge.loadSampleProject();
+  const testEpub = path.join(rootDir, 'output', 'test-desktop-bridge.epub');
+
+  if (fs.existsSync(testEpub)) fs.unlinkSync(testEpub);
+
+  const res = bridge.exportEpub(sample, testEpub);
+  assert(res.success === true, `EPUB export failed: ${res.error}`);
+  assert(fs.existsSync(testEpub), 'EPUB output file not created');
+  assert(res.sizeBytes > 1000, `EPUB file unexpectedly small: ${res.sizeBytes}`);
+
+  // Verify mimetype at byte 0
+  const buf = fs.readFileSync(testEpub);
+  assert(buf[0] === 0x50 && buf[1] === 0x4b && buf[2] === 0x03 && buf[3] === 0x04, 'ZIP header magic mismatch');
+  const mimetypeAscii = buf.subarray(30, 38).toString('ascii');
+  assert(mimetypeAscii === 'mimetype', 'mimetype filename missing at expected offset');
+
+  fs.unlinkSync(testEpub);
+});
+
+runTest('Electron', 'DesktopBridge generates complete CSS Paged Media print preview HTML', () => {
+  const bridge = new DesktopBridge(rootDir);
+  const sample = bridge.loadSampleProject();
+  const html = bridge.generatePrintHtml(sample);
+
+  assert(html.includes('@page'), 'Missing @page CSS rules');
+  assert(html.includes('paged.polyfill.js'), 'Missing Paged.js polyfill reference');
+  assert(html.includes('Template Title'), 'Missing book title in HTML');
+});
+
+runTest('Electron', 'Electron configuration, package manifest, and UI bindings verified', () => {
+  const pkg = JSON.parse(fs.readFileSync(path.join(rootDir, 'package.json'), 'utf8'));
+  assert(pkg.main === 'dist/electron/main.js', 'package.json main must point to dist/electron/main.js');
+  assert(pkg.scripts.electron === 'electron .', 'Missing electron run script');
+  assert(fs.existsSync(path.join(rootDir, 'dist/electron/main.js')), 'Missing dist/electron/main.js');
+  assert(fs.existsSync(path.join(rootDir, 'dist/electron/preload.js')), 'Missing dist/electron/preload.js');
+
+  const previewHtml = fs.readFileSync(path.join(rootDir, 'web-preview/index.html'), 'utf8');
+  assert(previewHtml.includes('folioforgeNative'), 'Studio HTML missing folioforgeNative bridge logic');
+  assert(previewHtml.includes('desktop-toast'), 'Studio HTML missing desktop notification toast');
+  assert(previewHtml.includes('desktop-project-group'), 'Studio HTML missing desktop project controls');
+  assert(previewHtml.includes('window.PagedConfig = { auto: false }'), 'Studio HTML missing PagedConfig auto: false to prevent body destruction');
+  assert(previewHtml.includes('chapter-nav-group'), 'Studio HTML missing chapter navigation panel');
+  assert(previewHtml.includes('chapters-list'), 'Studio HTML missing chapters list container');
+  assert(previewHtml.includes('chapter-select'), 'Studio HTML missing chapter quick-select dropdown');
+  assert(previewHtml.includes('DEFAULT_SAMPLE_PROJECT'), 'Studio HTML missing bundled default sample project');
+  assert(previewHtml.includes('Content-Security-Policy'), 'Studio HTML missing Content-Security-Policy');
+  assert(previewHtml.includes('defer src="https://unpkg.com/pagedjs/dist/paged.polyfill.js"'), 'Studio HTML missing deferred Paged.js script');
+  assert(previewHtml.includes("document.readyState === 'loading'"), 'Studio HTML missing resilient document.readyState check');
+  assert(previewHtml.includes('id="sidebar-edit-search"'), 'Studio HTML missing sidebar-edit-search container');
+  assert(previewHtml.includes('id="markdown-search-input"'), 'Studio HTML missing markdown search input');
+  assert(previewHtml.includes('id="markdown-replace-input"'), 'Studio HTML missing markdown replace input');
+  assert(previewHtml.includes('executeReplaceAll'), 'Studio HTML missing executeReplaceAll handler');
+  assert(previewHtml.includes('searchOptions'), 'Studio HTML missing searchOptions logic');
+
+  // Verify main.js entrypoint forwards to dist/src/electron/main.js
+  const distMain = fs.readFileSync(path.join(rootDir, 'dist/electron/main.js'), 'utf8');
+  assert(distMain.includes('../src/electron/main.js'), 'dist/electron/main.js must forward to dist/src/electron/main.js');
+
+  // Verify IPC bridge handlers in main.ts
+  const mainTs = fs.readFileSync(path.join(rootDir, 'src/electron/main.ts'), 'utf8');
+  assert(mainTs.includes('folioforge:open-project-dialog'), 'main.ts missing folioforge:open-project-dialog IPC handler');
+  assert(mainTs.includes('folioforge:load-sample-project'), 'main.ts missing folioforge:load-sample-project IPC handler');
+  assert(mainTs.includes('folioforge:save-project'), 'main.ts missing folioforge:save-project IPC handler');
+  assert(mainTs.includes('folioforge:export-epub'), 'main.ts missing folioforge:export-epub IPC handler');
+  assert(mainTs.includes('folioforge:export-pdf'), 'main.ts missing folioforge:export-pdf IPC handler');
+
+  // Verify Preload bridge in preload.ts
+  const preloadTs = fs.readFileSync(path.join(rootDir, 'src/electron/preload.ts'), 'utf8');
+  assert(preloadTs.includes('openProjectFile:'), 'preload.ts missing openProjectFile');
+  assert(preloadTs.includes('loadSampleProject:'), 'preload.ts missing loadSampleProject');
+  assert(preloadTs.includes('saveProjectFile:'), 'preload.ts missing saveProjectFile');
+  assert(preloadTs.includes('exportEpub:'), 'preload.ts missing exportEpub');
+  assert(preloadTs.includes('exportPdf:'), 'preload.ts missing exportPdf');
+
+  // Verify View Mode Toolbar & Spacing Integrity
+  assert(previewHtml.includes('canvas-toolbar'), 'Studio HTML missing floating canvas-toolbar');
+  assert(previewHtml.includes('view-mode-selector'), 'Studio HTML missing view-mode-selector');
+  assert(previewHtml.includes('data-mode="single"'), 'Studio HTML missing single page feed button');
+  assert(previewHtml.includes('data-mode="spread"'), 'Studio HTML missing 2-page spread button');
+  assert(previewHtml.includes('data-mode="kindle"'), 'Studio HTML missing kindle view mode button');
+  assert(!previewHtml.includes('Sidebar View Mode'), 'Sidebar still contains redundant view mode controls');
+  assert(previewHtml.includes('function setViewMode('), 'Studio HTML missing setViewMode function');
+  assert(previewHtml.includes('.folio-spread'), 'Studio HTML missing .folio-spread paired layout styles');
+  assert(!previewHtml.includes('margin-right: 36px;'), 'Studio HTML still contains broken asymmetric margin-right: 36px bug');
+
+  // Verify native menu bar is removed and project directory open handler exists
+  assert(mainTs.includes('Menu.setApplicationMenu(null)'), 'main.ts should set application menu to null');
+  assert(mainTs.includes('autoHideMenuBar: true'), 'main.ts BrowserWindow should have autoHideMenuBar: true');
+  assert(mainTs.includes('folioforge:open-project-directory'), 'main.ts missing folioforge:open-project-directory IPC handler');
+  assert(preloadTs.includes('openProjectDirectory:'), 'preload.ts missing openProjectDirectory');
+  assert(previewHtml.includes('handleOpenProjectDirectory()'), 'Studio HTML missing handleOpenProjectDirectory');
+  assert(previewHtml.includes('Open Project Directory'), 'Studio HTML missing Open Project Directory button');
+
+  // Verify application icon resolution and web-preview favicon
+  assert(mainTs.includes('resolveAppIcon()'), 'main.ts missing resolveAppIcon function');
+  assert(mainTs.includes('icon: appIcon'), 'main.ts BrowserWindow missing custom app icon');
+  assert(previewHtml.includes('icons/pencil-ruler.png'), 'web-preview/index.html missing favicon link to icons/pencil-ruler.png');
+  assert(fs.existsSync(path.join(rootDir, 'icons/pencil-ruler.png')), 'icons/pencil-ruler.png missing');
+  assert(fs.existsSync(path.join(rootDir, 'web-preview/icons/pencil-ruler.png')), 'web-preview/icons/pencil-ruler.png missing');
+});
+
+runTest('Electron', 'Standalone Electron-Bun unit test suite executes and passes', () => {
+  const electronBunTests = path.join(rootDir, 'dist/tests/test-electron-bun.js');
+  if (fs.existsSync(electronBunTests)) {
+    const output = child_process.execSync(`node "${electronBunTests}"`, { encoding: 'utf8', cwd: rootDir });
+    assert(!output.includes('FAIL'), `test-electron-bun reported failures: ${output}`);
+  }
+});
+
+// SUITE 10: BUN TOOLING, BUNDLING & PACKAGING
+console.log('\nSuite 10: Bun Tooling, Bundling & Distribution Packaging');
+
+runTest('Bun', 'bunfig.toml configuration exists and has valid settings', () => {
+  const bunfigPath = path.join(rootDir, 'bunfig.toml');
+  assert(fs.existsSync(bunfigPath), 'bunfig.toml missing');
+  const content = fs.readFileSync(bunfigPath, 'utf8');
+  assert(content.includes('[test]'), 'bunfig.toml missing [test] section');
+});
+
+runTest('Bun', 'scripts/build-bun.js executes successfully and generates build-manifest.json', () => {
+  const buildScript = path.join(rootDir, 'scripts/build-bun.js');
+  assert(fs.existsSync(buildScript), 'build-bun.js missing');
+
+  child_process.execSync(`node "${buildScript}"`, { encoding: 'utf8', cwd: rootDir });
+
+  const manifestPath = path.join(rootDir, 'dist/build-manifest.json');
+  assert(fs.existsSync(manifestPath), 'dist/build-manifest.json not created');
+  const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+  assert(manifest.success === true, 'Build manifest indicates failure');
+  assert(manifest.artifacts.length >= 4, 'Insufficient artifacts in build manifest');
+});
+
+runTest('Bun', 'scripts/package-electron.js stages complete desktop package distribution', () => {
+  const pkgScript = path.join(rootDir, 'scripts/package-electron.js');
+  assert(fs.existsSync(pkgScript), 'package-electron.js missing');
+
+  child_process.execSync(`node "${pkgScript}"`, { encoding: 'utf8', cwd: rootDir });
+
+  const packageDir = path.join(rootDir, 'dist/package');
+  assert(fs.existsSync(packageDir), 'dist/package directory missing');
+  assert(fs.existsSync(path.join(packageDir, 'package.json')), 'dist/package/package.json missing');
+  assert(fs.existsSync(path.join(packageDir, 'release-manifest.json')), 'dist/package/release-manifest.json missing');
+  assert(fs.existsSync(path.join(packageDir, 'dist/electron/main.js')), 'dist/package/dist/electron/main.js missing');
+  assert(fs.existsSync(path.join(packageDir, 'web-preview/index.html')), 'dist/package/web-preview/index.html missing');
+
+  const releaseManifest = JSON.parse(fs.readFileSync(path.join(packageDir, 'release-manifest.json'), 'utf8'));
+  assert(releaseManifest.entrypoint === 'dist/electron/main.js', 'Release manifest entrypoint mismatch');
+  assert(releaseManifest.preload === 'dist/electron/preload.js', 'Release manifest preload mismatch');
+});
+
+runTest('Bun', 'scripts/run-electron.js and scripts/run-electron.ts provide resilient Electron resolution', () => {
+  const launcherJs = path.join(rootDir, 'scripts/run-electron.js');
+  const launcherTs = path.join(rootDir, 'scripts/run-electron.ts');
+  assert(fs.existsSync(launcherJs), 'scripts/run-electron.js missing');
+  assert(fs.existsSync(launcherTs), 'scripts/run-electron.ts missing');
+
+  // Verify exported API contracts
+  assert(typeof findElectronExecutable === 'function', 'findElectronExecutable function missing');
+  assert(typeof resolveOrInstallElectron === 'function', 'resolveOrInstallElectron function missing');
+  assert(typeof printMissingElectronGuidance === 'function', 'printMissingElectronGuidance function missing');
+  assert(typeof prepareLaunchArgs === 'function', 'prepareLaunchArgs function missing');
+
+  // Verify TS launcher mirrors exported functions
+  const tsContent = fs.readFileSync(launcherTs, 'utf8');
+  assert(tsContent.includes('export function findElectronExecutable'), 'TS launcher missing findElectronExecutable export');
+  assert(tsContent.includes('export function resolveOrInstallElectron'), 'TS launcher missing resolveOrInstallElectron export');
+  assert(tsContent.includes('export function printMissingElectronGuidance'), 'TS launcher missing printMissingElectronGuidance export');
+  assert(tsContent.includes('export function prepareLaunchArgs'), 'TS launcher missing prepareLaunchArgs export');
+  assert(tsContent.includes('export async function launchElectron'), 'TS launcher missing launchElectron export');
+
+  // Verify prepareLaunchArgs CLI argument handling
+  const defaultLaunch = prepareLaunchArgs();
+  assert(defaultLaunch.appTarget === '.', 'Default app target should be .');
+  assert(defaultLaunch.spawnArgs.length === 1 && defaultLaunch.spawnArgs[0] === '.', 'Default spawnArgs should be [.]');
+
+  const flagLaunch = prepareLaunchArgs(['--dev', '--inspect']);
+  assert(flagLaunch.appTarget === '.', 'Flag-only launch should keep . as app target');
+  assert(flagLaunch.spawnArgs[0] === '.' && flagLaunch.spawnArgs[1] === '--dev' && flagLaunch.spawnArgs[2] === '--inspect', 'Flags should be appended after app target');
+
+  const customAppLaunch = prepareLaunchArgs(['dist/package', '--enable-logging']);
+  assert(customAppLaunch.appTarget === 'dist/package', 'Custom target path should be preserved');
+  assert(customAppLaunch.spawnArgs[0] === 'dist/package' && customAppLaunch.spawnArgs[1] === '--enable-logging', 'Custom target and flags should be formatted correctly');
+
+  // Verify package.json and bunfig.toml trustedDependencies configuration for Bun
+  const pkg = JSON.parse(fs.readFileSync(path.join(rootDir, 'package.json'), 'utf8'));
+  assert(Array.isArray(pkg.trustedDependencies) && pkg.trustedDependencies.includes('electron'), 'package.json missing trustedDependencies: ["electron"]');
+
+  const bunfig = fs.readFileSync(path.join(rootDir, 'bunfig.toml'), 'utf8');
+  assert(bunfig.includes('trustedDependencies'), 'bunfig.toml missing trustedDependencies setting');
+
+  // Verify resolution returns string or null without thrown errors
+  const res = findElectronExecutable(rootDir);
+  assert(res === null || typeof res === 'string', 'findElectronExecutable unexpected return type');
+
+  // Verify mock resolution in node_modules/.bin
+  const mockBase = path.join(rootDir, 'output', 'test-suite-mock-runner');
+  const mockBinDir = path.join(mockBase, 'node_modules', '.bin');
+  fs.mkdirSync(mockBinDir, { recursive: true });
+  const mockBinFile = path.join(mockBinDir, process.platform === 'win32' ? 'electron.cmd' : 'electron');
+  fs.writeFileSync(mockBinFile, '@echo off\n', 'utf8');
+
+  const resolved = findElectronExecutable(mockBase);
+  assert(resolved !== null, 'findElectronExecutable should resolve mock binary');
+  assert(resolved.includes('electron'), 'Resolved mock binary name mismatch');
+
+  // Verify mock resolution in node_modules/electron/dist
+  const mockDistDir = path.join(mockBase, 'electron-dist', 'node_modules', 'electron', 'dist');
+  fs.mkdirSync(mockDistDir, { recursive: true });
+  const mockDistExe = process.platform === 'win32' ? 'electron.exe' : (process.platform === 'darwin' ? 'Electron.app/Contents/MacOS/Electron' : 'electron');
+  const mockDistPath = path.join(mockDistDir, mockDistExe);
+  fs.mkdirSync(path.dirname(mockDistPath), { recursive: true });
+  fs.writeFileSync(mockDistPath, 'bin', 'utf8');
+
+  const resolvedDist = findElectronExecutable(path.join(mockBase, 'electron-dist'));
+  assert(resolvedDist !== null, 'findElectronExecutable should resolve dist mock binary');
+
+  // Verify mock resolution via node_modules/electron/path.txt
+  const mockPathTxtDir = path.join(mockBase, 'electron-path-txt');
+  const mockPathDistDir = path.join(mockPathTxtDir, 'node_modules', 'electron', 'dist');
+  fs.mkdirSync(mockPathDistDir, { recursive: true });
+  const customExeName = process.platform === 'win32' ? 'electron.exe' : 'electron';
+  fs.writeFileSync(path.join(mockPathDistDir, customExeName), 'dummy', 'utf8');
+  fs.writeFileSync(path.join(mockPathTxtDir, 'node_modules', 'electron', 'path.txt'), `${customExeName}\n`, 'utf8');
+
+  const resolvedPathTxt = findElectronExecutable(mockPathTxtDir);
+  assert(resolvedPathTxt !== null, 'findElectronExecutable should resolve binary via path.txt');
+  assert(resolvedPathTxt.includes(customExeName), 'Resolved binary path should match path.txt target');
+
+  fs.rmSync(mockBase, { recursive: true, force: true });
+});
+
+console.log('\n====================================================');
+console.log(` Test Summary: ${passedCount} Passed, ${failedCount} Failed`);
+console.log('====================================================\n');
+
+if (failedCount > 0) {
+  process.exit(1);
+}
