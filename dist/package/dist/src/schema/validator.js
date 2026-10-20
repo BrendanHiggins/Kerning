@@ -228,6 +228,13 @@ export function validateAndNormalizeBookProject(input) {
     if (input.rawMarkdown) {
         project.rawMarkdown = input.rawMarkdown;
     }
+    const manuscript = input.manuscript;
+    if (manuscript && typeof manuscript === 'object' && (manuscript.path || manuscript.absolutePath)) {
+        project.manuscript = {
+            path: String(manuscript.path || ''),
+            ...(manuscript.absolutePath ? { absolutePath: String(manuscript.absolutePath) } : {})
+        };
+    }
     return { valid, issues, project };
 }
 //# sourceMappingURL=validator.js.map

@@ -135,6 +135,10 @@ export interface BookSection {
     showInToc?: boolean;
     showTitleInPrint?: boolean;
 }
+export interface ManuscriptReference {
+    path: string;
+    absolutePath?: string;
+}
 export interface BookProject {
     id: string;
     schemaVersion: '1.0.0';
@@ -143,5 +147,6 @@ export interface BookProject {
     metadata: BookMetadata;
     theme: BookTheme;
     sections: BookSection[];
+    manuscript?: ManuscriptReference;
 }
 //# sourceMappingURL=book.d.ts.map

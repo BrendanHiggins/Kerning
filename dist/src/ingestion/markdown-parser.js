@@ -101,14 +101,23 @@ export class MarkdownParser {
             const isChapter = subType === 'chapter';
             const sectionTitle = rawHeading || (isChapter ? `Chapter ${chapterIndex}` : 'Section');
             const number = isChapter ? chapterIndex++ : undefined;
-            let htmlContent = this.markdownToSemanticHtml(rawContent);
+            let htmlContent = this.markdownToSemanticHtml(rawContent, subType);
             if (subType === 'part_banner') {
                 htmlContent = `<div class="part-banner-container"><h1 class="part-banner-title">${this.inlineMarkdown(sectionTitle)}</h1>${htmlContent ? `<div class="part-banner-subtitle">${htmlContent}</div>` : ''}</div>`;
+            }
+            else if (subType === 'title_page') {
+                htmlContent = `<div class="title-page-container">${htmlContent}</div>`;
+            }
+            else if (subType === 'copyright') {
+                htmlContent = `<div class="section-copyright">${htmlContent}</div>`;
+            }
+            else if (subType === 'dedication') {
+                htmlContent = `<div class="section-dedication">${htmlContent}</div>`;
             }
             // Book publishing conventions for front/back matter visibility
             const isSilentFrontmatter = ['title_page', 'copyright', 'dedication', 'epigraph', 'half_title', 'table_of_contents'].includes(subType);
             const showInToc = !isSilentFrontmatter;
-            const showTitleInPrint = !['copyright', 'dedication', 'epigraph', 'half_title'].includes(subType);
+            const showTitleInPrint = !isSilentFrontmatter;
             sections.push({
                 id: `sec-${i + 1}`,
                 type,
@@ -176,9 +185,12 @@ export class MarkdownParser {
     /**
      * Converts markdown text into clean semantic HTML without heavy external libraries.
      */
-    markdownToSemanticHtml(md) {
-        const paragraphs = md.split(/\r?\n\r?\n/);
+    markdownToSemanticHtml(md, subType) {
+        // Allow standalone \ or <br> on its own line to always act as a 1-line spacer even without blank lines around it
+        const normalizedMd = md.replace(/^[ \t]*(?:\\|<br\s*\/?>)[ \t]*$/gim, '\n\n\\\n\n');
+        const paragraphs = normalizedMd.split(/(?:\r?\n){2,}/);
         const htmlBlocks = [];
+        const preserveSingleNewlines = ['copyright', 'title_page', 'dedication', 'epigraph', 'half_title', 'part_banner'].includes(subType || '');
         for (let para of paragraphs) {
             para = para.trim();
             if (!para)
@@ -207,7 +219,7 @@ export class MarkdownParser {
                 const quoteLines = para.split(/\r?\n/)
                     .map(l => l.replace(/^>\s?/, ''));
                 const quoteContent = quoteLines.join('\n');
-                htmlBlocks.push(`<blockquote><p>${this.inlineMarkdown(quoteContent)}</p></blockquote>`);
+                htmlBlocks.push(`<blockquote><p>${this.inlineMarkdown(quoteContent, true)}</p></blockquote>`);
                 continue;
             }
             // Check for bullet lists
@@ -218,7 +230,7 @@ export class MarkdownParser {
                 continue;
             }
             // Standard prose paragraph
-            htmlBlocks.push(`<p>${this.inlineMarkdown(para)}</p>`);
+            htmlBlocks.push(`<p>${this.inlineMarkdown(para, preserveSingleNewlines)}</p>`);
         }
         const rawResult = htmlBlocks.join('\n');
         return this.normalizer.normalize(rawResult);
@@ -226,10 +238,16 @@ export class MarkdownParser {
     /**
      * Formats inline markdown: bold, italic, code, quotes, and visible trailing backslash line breaks.
      */
-    inlineMarkdown(text) {
+    inlineMarkdown(text, preserveSingleNewlines = false) {
         let t = text;
+        // Explicit HTML <br> tags typed in markdown
+        t = t.replace(/<br\s*\/?>/gi, '<br />');
         // Visible 1-line linebreak: trailing backslash at end of line becomes <br />
         t = t.replace(/\\\s*(?:\r?\n|$)/g, '<br />\n');
+        // In frontmatter (copyright, title page, epigraph, dedication) or blockquotes, preserve single linebreaks
+        if (preserveSingleNewlines) {
+            t = t.replace(/(?<!<br \/>)\r?\n/g, '<br />\n');
+        }
         // Bold + Italic: ***text***
         t = t.replace(/\*\*\*(.*?)\*\*\*/g, '<strong><em>$1</em></strong>');
         // Bold: **text** or __text__

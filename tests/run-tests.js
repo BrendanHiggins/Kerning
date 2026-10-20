@@ -285,21 +285,40 @@ runTest('Markdown', 'Parses trailing backslash as hard line break (<br />) and r
   assert(!chSec2.htmlContent.includes('<br />'), 'Invisible two spaces should not create a line break');
 });
 
-runTest('Markdown', 'Parses standalone backslash on empty line as 1-line vertical paragraph spacer', () => {
+runTest('Markdown', 'Parses standalone backslash on empty line as 1-line vertical paragraph spacer (with or without blank lines)', () => {
   const parser = new MarkdownParser();
-  const mdWithSpacer = `# Chapter 1: Scene\nFirst scene paragraph.\n\n\\\n\nSecond scene paragraph after blank line.`;
+  const mdWithSpacer = `# Chapter 1: Scene\nFirst scene paragraph.\n\n\\\n\nSecond scene paragraph after blank line.\n\\\nThird paragraph without blank lines around backslash.`;
   const project = parser.parseToProject(mdWithSpacer);
   const chSec = project.sections.find(s => s.subType === 'chapter');
   assert(chSec !== undefined, 'Missing chapter section');
-  assert(chSec.htmlContent.includes('<p class="paragraph-spacer"><br /></p>'), 'Standalone backslash was not converted to paragraph-spacer');
+  const spacerMatches = chSec.htmlContent.match(/<p class="paragraph-spacer"><br \/><\/p>/g) || [];
+  assert(spacerMatches.length === 2, `Expected 2 paragraph-spacer blocks, got ${spacerMatches.length}: ${chSec.htmlContent}`);
+});
+
+runTest('Markdown', 'Preserves ISBN lines inline in Copyright section without nested <p> tags or uneven indentation', () => {
+  const parser = new MarkdownParser();
+  const templateMd = fs.readFileSync(path.join(rootDir, 'template/template-book.md'), 'utf8');
+  const project = parser.parseToProject(templateMd);
+  const copySec = project.sections.find(s => s.subType === 'copyright');
+  assert(copySec !== undefined, 'Missing copyright section');
+  assert(copySec.htmlContent.includes('class="section-copyright"'), 'Copyright section should be wrapped in .section-copyright');
+  assert(!/<p[^>]*>\s*<p/i.test(copySec.htmlContent), `Nested <p> tags found in copyright HTML: ${copySec.htmlContent}`);
+  assert(copySec.htmlContent.includes('ISBN 999-9-999-99999-9 (Paperback)<br />'), `Paperback ISBN should have <br /> line break: ${copySec.htmlContent}`);
+  assert(copySec.htmlContent.includes('ISBN 999-9-999-99999-9 (EPUB)</p>'), `EPUB ISBN should close the same <p> block: ${copySec.htmlContent}`);
+
+  // Also verify 3+ ISBN lines with trailing backslashes or single newlines
+  const customCopy = parser.parseToProject(`# Copyright\nISBN 999-9-999-99999-1 (Paperback)\\\nISBN 999-9-999-99999-2 (Hardcover)\\\nISBN 999-9-999-99999-3 (EPUB)`);
+  const customSec = customCopy.sections[0];
+  assert(!/<p[^>]*>\s*<p/i.test(customSec.htmlContent), `Nested <p> tags found in 3-line ISBN HTML: ${customSec.htmlContent}`);
+  assert(customSec.htmlContent.includes('ISBN 999-9-999-99999-1 (Paperback)<br />'), 'Paperback ISBN missing <br />');
+  assert(customSec.htmlContent.includes('ISBN 999-9-999-99999-2 (Hardcover)<br />'), 'Hardcover ISBN missing <br />');
+  assert(customSec.htmlContent.includes('ISBN 999-9-999-99999-3 (EPUB)</p>'), 'EPUB ISBN not in same <p> block');
 });
 
 runTest('StudioUI', 'About modal contains Pencil ruler icon attribution for Delapouite under CC BY 3.0', () => {
   const studioHtmlPath = path.join(rootDir, 'web-preview/index.html');
   const html = fs.readFileSync(studioHtmlPath, 'utf8');
-  assert(html.includes('Pencil ruler icon by'), 'Missing Pencil ruler icon attribution');
-  assert(html.includes('https://delapouite.com/'), 'Missing Delapouite link');
-  assert(html.includes('http://creativecommons.org/licenses/by/3.0/'), 'Missing CC BY 3.0 link');
+  assert(html.includes('Pencil ruler icon by Delapouite under CC BY 3.0'), 'Missing Pencil ruler icon attribution');
 });
 
 // SUITE 4: GOOGLE DOCS & DOCX IMPORTERS
@@ -422,6 +441,50 @@ runTest('PagedMedia', 'Configures Roman numerals for frontmatter and Arabic rese
   assert(css.includes('string-set: chapter-title content();'), 'Missing string-set for chapter-title');
   assert(css.includes('content: string(chapter-title);'), 'Missing recto header string(chapter-title)');
 });
+
+runTest('PagedMedia', 'Supports author name in verso running header and chapter title in recto running header', () => {
+  const compiler = new CssPagedMediaCompiler();
+  const projectWithAuthorHeader = {
+    ...sampleProjectJson,
+    metadata: {
+      ...sampleProjectJson.metadata,
+      authors: ['Brendan Higgins']
+    },
+    theme: {
+      ...sampleProjectJson.theme,
+      runningHeaders: {
+        ...sampleProjectJson.theme.runningHeaders,
+        enabled: true,
+        versoContent: 'author_name',
+        rectoContent: 'chapter_title'
+      }
+    }
+  };
+  const css = compiler.compile(projectWithAuthorHeader);
+  assert(css.includes('content: "Brendan Higgins";'), 'Verso page header should contain author name');
+  assert(css.includes('content: string(chapter-title);'), 'Recto page header should contain chapter-title');
+});
+
+runTest('PagedMedia', 'Suppresses running headers when runningHeaders.enabled is false', () => {
+  const compiler = new CssPagedMediaCompiler();
+  const projectWithoutHeaders = {
+    ...sampleProjectJson,
+    theme: {
+      ...sampleProjectJson.theme,
+      runningHeaders: {
+        ...sampleProjectJson.theme.runningHeaders,
+        enabled: false
+      }
+    }
+  };
+  const css = compiler.compile(projectWithoutHeaders);
+  assert(css.includes('@top-left { content: none; }'), 'Verso top-left should be suppressed');
+  assert(css.includes('@top-center { content: none; }'), 'Top-center should be suppressed when headers disabled');
+  assert(css.includes('@top-right { content: none; }'), 'Recto top-right should be suppressed');
+  assert(!css.includes('content: "Template Title";'), 'Book title should not be rendered in header when disabled');
+  assert(!css.includes('content: "Brendan Higgins";'), 'Author name should not be rendered in header when disabled');
+});
+
 
 runTest('PagedMedia', 'Generates standalone HTML preview with Paged.js polyfill', () => {
   const generator = new PagedMediaHtmlGenerator();
@@ -837,6 +900,9 @@ runTest('Electron', 'DesktopBridge saves and loads BookProject JSON files with v
   const loadRes = bridge.loadProjectFromFile(testOutJson);
   assert(loadRes.success === true, `Load failed: ${loadRes.error}`);
   assert(loadRes.project.metadata.title === sample.metadata.title, 'Loaded project title mismatch');
+  assert(loadRes.project.metadata.authors[0] === sample.metadata.authors[0], 'Loaded project authors mismatch');
+  assert(loadRes.project.theme.runningHeaders.enabled === sample.theme.runningHeaders.enabled, 'Running headers enabled state mismatch');
+  assert(loadRes.project.theme.runningHeaders.versoContent === sample.theme.runningHeaders.versoContent, 'Running headers verso content mismatch');
 
   // Verify invalid project rejection
   const invalidSave = bridge.saveProject({ metadata: { title: '', authors: [] } }, path.join(rootDir, 'output', 'invalid.json'));
@@ -844,6 +910,47 @@ runTest('Electron', 'DesktopBridge saves and loads BookProject JSON files with v
 
   fs.unlinkSync(testOutJson);
 });
+
+runTest('Electron', 'DesktopBridge saves small .kerning file referencing external .md and reloads chapters dynamically', () => {
+  const bridge = new DesktopBridge(rootDir);
+  const sample = bridge.loadSampleProject();
+  const mdContent = `# Chapter 1: The Beginning\n\nIt was a dark and stormy night.\n\n# Chapter 2: The Aftermath\n\nThe storm had passed.\n`;
+  sample.rawMarkdown = mdContent;
+  sample.metadata.title = 'External Test Book';
+
+  const testKerningPath = path.join(rootDir, 'output', 'external-test-book.kerning');
+  const expectedMdPath = path.join(rootDir, 'output', 'external-test-book.md');
+
+  if (fs.existsSync(testKerningPath)) fs.unlinkSync(testKerningPath);
+  if (fs.existsSync(expectedMdPath)) fs.unlinkSync(expectedMdPath);
+
+  const saveRes = bridge.saveProject(sample, testKerningPath);
+  assert(saveRes.success === true, `Save failed: ${saveRes.error}`);
+  assert(fs.existsSync(testKerningPath), 'Kerning project file not written');
+  assert(fs.existsSync(expectedMdPath), 'External markdown file was not written alongside project');
+
+  // Verify external .md content
+  const writtenMd = fs.readFileSync(expectedMdPath, 'utf8');
+  assert(writtenMd === mdContent, 'Markdown content written to disk mismatch');
+
+  // Verify .kerning file is tiny and does NOT embed rawMarkdown or HTML bodies
+  const rawKerningStr = fs.readFileSync(testKerningPath, 'utf8');
+  const parsedKerning = JSON.parse(rawKerningStr);
+  assert(!parsedKerning.rawMarkdown, '.kerning file should NOT contain rawMarkdown');
+  assert(parsedKerning.manuscript && parsedKerning.manuscript.path === 'external-test-book.md', 'Manuscript relative path mismatch');
+  assert(rawKerningStr.length < 3500, `.kerning file should be tiny (< 3.5KB), got ${rawKerningStr.length} bytes`);
+
+  // Verify loading .kerning reconstructs chapters dynamically from external .md
+  const loadRes = bridge.loadProjectFromFile(testKerningPath);
+  assert(loadRes.success === true, `Failed to load project: ${loadRes.error}`);
+  assert(loadRes.project.sections.length >= 2, 'Sections were not reconstructed from external markdown');
+  assert(loadRes.project.rawMarkdown === mdContent, 'rawMarkdown was not loaded from external file');
+  assert(loadRes.project.sections[0].htmlContent.includes('stormy night'), 'Section content not parsed correctly');
+
+  fs.unlinkSync(testKerningPath);
+  fs.unlinkSync(expectedMdPath);
+});
+
 
 runTest('Electron', 'DesktopBridge loads Markdown manuscripts directly from disk', () => {
   const bridge = new DesktopBridge(rootDir);
@@ -920,7 +1027,7 @@ runTest('Electron', 'Electron configuration, package manifest, and UI bindings v
   assert(previewHtml.includes('window.PagedConfig = { auto: false }'), 'Studio HTML missing PagedConfig auto: false to prevent body destruction');
   assert(previewHtml.includes('chapter-nav-group'), 'Studio HTML missing chapter navigation panel');
   assert(previewHtml.includes('chapters-list'), 'Studio HTML missing chapters list container');
-  assert(previewHtml.includes('chapter-select'), 'Studio HTML missing chapter quick-select dropdown');
+  assert(previewHtml.includes('chapter-count-badge'), 'Studio HTML missing chapter count badge');
   assert(previewHtml.includes('DEFAULT_SAMPLE_PROJECT'), 'Studio HTML missing bundled default sample project');
   assert(previewHtml.includes('Content-Security-Policy'), 'Studio HTML missing Content-Security-Policy');
   assert(previewHtml.includes('defer src="https://unpkg.com/pagedjs/dist/paged.polyfill.js"'), 'Studio HTML missing deferred Paged.js script');

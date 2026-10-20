@@ -4,7 +4,7 @@
  * Ingests Markdown files, parses YAML metadata headers, segments chapters,
  * detects front/back matter zones, and outputs structured BookProject sections.
  */
-import { BookProject } from '../types/book.js';
+import { BookProject, SectionSubType } from '../types/book.js';
 export interface ParseMarkdownOptions {
     defaultAuthor?: string;
     defaultTitle?: string;
@@ -35,7 +35,7 @@ export declare class MarkdownParser {
     /**
      * Converts markdown text into clean semantic HTML without heavy external libraries.
      */
-    markdownToSemanticHtml(md: string): string;
+    markdownToSemanticHtml(md: string, subType?: SectionSubType): string;
     /**
      * Formats inline markdown: bold, italic, code, quotes, and visible trailing backslash line breaks.
      */

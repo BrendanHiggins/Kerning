@@ -19,10 +19,16 @@ export interface NativeApi {
     platform: string;
   }>;
   loadSampleProject: () => Promise<{ success: boolean; project?: BookProject; error?: string }>;
-  openProjectFile: () => Promise<{ canceled: boolean; filePath?: string; project?: BookProject; missingFonts?: string[]; error?: string }>;
-  saveProjectFile: (project: BookProject, filePath?: string) => Promise<{ canceled: boolean; filePath?: string; error?: string }>;
-  saveMarkdownFile?: (content: string, filePath?: string, title?: string) => Promise<{ canceled: boolean; filePath?: string; error?: string }>;
-  importCustomFont?: (projectFilePath?: string) => Promise<{ canceled: boolean; font?: CustomFontDefinition; error?: string }>;
+  openProjectFile: () => Promise<{ canceled: boolean; filePath?: string; project?: BookProject; missingFonts?: string[]; relinked?: boolean; manuscriptUnlinked?: boolean; error?: string }>;
+  openProjectPath?: (filePath: string) => Promise<{ canceled: boolean; filePath?: string; project?: BookProject; missingFonts?: string[]; relinked?: boolean; manuscriptUnlinked?: boolean; notFound?: boolean; error?: string }>;
+  createProject?: (project: BookProject, manuscriptFilename?: string) => Promise<{ canceled: boolean; filePath?: string; manuscriptPath?: string; error?: string }>;
+  relinkManuscript?: (options?: { projectFilePath?: string; defaultDir?: string }) => Promise<{ canceled: boolean; filePath?: string; relativePath?: string; content?: string; error?: string }>;
+  openMarkdownFile?: (defaultDir?: string) => Promise<{ canceled: boolean; filePath?: string; content?: string; error?: string }>;
+  readMarkdownFile?: (filePath: string) => Promise<{ success: boolean; filePath?: string; content?: string; error?: string; notFound?: boolean }>;
+  confirmUnsavedChanges?: (action?: string) => Promise<'save' | 'discard' | 'cancel'>;
+  saveProjectFile: (project: BookProject, filePath?: string, defaultDir?: string) => Promise<{ canceled: boolean; filePath?: string; error?: string }>;
+  saveMarkdownFile?: (content: string, filePath?: string, title?: string, defaultDir?: string, projectFilePath?: string) => Promise<{ canceled: boolean; filePath?: string; error?: string }>;
+  importCustomFont?: (arg?: string | { role?: 'body' | 'heading' | 'inset'; projectFilePath?: string | null }) => Promise<{ canceled: boolean; font?: CustomFontDefinition; error?: string }>;
   exportEpub: (project: BookProject, targetPath?: string) => Promise<{ canceled: boolean; filePath?: string; sizeBytes?: number; warnings?: string[]; error?: string }>;
   exportPdf: (project: BookProject, targetPath?: string) => Promise<{ canceled: boolean; filePath?: string; sizeBytes?: number; error?: string }>;
   importMarkdownText: (content: string) => Promise<{ success: boolean; project?: BookProject; error?: string }>;
@@ -41,9 +47,16 @@ const api: NativeApi = {
   getEnvironmentInfo: () => ipcRenderer.invoke('folioforge:get-environment-info'),
   loadSampleProject: () => ipcRenderer.invoke('folioforge:load-sample-project'),
   openProjectFile: () => ipcRenderer.invoke('folioforge:open-project-dialog'),
-  saveProjectFile: (project: BookProject, filePath?: string) => ipcRenderer.invoke('folioforge:save-project', { project, filePath }),
-  saveMarkdownFile: (content: string, filePath?: string, title?: string) => ipcRenderer.invoke('folioforge:save-markdown', { content, filePath, title }),
-  importCustomFont: (projectFilePath?: string) => ipcRenderer.invoke('folioforge:import-custom-font', { projectFilePath }),
+  openProjectPath: (filePath: string) => ipcRenderer.invoke('folioforge:open-project-path', filePath),
+  createProject: (project: BookProject, manuscriptFilename?: string) => ipcRenderer.invoke('folioforge:create-project', { project, manuscriptFilename }),
+  relinkManuscript: (options?: { projectFilePath?: string; defaultDir?: string }) => ipcRenderer.invoke('folioforge:relink-manuscript', options),
+  openMarkdownFile: (defaultDir?: string) => ipcRenderer.invoke('folioforge:open-markdown-dialog', { defaultDir }),
+  readMarkdownFile: (filePath: string) => ipcRenderer.invoke('folioforge:read-markdown-file', filePath),
+  confirmUnsavedChanges: (action?: string) => ipcRenderer.invoke('folioforge:confirm-unsaved', { action }),
+  saveProjectFile: (project: BookProject, filePath?: string, defaultDir?: string) => ipcRenderer.invoke('folioforge:save-project', { project, filePath, defaultDir }),
+  saveMarkdownFile: (content: string, filePath?: string, title?: string, defaultDir?: string, projectFilePath?: string) => ipcRenderer.invoke('folioforge:save-markdown', { content, filePath, title, defaultDir, projectFilePath }),
+  importCustomFont: (arg?: any) => ipcRenderer.invoke('folioforge:import-custom-font',
+    arg && typeof arg === 'object' ? { role: arg.role || 'body', projectFilePath: arg.projectFilePath || undefined } : { role: 'body', projectFilePath: arg }),
   exportEpub: (project: BookProject, targetPath?: string) => ipcRenderer.invoke('folioforge:export-epub', { project, targetPath }),
   exportPdf: (project: BookProject, targetPath?: string) => ipcRenderer.invoke('folioforge:export-pdf', { project, targetPath }),
   importMarkdownText: (content: string) => ipcRenderer.invoke('folioforge:import-markdown', { content }),

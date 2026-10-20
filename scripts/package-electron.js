@@ -23,9 +23,15 @@ export async function packageElectronApp() {
 
   const packageDir = path.join(rootDir, 'dist/package');
   if (fs.existsSync(packageDir)) {
-    fs.rmSync(packageDir, { recursive: true, force: true });
+    try {
+      fs.rmSync(packageDir, { recursive: true, force: true });
+    } catch {
+      // Directory may be open in Explorer or Electron; overwrite files in place
+    }
   }
-  fs.mkdirSync(packageDir, { recursive: true });
+  if (!fs.existsSync(packageDir)) {
+    fs.mkdirSync(packageDir, { recursive: true });
+  }
 
   console.log('Staging release files in dist/package/...');
 
@@ -40,15 +46,15 @@ export async function packageElectronApp() {
 
   const sampleDir = path.join(packageDir, 'src/sample');
   fs.mkdirSync(sampleDir, { recursive: true });
-  fs.copyFileSync(path.join(rootDir, 'src/sample/sample-project.json'), path.join(sampleDir, 'sample-project.json'));
+  safeCopyFile(path.join(rootDir, 'src/sample/sample-project.json'), path.join(sampleDir, 'sample-project.json'));
   if (fs.existsSync(path.join(rootDir, 'src/sample/sample-novel.md'))) {
-    fs.copyFileSync(path.join(rootDir, 'src/sample/sample-novel.md'), path.join(sampleDir, 'sample-novel.md'));
+    safeCopyFile(path.join(rootDir, 'src/sample/sample-novel.md'), path.join(sampleDir, 'sample-novel.md'));
   }
 
   const templateDir = path.join(packageDir, 'template');
   fs.mkdirSync(templateDir, { recursive: true });
   if (fs.existsSync(path.join(rootDir, 'template/template-book.md'))) {
-    fs.copyFileSync(path.join(rootDir, 'template/template-book.md'), path.join(templateDir, 'template-book.md'));
+    safeCopyFile(path.join(rootDir, 'template/template-book.md'), path.join(templateDir, 'template-book.md'));
   }
 
   const rootPkg = JSON.parse(fs.readFileSync(path.join(rootDir, 'package.json'), 'utf8'));
@@ -92,6 +98,22 @@ export async function packageElectronApp() {
   return { success: true, packageDir, releaseManifest };
 }
 
+function safeCopyFile(src, dest) {
+  if (!fs.existsSync(src)) return;
+  if (path.resolve(src) === path.resolve(dest)) return;
+  const destDir = path.dirname(dest);
+  if (!fs.existsSync(destDir)) fs.mkdirSync(destDir, { recursive: true });
+  try {
+    fs.copyFileSync(src, dest);
+  } catch {
+    try {
+      fs.writeFileSync(dest, fs.readFileSync(src));
+    } catch (err) {
+      console.warn(`[SafeCopy] Note: Could not overwrite ${dest} (locked): ${err.message}`);
+    }
+  }
+}
+
 function copyDirRecursive(src, dest, ignoreSubdirs = []) {
   if (!fs.existsSync(src)) return;
   if (!fs.existsSync(dest)) fs.mkdirSync(dest, { recursive: true });
@@ -105,7 +127,7 @@ function copyDirRecursive(src, dest, ignoreSubdirs = []) {
     if (entry.isDirectory()) {
       copyDirRecursive(srcPath, destPath, ignoreSubdirs);
     } else {
-      fs.copyFileSync(srcPath, destPath);
+      safeCopyFile(srcPath, destPath);
     }
   }
 }

@@ -238,17 +238,8 @@ export class EpubBuilder {
     generateSectionHeader(section, project) {
         if (section.showTitleInPrint === false)
             return '';
-        if (section.subType === 'title_page') {
-            return `
-      <div class="title-page-container">
-        <h1 class="title-page-title">${this.escapeXml(project.metadata.title)}</h1>
-        ${project.metadata.subtitle ? `<h2 class="title-page-subtitle">${this.escapeXml(project.metadata.subtitle)}</h2>` : ''}
-        <div class="title-page-author">${this.escapeXml(project.metadata.authors.join(' &amp; '))}</div>
-        ${project.metadata.publisher ? `<div class="title-page-publisher">${this.escapeXml(project.metadata.publisher)}</div>` : ''}
-      </div>`;
-        }
-        if (section.subType === 'copyright') {
-            return ``;
+        if (section.subType === 'title_page' || section.subType === 'copyright') {
+            return '';
         }
         return `
       <header class="section-header">

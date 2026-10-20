@@ -228,7 +228,14 @@ export async function runBunBuild(): Promise<BuildSummary> {
   };
 
   // Write build summary manifest
-  fs.writeFileSync(path.join(rootDir, 'dist/build-manifest.json'), JSON.stringify(summary, null, 2), 'utf8');
+  try {
+    fs.writeFileSync(path.join(rootDir, 'dist/build-manifest.json'), JSON.stringify(summary, null, 2), 'utf8');
+  } catch {
+    try {
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 50);
+      fs.writeFileSync(path.join(rootDir, 'dist/build-manifest.json'), JSON.stringify(summary, null, 2), 'utf8');
+    } catch {}
+  }
   return summary;
 }
 

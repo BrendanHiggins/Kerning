@@ -1,6 +1,6 @@
 {
   "success": true,
-  "timestamp": "2026-10-15T03:45:56.543Z",
+  "timestamp": "2026-10-20T04:29:16.477Z",
   "runtime": "node",
   "artifacts": [
     {
@@ -21,7 +21,7 @@
     {
       "name": "Electron Preload Script",
       "path": "E:\\GitHub\\press-work\\dist\\electron\\preload.js",
-      "sizeBytes": 2476
+      "sizeBytes": 3316
     },
     {
       "name": "Sample Book JSON",
@@ -31,7 +31,7 @@
     {
       "name": "Studio HTML Preview",
       "path": "E:\\GitHub\\press-work\\dist\\web-preview\\index.html",
-      "sizeBytes": 200225
+      "sizeBytes": 271922
     }
   ]
 }

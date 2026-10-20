@@ -32,9 +32,11 @@ ${pagedMediaRules}
             ? `"${bookTitleEscaped}"`
             : runningHeaders.versoContent === 'author_name'
                 ? `"${authorNameEscaped}"`
-                : runningHeaders.versoContent === 'custom'
-                    ? `"${this.escapeCssString(runningHeaders.versoCustomText || '')}"`
-                    : '""';
+                : runningHeaders.versoContent === 'chapter_title'
+                    ? 'string(chapter-title)'
+                    : runningHeaders.versoContent === 'custom'
+                        ? `"${this.escapeCssString(runningHeaders.versoCustomText || '')}"`
+                        : 'none';
         const rectoHeaderText = runningHeaders.rectoContent === 'chapter_title'
             ? 'string(chapter-title)'
             : runningHeaders.rectoContent === 'book_title'
@@ -43,7 +45,7 @@ ${pagedMediaRules}
                     ? `"${authorNameEscaped}"`
                     : runningHeaders.rectoContent === 'custom'
                         ? `"${this.escapeCssString(runningHeaders.rectoCustomText || '')}"`
-                        : '""';
+                        : 'none';
         return `
 /* ==========================================================================
    CSS PAGED MEDIA RULES (W3C Paged Media Module Level 3)
@@ -90,7 +92,10 @@ ${pagedMediaRules}
     text-transform: uppercase;
     color: #4b5563;
   }
-  ` : ''}
+  ` : `
+  @top-left { content: none; }
+  @top-center { content: none; }
+  `}
 
   ${pageNumbers.position === 'footer_outer' ? `
   @bottom-left {
@@ -128,7 +133,10 @@ ${pagedMediaRules}
     color: #4b5563;
     ` : 'content: none;'}
   }
-  ` : ''}
+  ` : `
+  @top-center { content: none; }
+  @top-right { content: none; }
+  `}
 
   ${pageNumbers.position === 'footer_outer' ? `
   @bottom-right {

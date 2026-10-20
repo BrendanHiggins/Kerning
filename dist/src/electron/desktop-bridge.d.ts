@@ -39,6 +39,32 @@ export declare class DesktopBridge {
         error?: string;
     };
     /**
+     * Reads a Markdown manuscript from disk.
+     */
+    readMarkdownFile(filePath: string): {
+        success: boolean;
+        filePath: string;
+        content?: string;
+        error?: string;
+    };
+    /**
+     * Points a project at a relocated Markdown manuscript and loads its content.
+     */
+    relinkManuscript(project: BookProject, newManuscriptPath: string, projectFilePath?: string): {
+        success: boolean;
+        project: BookProject;
+        error?: string;
+    };
+    /**
+     * Relocates a missing custom font: copies the chosen file into the project's
+     * fonts/ folder (at the font's recorded relative path) and reloads its data.
+     */
+    relinkFont(project: BookProject, fontName: string, newFontPath: string, projectFilePath?: string): {
+        success: boolean;
+        project: BookProject;
+        error?: string;
+    };
+    /**
      * Imports a custom font file and saves it in a fonts/ folder alongside the project.
      */
     importCustomFont(fontSourcePath: string, projectFilePath?: string): {
@@ -53,6 +79,14 @@ export declare class DesktopBridge {
         success: boolean;
         project?: BookProject;
         missingFonts?: string[];
+        missingFontDetails?: {
+            name: string;
+            path?: string;
+        }[];
+        missingManuscript?: {
+            path: string;
+            absolutePath?: string;
+        };
         error?: string;
     };
     /**

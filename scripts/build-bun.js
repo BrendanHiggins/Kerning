@@ -10,6 +10,22 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const rootDir = path.resolve(__dirname, '..');
 
+function safeCopyFile(src, dest) {
+  if (!fs.existsSync(src)) return;
+  if (path.resolve(src) === path.resolve(dest)) return;
+  const destDir = path.dirname(dest);
+  if (!fs.existsSync(destDir)) fs.mkdirSync(destDir, { recursive: true });
+  try {
+    fs.copyFileSync(src, dest);
+  } catch {
+    try {
+      fs.writeFileSync(dest, fs.readFileSync(src));
+    } catch (e) {
+      console.warn(`[Build] Note: Could not overwrite ${path.basename(dest)} (currently held by running process). Continuing.`);
+    }
+  }
+}
+
 export async function runBunBuild() {
   const isBun = typeof globalThis.Bun !== 'undefined';
   const startTime = Date.now();
@@ -48,7 +64,7 @@ export async function runBunBuild() {
       console.error('Core build failed:', coreBuild.logs);
       throw new Error('Bun.build core failure');
     }
-    fs.copyFileSync(
+    safeCopyFile(
       path.join(rootDir, 'dist/bun/kerning-core.js'),
       path.join(rootDir, 'dist/bun/folioforge-core.js')
     );
@@ -66,15 +82,15 @@ export async function runBunBuild() {
       console.error('CLI build failed:', cliBuild.logs);
       throw new Error('Bun.build CLI failure');
     }
-    fs.copyFileSync(
+    safeCopyFile(
       path.join(rootDir, 'dist/bun/kerning-cli.js'),
       path.join(rootDir, 'dist/bun/folioforge-cli.js')
     );
-    fs.copyFileSync(
+    safeCopyFile(
       path.join(rootDir, 'dist/bun/kerning-cli.js'),
       path.join(rootDir, 'dist/cli/kerning-cli.js')
     );
-    fs.copyFileSync(
+    safeCopyFile(
       path.join(rootDir, 'dist/bun/kerning-cli.js'),
       path.join(rootDir, 'dist/cli/folioforge-cli.js')
     );
@@ -124,20 +140,20 @@ export async function runBunBuild() {
       : path.join(rootDir, 'dist/cli/folioforge-cli.js');
 
     if (fs.existsSync(coreSource)) {
-      fs.copyFileSync(coreSource, path.join(rootDir, 'dist/bun/kerning-core.js'));
-      fs.copyFileSync(coreSource, path.join(rootDir, 'dist/bun/folioforge-core.js'));
+      safeCopyFile(coreSource, path.join(rootDir, 'dist/bun/kerning-core.js'));
+      safeCopyFile(coreSource, path.join(rootDir, 'dist/bun/folioforge-core.js'));
     }
     if (fs.existsSync(cliSource)) {
-      fs.copyFileSync(cliSource, path.join(rootDir, 'dist/bun/kerning-cli.js'));
-      fs.copyFileSync(cliSource, path.join(rootDir, 'dist/bun/folioforge-cli.js'));
-      fs.copyFileSync(cliSource, path.join(rootDir, 'dist/cli/kerning-cli.js'));
-      fs.copyFileSync(cliSource, path.join(rootDir, 'dist/cli/folioforge-cli.js'));
+      safeCopyFile(cliSource, path.join(rootDir, 'dist/bun/kerning-cli.js'));
+      safeCopyFile(cliSource, path.join(rootDir, 'dist/bun/folioforge-cli.js'));
+      safeCopyFile(cliSource, path.join(rootDir, 'dist/cli/kerning-cli.js'));
+      safeCopyFile(cliSource, path.join(rootDir, 'dist/cli/folioforge-cli.js'));
     }
 
     const preloadSrc = path.join(rootDir, 'dist/src/electron/preload.js');
     const bridgeSrc = path.join(rootDir, 'dist/src/electron/desktop-bridge.js');
     if (fs.existsSync(preloadSrc)) {
-      fs.copyFileSync(preloadSrc, path.join(rootDir, 'dist/electron/preload.js'));
+      safeCopyFile(preloadSrc, path.join(rootDir, 'dist/electron/preload.js'));
     }
     if (fs.existsSync(bridgeSrc)) {
       fs.writeFileSync(
@@ -157,13 +173,13 @@ export async function runBunBuild() {
   const sampleSrc = path.join(rootDir, 'src/sample/sample-project.json');
   const sampleDest = path.join(rootDir, 'dist/sample/sample-project.json');
   if (fs.existsSync(sampleSrc)) {
-    fs.copyFileSync(sampleSrc, sampleDest);
+    safeCopyFile(sampleSrc, sampleDest);
   }
 
   const webSrc = path.join(rootDir, 'web-preview/index.html');
   const webDest = path.join(rootDir, 'dist/web-preview/index.html');
   if (fs.existsSync(webSrc)) {
-    fs.copyFileSync(webSrc, webDest);
+    safeCopyFile(webSrc, webDest);
   }
 
   const cssSrc = path.join(rootDir, 'web-preview/css');
@@ -212,7 +228,14 @@ export async function runBunBuild() {
     artifacts
   };
 
-  fs.writeFileSync(path.join(rootDir, 'dist/build-manifest.json'), JSON.stringify(summary, null, 2), 'utf8');
+  try {
+    fs.writeFileSync(path.join(rootDir, 'dist/build-manifest.json'), JSON.stringify(summary, null, 2), 'utf8');
+  } catch {
+    try {
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 50);
+      fs.writeFileSync(path.join(rootDir, 'dist/build-manifest.json'), JSON.stringify(summary, null, 2), 'utf8');
+    } catch {}
+  }
   return summary;
 }
 

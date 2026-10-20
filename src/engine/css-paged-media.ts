@@ -41,9 +41,11 @@ ${pagedMediaRules}
       ? `"${bookTitleEscaped}"`
       : runningHeaders.versoContent === 'author_name'
       ? `"${authorNameEscaped}"`
+      : runningHeaders.versoContent === 'chapter_title'
+      ? 'string(chapter-title)'
       : runningHeaders.versoContent === 'custom'
       ? `"${this.escapeCssString(runningHeaders.versoCustomText || '')}"`
-      : '""';
+      : 'none';
 
     const rectoHeaderText = runningHeaders.rectoContent === 'chapter_title'
       ? 'string(chapter-title)'
@@ -53,7 +55,7 @@ ${pagedMediaRules}
       ? `"${authorNameEscaped}"`
       : runningHeaders.rectoContent === 'custom'
       ? `"${this.escapeCssString(runningHeaders.rectoCustomText || '')}"`
-      : '""';
+      : 'none';
 
     return `
 /* ==========================================================================
@@ -101,7 +103,10 @@ ${pagedMediaRules}
     text-transform: uppercase;
     color: #4b5563;
   }
-  ` : ''}
+  ` : `
+  @top-left { content: none; }
+  @top-center { content: none; }
+  `}
 
   ${pageNumbers.position === 'footer_outer' ? `
   @bottom-left {
@@ -139,7 +144,10 @@ ${pagedMediaRules}
     color: #4b5563;
     ` : 'content: none;'}
   }
-  ` : ''}
+  ` : `
+  @top-center { content: none; }
+  @top-right { content: none; }
+  `}
 
   ${pageNumbers.position === 'footer_outer' ? `
   @bottom-right {

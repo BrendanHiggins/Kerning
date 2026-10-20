@@ -25,19 +25,64 @@ export interface NativeApi {
         filePath?: string;
         project?: BookProject;
         missingFonts?: string[];
+        relinked?: boolean;
+        manuscriptUnlinked?: boolean;
         error?: string;
     }>;
-    saveProjectFile: (project: BookProject, filePath?: string) => Promise<{
+    openProjectPath?: (filePath: string) => Promise<{
+        canceled: boolean;
+        filePath?: string;
+        project?: BookProject;
+        missingFonts?: string[];
+        relinked?: boolean;
+        manuscriptUnlinked?: boolean;
+        notFound?: boolean;
+        error?: string;
+    }>;
+    createProject?: (project: BookProject, manuscriptFilename?: string) => Promise<{
+        canceled: boolean;
+        filePath?: string;
+        manuscriptPath?: string;
+        error?: string;
+    }>;
+    relinkManuscript?: (options?: {
+        projectFilePath?: string;
+        defaultDir?: string;
+    }) => Promise<{
+        canceled: boolean;
+        filePath?: string;
+        relativePath?: string;
+        content?: string;
+        error?: string;
+    }>;
+    openMarkdownFile?: (defaultDir?: string) => Promise<{
+        canceled: boolean;
+        filePath?: string;
+        content?: string;
+        error?: string;
+    }>;
+    readMarkdownFile?: (filePath: string) => Promise<{
+        success: boolean;
+        filePath?: string;
+        content?: string;
+        error?: string;
+        notFound?: boolean;
+    }>;
+    confirmUnsavedChanges?: (action?: string) => Promise<'save' | 'discard' | 'cancel'>;
+    saveProjectFile: (project: BookProject, filePath?: string, defaultDir?: string) => Promise<{
         canceled: boolean;
         filePath?: string;
         error?: string;
     }>;
-    saveMarkdownFile?: (content: string, filePath?: string, title?: string) => Promise<{
+    saveMarkdownFile?: (content: string, filePath?: string, title?: string, defaultDir?: string, projectFilePath?: string) => Promise<{
         canceled: boolean;
         filePath?: string;
         error?: string;
     }>;
-    importCustomFont?: (projectFilePath?: string) => Promise<{
+    importCustomFont?: (arg?: string | {
+        role?: 'body' | 'heading' | 'inset';
+        projectFilePath?: string | null;
+    }) => Promise<{
         canceled: boolean;
         font?: CustomFontDefinition;
         error?: string;

@@ -98,7 +98,7 @@ p {
   text-indent: var(--text-indent);
 }
 
-/* The first paragraph of any chapter or after a heading or scene break has NO indent */
+/* The first paragraph of any chapter or after a heading, spacer, or scene break has NO indent */
 h1 + p,
 h2 + p,
 h3 + p,
@@ -106,7 +106,9 @@ header + .section-content > p:first-of-type,
 .section-content > p:first-of-type,
 .has-drop-cap .section-content > p:first-of-type,
 .chapter-opening > p:first-of-type,
-hr.scene-break + p {
+hr.scene-break + p,
+p.paragraph-spacer + p,
+p:has(br) {
   text-indent: 0 !important;
 }
 
@@ -324,8 +326,18 @@ p.paragraph-spacer {
 }
 
 /* Front & Back Matter Specifics */
-.section-title_page {
+.section-title_page,
+.folio-section-title_page {
   text-align: center;
+}
+
+.section-title_page p,
+.folio-section-title_page p,
+.section-epigraph p,
+.folio-section-epigraph p,
+.section-part_banner p,
+.folio-section-part_banner p {
+  text-indent: 0 !important;
 }
 
 .title-page-title {
@@ -358,25 +370,41 @@ p.paragraph-spacer {
   color: #6b7280;
 }
 
-.section-copyright {
+.section-copyright,
+.folio-section-copyright {
   font-size: 0.85em;
   line-height: 1.4;
   margin-top: 50%;
+  text-align: left;
 }
 
-.section-copyright p {
-  text-indent: 0;
+.folio-section-copyright .section-copyright {
+  margin-top: 0;
+  font-size: 1em;
+}
+
+.section-copyright p,
+.folio-section-copyright p {
+  text-indent: 0 !important;
   margin-bottom: 0.8em;
+  text-align: left;
 }
 
-.section-dedication {
+.section-dedication,
+.folio-section-dedication {
   text-align: center;
   font-style: italic;
   margin-top: 40%;
 }
 
-.section-dedication p {
-  text-indent: 0;
+.folio-section-dedication .section-dedication {
+  margin-top: 0;
+}
+
+.section-dedication p,
+.folio-section-dedication p {
+  text-indent: 0 !important;
+  text-align: center;
 }
 
 /* User Custom CSS Overrides */

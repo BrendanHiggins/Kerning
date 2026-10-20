@@ -95,6 +95,46 @@ export class DesktopBridge {
             if (project.rawMarkdown) {
                 val.project.rawMarkdown = project.rawMarkdown;
             }
+            // Store linked manuscript relative to the project file so the folder stays portable
+            let manuscriptRel = project.manuscript?.path;
+            let manuscriptAbs = project.manuscript?.absolutePath;
+            if (!manuscriptRel && !manuscriptAbs && project.rawMarkdown) {
+                // If rawMarkdown is provided but manuscript is not set, default to <slug>.md
+                const slug = this.slugify(val.project.metadata.title || 'manuscript');
+                manuscriptRel = `${slug}.md`;
+                manuscriptAbs = path.resolve(path.dirname(targetPath), manuscriptRel);
+            }
+            else if (manuscriptAbs && !manuscriptRel) {
+                manuscriptRel = path.relative(path.dirname(targetPath), manuscriptAbs).split(path.sep).join('/');
+            }
+            else if (manuscriptRel && !manuscriptAbs) {
+                manuscriptAbs = path.resolve(path.dirname(targetPath), manuscriptRel);
+            }
+            else if (manuscriptRel && manuscriptAbs) {
+                manuscriptRel = path.relative(path.dirname(targetPath), manuscriptAbs).split(path.sep).join('/');
+                manuscriptAbs = path.resolve(manuscriptAbs);
+            }
+            if (manuscriptRel && manuscriptAbs) {
+                val.project.manuscript = {
+                    path: manuscriptRel.split(path.sep).join('/'),
+                    absolutePath: manuscriptAbs
+                };
+                if (project.rawMarkdown) {
+                    try {
+                        const mDir = path.dirname(manuscriptAbs);
+                        if (!fs.existsSync(mDir))
+                            fs.mkdirSync(mDir, { recursive: true });
+                        fs.writeFileSync(manuscriptAbs, project.rawMarkdown, 'utf8');
+                    }
+                    catch (err) {
+                        console.warn('Could not update linked manuscript file:', err);
+                    }
+                }
+            }
+            else {
+                delete val.project.manuscript;
+            }
+            val.project.updatedAt = new Date().toISOString();
             // Ensure custom fonts are saved alongside project file
             const targetDir = path.dirname(targetPath);
             const customFonts = val.project.theme?.typography?.customFonts || [];
@@ -112,11 +152,96 @@ export class DesktopBridge {
                     }
                 }
             }
-            fs.writeFileSync(targetPath, JSON.stringify(val.project, null, 2), 'utf8');
+            // Font binaries live in fonts/ next to the project; don't bloat the .kerning with base64
+            const serializable = JSON.parse(JSON.stringify(val.project));
+            for (const font of serializable.theme?.typography?.customFonts || []) {
+                if (font.path)
+                    delete font.dataUrl;
+            }
+            // DO NOT embed rawMarkdown in the .kerning file - .kerning strictly references external files
+            delete serializable.rawMarkdown;
+            // When manuscript is externally linked, chapters and text reside in the .md file,
+            // keeping .kerning tiny (< 2KB)
+            if (val.project.manuscript) {
+                serializable.sections = [];
+            }
+            fs.writeFileSync(targetPath, JSON.stringify(serializable, null, 2), 'utf8');
             return { success: true, filePath: targetPath };
         }
         catch (err) {
             return { success: false, filePath: targetPath, error: err.message };
+        }
+    }
+    /**
+     * Reads a Markdown manuscript from disk.
+     */
+    readMarkdownFile(filePath) {
+        try {
+            if (!fs.existsSync(filePath)) {
+                return { success: false, filePath, error: `File not found: ${filePath}` };
+            }
+            return { success: true, filePath: path.resolve(filePath), content: fs.readFileSync(filePath, 'utf8') };
+        }
+        catch (err) {
+            return { success: false, filePath, error: err.message };
+        }
+    }
+    /**
+     * Points a project at a relocated Markdown manuscript and loads its content.
+     */
+    relinkManuscript(project, newManuscriptPath, projectFilePath) {
+        const res = this.readMarkdownFile(newManuscriptPath);
+        if (!res.success)
+            return { success: false, project, error: res.error };
+        const absPath = res.filePath;
+        const relPath = projectFilePath
+            ? path.relative(path.dirname(projectFilePath), absPath).split(path.sep).join('/')
+            : path.basename(absPath);
+        project.manuscript = { path: relPath, absolutePath: absPath };
+        project.rawMarkdown = res.content;
+        if (res.content) {
+            try {
+                const parsedManuscript = this.markdownParser.parseToProject(res.content);
+                if (parsedManuscript.sections && parsedManuscript.sections.length > 0) {
+                    project.sections = parsedManuscript.sections;
+                }
+            }
+            catch (err) {
+                console.warn('Could not parse sections from re-linked manuscript:', err);
+            }
+        }
+        return { success: true, project };
+    }
+    /**
+     * Relocates a missing custom font: copies the chosen file into the project's
+     * fonts/ folder (at the font's recorded relative path) and reloads its data.
+     */
+    relinkFont(project, fontName, newFontPath, projectFilePath) {
+        try {
+            const fonts = project.theme?.typography?.customFonts || [];
+            const font = fonts.find(f => f.name === fontName);
+            if (!font)
+                return { success: false, project, error: `Font not found in project: ${fontName}` };
+            if (!fs.existsSync(newFontPath))
+                return { success: false, project, error: `File not found: ${newFontPath}` };
+            const ext = path.extname(newFontPath).toLowerCase();
+            const projectDir = projectFilePath ? path.dirname(projectFilePath) : path.join(this.rootDir, 'output');
+            const relPath = font.path && path.extname(font.path).toLowerCase() === ext
+                ? font.path
+                : `fonts/${this.slugify(font.name)}${ext}`;
+            const dest = path.resolve(projectDir, relPath);
+            if (!fs.existsSync(path.dirname(dest)))
+                fs.mkdirSync(path.dirname(dest), { recursive: true });
+            if (path.resolve(newFontPath) !== dest)
+                fs.copyFileSync(newFontPath, dest);
+            const buf = fs.readFileSync(dest);
+            const mime = ext === '.woff2' ? 'font/woff2' : ext === '.woff' ? 'font/woff' : ext === '.otf' ? 'font/otf' : 'font/ttf';
+            font.path = relPath.split(path.sep).join('/');
+            font.dataUrl = `data:${mime};base64,${buf.toString('base64')}`;
+            return { success: true, project };
+        }
+        catch (err) {
+            return { success: false, project, error: err.message };
         }
     }
     /**
@@ -186,30 +311,86 @@ export class DesktopBridge {
                 if (parsed.rawMarkdown) {
                     val.project.rawMarkdown = parsed.rawMarkdown;
                 }
+                const projectDir = path.dirname(filePath);
+                // Resolve linked external manuscript (relative path first, then last known absolute path)
+                let missingManuscript;
+                const ms = val.project.manuscript;
+                if (ms && (ms.path || ms.absolutePath)) {
+                    const candidates = [
+                        ms.path ? path.resolve(projectDir, ms.path) : undefined,
+                        ms.absolutePath
+                    ].filter((p) => Boolean(p));
+                    const found = candidates.find(p => fs.existsSync(p) && fs.statSync(p).isFile());
+                    if (found) {
+                        const rawContent = fs.readFileSync(found, 'utf8');
+                        val.project.rawMarkdown = rawContent;
+                        val.project.manuscript = {
+                            path: ms.path || path.relative(projectDir, found).split(path.sep).join('/'),
+                            absolutePath: path.resolve(found)
+                        };
+                        // Dynamically populate/refresh sections and metadata from the linked Markdown file
+                        try {
+                            const parsedBook = this.markdownParser.parseToProject(rawContent);
+                            if (parsedBook.sections && parsedBook.sections.length > 0) {
+                                // If .kerning had custom display toggles (showInToc, dropCap, etc.), preserve them
+                                const existingMap = new Map((val.project.sections || []).map((s) => [s.id || s.slug || s.title, s]));
+                                val.project.sections = parsedBook.sections.map((sec, idx) => {
+                                    const key = sec.id || sec.slug || sec.title;
+                                    const existing = existingMap.get(key) || (val.project.sections ? val.project.sections[idx] : undefined);
+                                    if (existing) {
+                                        return {
+                                            ...sec,
+                                            showInToc: existing.showInToc ?? sec.showInToc,
+                                            showTitleInPrint: existing.showTitleInPrint ?? sec.showTitleInPrint,
+                                            dropCap: existing.dropCap ?? sec.dropCap,
+                                            pageBreakBefore: existing.pageBreakBefore ?? sec.pageBreakBefore
+                                        };
+                                    }
+                                    return sec;
+                                });
+                            }
+                        }
+                        catch (err) {
+                            console.warn('Could not parse sections from linked markdown manuscript:', err);
+                        }
+                    }
+                    else {
+                        missingManuscript = { path: ms.path, absolutePath: ms.absolutePath };
+                    }
+                }
                 // Verify and resolve custom fonts relative to project file
                 const missingFonts = [];
-                const projectDir = path.dirname(filePath);
+                const missingFontDetails = [];
                 const customFonts = val.project.theme?.typography?.customFonts || [];
                 for (const font of customFonts) {
                     if (font.path) {
                         const fullPath = path.resolve(projectDir, font.path);
+                        let loaded = false;
                         if (fs.existsSync(fullPath)) {
                             try {
                                 const fontBuffer = fs.readFileSync(fullPath);
                                 const fExt = path.extname(fullPath).toLowerCase();
                                 const mime = fExt === '.woff2' ? 'font/woff2' : fExt === '.woff' ? 'font/woff' : fExt === '.otf' ? 'font/otf' : 'font/ttf';
                                 font.dataUrl = `data:${mime};base64,${fontBuffer.toString('base64')}`;
+                                loaded = true;
                             }
                             catch {
-                                missingFonts.push(font.name);
+                                loaded = false;
                             }
                         }
-                        else {
+                        if (!loaded) {
                             missingFonts.push(font.name);
+                            missingFontDetails.push({ name: font.name, path: font.path });
                         }
                     }
                 }
-                return { success: true, project: val.project, missingFonts: missingFonts.length > 0 ? missingFonts : undefined };
+                return {
+                    success: true,
+                    project: val.project,
+                    missingFonts: missingFonts.length > 0 ? missingFonts : undefined,
+                    missingFontDetails: missingFontDetails.length > 0 ? missingFontDetails : undefined,
+                    missingManuscript
+                };
             }
             else if (ext === '.md' || ext === '.markdown') {
                 const parsedBook = this.markdownParser.parseToProject(content);

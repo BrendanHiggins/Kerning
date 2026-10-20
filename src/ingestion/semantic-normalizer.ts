@@ -121,20 +121,26 @@ export class SemanticNormalizer {
     // Convert <div> blocks to <p> if they don't contain other block tags
     html = html.replace(/<div(?:\s+class="chapter-opening")?[^>]*>(.*?)<\/div>/gis, '$1');
 
-    // Ensure non-empty lines outside tags are wrapped in <p>
+    // Ensure non-empty lines outside block tags are wrapped in <p>
     const lines = html.split('\n');
     const resultLines: string[] = [];
+    let openBlockDepth = 0;
 
     for (const rawLine of lines) {
       const line = rawLine.trim();
       if (!line) continue;
 
-      // If line is already an HTML tag or contains opening/closing tags, preserve it
-      if (line.startsWith('<') || line.endsWith('>')) {
+      const opens = (line.match(/<(p|blockquote|ul|ol|li|h[1-6]|div|section|header|footer|pre)\b/gi) || []).length;
+      const closes = (line.match(/<\/(p|blockquote|ul|ol|li|h[1-6]|div|section|header|footer|pre)>/gi) || []).length;
+
+      // If line is inside an open block or already an HTML tag, preserve it without wrapping in nested <p>
+      if (openBlockDepth > 0 || line.startsWith('<') || line.endsWith('>')) {
         resultLines.push(line);
       } else {
         resultLines.push(`<p>${line}</p>`);
       }
+
+      openBlockDepth = Math.max(0, openBlockDepth + opens - closes);
     }
 
     return resultLines.join('\n');

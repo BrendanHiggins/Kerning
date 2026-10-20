@@ -192,7 +192,7 @@
       display: flex;
       flex-direction: column;
       gap: 4px;
-      max-height: 160px;
+      max-height: 220px;
       overflow-y: auto;
       background: #181920;
       border: 1px solid var(--border-color);
@@ -718,6 +718,11 @@
       transition: transform 0.2s ease;
     }
 
+    .folio-pages-container .folio-page {
+      content-visibility: auto;
+      contain: layout paint style;
+    }
+
     /* Blank placeholder page for spread symmetry */
     .folio-blank-page {
       background: #fafaf9 !important;
@@ -985,13 +990,18 @@
 
     .kindle-reading-area h1 + p,
     .kindle-reading-area h2 + p,
+    .kindle-reading-area .section-header + p,
     .kindle-reading-area .chapter-opening p:first-of-type,
-    .kindle-reading-area hr.scene-break + p {
+    .kindle-reading-area hr.scene-break + p,
+    .kindle-reading-area p.paragraph-spacer + p,
+    .kindle-reading-area p:has(br) {
       text-indent: 0 !important;
     }
 
     .kindle-reading-area.has-drop-cap:not(.dropcap-inline) .chapter-opening > p:first-of-type::first-letter,
-    .kindle-reading-area.has-drop-cap.dropcap-classic .chapter-opening > p:first-of-type::first-letter {
+    .kindle-reading-area.has-drop-cap.dropcap-classic .chapter-opening > p:first-of-type::first-letter,
+    .kindle-reading-area.has-drop-cap:not(.dropcap-inline) .section-header + p::first-letter,
+    .kindle-reading-area.has-drop-cap.dropcap-classic .section-header + p::first-letter {
       float: left;
       font-size: 2.8em;
       line-height: 0.82;
@@ -1001,7 +1011,8 @@
       color: #111827 !important;
     }
 
-    .kindle-reading-area.has-drop-cap.dropcap-inline .chapter-opening > p:first-of-type::first-letter {
+    .kindle-reading-area.has-drop-cap.dropcap-inline .chapter-opening > p:first-of-type::first-letter,
+    .kindle-reading-area.has-drop-cap.dropcap-inline .section-header + p::first-letter {
       float: none !important;
       display: inline !important;
       font-size: 1.25em !important;
@@ -1033,6 +1044,11 @@
     .kindle-reading-area .section-copyright p,
     .kindle-reading-area .section-dedication p {
       color: #18181b !important;
+      text-indent: 0 !important;
+    }
+    .kindle-reading-area .section-copyright p {
+      margin-bottom: 0.8em !important;
+      text-align: left !important;
     }
 
     .kindle-reading-area .title-page-container {
@@ -1143,7 +1159,22 @@
     .markdown-editor-actions {
       display: flex;
       align-items: center;
-      gap: 8px;
+      gap: 10px;
+    }
+
+    .markdown-toolbar-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .toolbar-divider {
+      width: 1px;
+      height: 18px;
+      background: var(--border-color);
+      opacity: 0.7;
+      margin: 0 2px;
+      flex-shrink: 0;
     }
 
     .markdown-editor-btn {
@@ -1236,7 +1267,8 @@
     }
 
     .markdown-raw-textarea::selection {
-      background: rgba(6, 182, 212, 0.3);
+      background: #0284c7;
+      color: #ffffff;
     }
 
     .markdown-raw-textarea.is-readonly {
@@ -1373,13 +1405,17 @@
       text-indent: 1.5em;
     }
 
-    h1 + p, h2 + p, .chapter-opening > p:first-of-type, hr.scene-break + p {
+    h1 + p, h2 + p, .section-header + p, .chapter-opening > p:first-of-type, .has-drop-cap .folio-page-body > p:first-of-type, hr.scene-break + p, p.paragraph-spacer + p, p:has(br) {
       text-indent: 0 !important;
     }
 
     /* Classic Drop Cap (2 lines tall) */
     .has-drop-cap:not(.dropcap-inline) .chapter-opening > p:first-of-type::first-letter,
-    .has-drop-cap.dropcap-classic .chapter-opening > p:first-of-type::first-letter {
+    .has-drop-cap.dropcap-classic .chapter-opening > p:first-of-type::first-letter,
+    .has-drop-cap:not(.dropcap-inline) .section-header + p::first-letter,
+    .has-drop-cap.dropcap-classic .section-header + p::first-letter,
+    .has-drop-cap:not(.dropcap-inline) .folio-page-body > p:first-of-type::first-letter,
+    .has-drop-cap.dropcap-classic .folio-page-body > p:first-of-type::first-letter {
       float: left;
       font-family: var(--heading-font, "Cinzel", "Playfair Display", "Times New Roman", serif);
       font-size: 3.2em;
@@ -1391,7 +1427,9 @@
     }
 
     /* Inline Bold Initial (1 line tall) */
-    .has-drop-cap.dropcap-inline .chapter-opening > p:first-of-type::first-letter {
+    .has-drop-cap.dropcap-inline .chapter-opening > p:first-of-type::first-letter,
+    .has-drop-cap.dropcap-inline .section-header + p::first-letter,
+    .has-drop-cap.dropcap-inline .folio-page-body > p:first-of-type::first-letter {
       float: none !important;
       display: inline !important;
       font-family: var(--heading-font, "Cinzel", "Playfair Display", "Times New Roman", serif);
@@ -1562,28 +1600,12 @@
       font-weight: 500;
     }
 
-    .section-copyright {
-      font-size: 0.82em;
-      line-height: 1.4;
-      margin-top: 45%;
-      color: #374151;
-    }
-    .section-copyright p { text-indent: 0; margin-bottom: 0.8em; }
-
-    .section-dedication {
-      text-align: center;
-      font-style: italic;
-      margin-top: 35%;
-      color: #374151;
-    }
-    .section-dedication p { text-indent: 0; }
-
     blockquote {
       margin: 1.5em 1.8em;
       font-style: italic;
       color: #374151;
     }
-    blockquote p { text-indent: 0; margin-bottom: 0.5em; }
+    blockquote p { text-indent: 0 !important; margin-bottom: 0.5em; }
 
     /* Protect published book page layout & Secondary / Inset Font */
     .folio-page p, .folio-page-body p {
@@ -1617,6 +1639,55 @@
       min-height: 1.2em !important;
       line-height: 1.2em !important;
     }
+    .folio-page p.paragraph-spacer + p,
+    .folio-page-body p.paragraph-spacer + p,
+    .folio-page p:has(br),
+    .folio-page-body p:has(br) {
+      text-indent: 0 !important;
+    }
+
+    /* Frontmatter Specifics (Copyright, Dedication, Epigraph, Title Page) */
+    .section-copyright,
+    .folio-section-copyright .folio-page-body {
+      font-size: 0.82em;
+      line-height: 1.45;
+      color: #374151;
+      text-align: left;
+    }
+    .folio-section-copyright .folio-page-body > p:first-of-type,
+    .section-copyright > p:first-of-type {
+      margin-top: 38% !important;
+    }
+    .folio-section-copyright .folio-page-body p,
+    .section-copyright p {
+      text-indent: 0 !important;
+      margin-bottom: 0.8em !important;
+      text-align: left !important;
+      color: #374151;
+    }
+
+    .section-dedication,
+    .folio-section-dedication .folio-page-body {
+      text-align: center;
+      font-style: italic;
+      color: #374151;
+    }
+    .folio-section-dedication .folio-page-body > p:first-of-type,
+    .section-dedication > p:first-of-type {
+      margin-top: 35% !important;
+    }
+    .folio-section-dedication .folio-page-body p,
+    .section-dedication p {
+      text-indent: 0 !important;
+      text-align: center !important;
+      color: #374151;
+    }
+
+    .folio-section-epigraph .folio-page-body p,
+    .folio-section-title_page .folio-page-body p,
+    .folio-section-part_banner .folio-page-body p {
+      text-indent: 0 !important;
+    }
     #sidebar button, #sidebar select, #sidebar input,
     #canvas-toolbar button, .kindle-nav-controls button,
     #desktop-toast button {
@@ -1638,7 +1709,7 @@
     /* Desktop Toast */
     #desktop-toast {
       position: fixed;
-      bottom: 68px;
+      bottom: 20px;
       right: 20px;
       background: #1f2937;
       border: 1px solid var(--accent-cyan, #06b6d4);
@@ -1777,24 +1848,34 @@
       letter-spacing: 0.04em;
     }
     .spec-list {
-      margin: 0;
-      padding-left: 0;
-      list-style: none;
+      margin: 0 !important;
+      padding: 0 !important;
+      padding-left: 0 !important;
+      list-style: none !important;
+      list-style-type: none !important;
       display: flex;
       flex-direction: column;
-      gap: 8px;
-      font-size: 11px;
+      gap: 10px;
+      font-size: 11.5px;
       color: #9ca3af;
-      line-height: 1.45;
+      line-height: 1.5;
     }
     .spec-list li {
       position: relative;
-      padding-left: 14px;
+      list-style: none !important;
+      list-style-type: none !important;
+      padding-left: 14px !important;
+      margin: 0 !important;
+    }
+    .spec-list li::marker {
+      content: none !important;
+      display: none !important;
     }
     .spec-list li::before {
       content: "•";
       position: absolute;
       left: 0;
+      top: 0;
       color: var(--accent-cyan, #06b6d4);
       font-weight: bold;
     }
@@ -1814,10 +1895,355 @@
       justify-content: space-between;
     }
 
+    /* ==========================================================
+       Launch Splash Screen (New / Open Project)
+       ========================================================== */
+    #splash-screen {
+      position: fixed;
+      inset: 0;
+      z-index: 9000;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      background-color: #13141b;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='100' height='100' viewBox='0 0 100 100'%3E%3Cg fill-rule='evenodd'%3E%3Cg fill='%230891b2' fill-opacity='0.05'%3E%3Cpath opacity='.5' d='M96 95h4v1h-4v4h-1v-4h-9v4h-1v-4h-9v4h-1v-4h-9v4h-1v-4h-9v4h-1v-4h-9v4h-1v-4h-9v4h-1v-4h-9v4h-1v-4h-9v4h-1v-4H0v-1h15v-9H0v-1h15v-9H0v-1h15v-9H0v-1h15v-9H0v-1h15v-9H0v-1h15v-9H0v-1h15v-9H0v-1h15v-9H0v-1h15V0h1v15h9V0h1v15h9V0h1v15h9V0h1v15h9V0h1v15h9V0h1v15h9V0h1v15h9V0h1v15h9V0h1v15h4v1h-4v9h4v1h-4v9h4v1h-4v9h4v1h-4v9h4v1h-4v9h4v1h-4v9h4v1h-4v9h4v1h-4v9zm-1 0v-9h-9v9h9zm-10 0v-9h-9v9h9zm-10 0v-9h-9v9h9zm-10 0v-9h-9v9h9zm-10 0v-9h-9v9h9zm-10 0v-9h-9v9h9zm-10 0v-9h-9v9h9zm-10 0v-9h-9v9h9zm-9-10h9v-9h-9v9zm10 0h9v-9h-9v9zm10 0h9v-9h-9v9zm10 0h9v-9h-9v9zm10 0h9v-9h-9v9zm10 0h9v-9h-9v9zm10 0h9v-9h-9v9zm10 0h9v-9h-9v9zm9-10v-9h-9v9h9zm-10 0v-9h-9v9h9zm-10 0v-9h-9v9h9zm-10 0v-9h-9v9h9zm-10 0v-9h-9v9h9zm-10 0v-9h-9v9h9zm-10 0v-9h-9v9h9zm-10 0v-9h-9v9h9zm-9-10h9v-9h-9v9zm10 0h9v-9h-9v9zm10 0h9v-9h-9v9zm10 0h9v-9h-9v9zm10 0h9v-9h-9v9zm10 0h9v-9h-9v9zm10 0h9v-9h-9v9zm10 0h9v-9h-9v9zm9-10v-9h-9v9h9zm-10 0v-9h-9v9h9zm-10 0v-9h-9v9h9zm-10 0v-9h-9v9h9zm-10 0v-9h-9v9h9zm-10 0v-9h-9v9h9zm-10 0v-9h-9v9h9zm-10 0v-9h-9v9h9zm-9-10h9v-9h-9v9zm10 0h9v-9h-9v9zm10 0h9v-9h-9v9zm10 0h9v-9h-9v9zm10 0h9v-9h-9v9zm10 0h9v-9h-9v9zm10 0h9v-9h-9v9zm10 0h9v-9h-9v9zm9-10v-9h-9v9h9zm-10 0v-9h-9v9h9zm-10 0v-9h-9v9h9zm-10 0v-9h-9v9h9zm-10 0v-9h-9v9h9zm-10 0v-9h-9v9h9zm-10 0v-9h-9v9h9zm-10 0v-9h-9v9h9zm-9-10h9v-9h-9v9zm10 0h9v-9h-9v9zm10 0h9v-9h-9v9zm10 0h9v-9h-9v9zm10 0h9v-9h-9v9zm10 0h9v-9h-9v9zm10 0h9v-9h-9v9zm10 0h9v-9h-9v9z'/%3E%3Cpath d='M6 5V0H5v5H0v1h5v94h1V6h94V5H6z'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E");
+      overflow-y: auto;
+      background-repeat: repeat !important;
+      background-size: 100px 100px !important;
+      padding: 32px 16px;
+      box-sizing: border-box;
+    }
+    body.splash-active {
+      background-color: #13141b;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='100' height='100' viewBox='0 0 100 100'%3E%3Cg fill-rule='evenodd'%3E%3Cg fill='%230891b2' fill-opacity='0.05'%3E%3Cpath opacity='.5' d='M96 95h4v1h-4v4h-1v-4h-9v4h-1v-4h-9v4h-1v-4h-9v4h-1v-4h-9v4h-1v-4h-9v4h-1v-4h-9v4h-1v-4h-9v4h-1v-4H0v-1h15v-9H0v-1h15v-9H0v-1h15v-9H0v-1h15v-9H0v-1h15v-9H0v-1h15v-9H0v-1h15v-9H0v-1h15v-9H0v-1h15V0h1v15h9V0h1v15h9V0h1v15h9V0h1v15h9V0h1v15h9V0h1v15h9V0h1v15h9V0h1v15h9V0h1v15h4v1h-4v9h4v1h-4v9h4v1h-4v9h4v1h-4v9h4v1h-4v9h4v1h-4v9h4v1h-4v9h4v1h-4v9zm-1 0v-9h-9v9h9zm-10 0v-9h-9v9h9zm-10 0v-9h-9v9h9zm-10 0v-9h-9v9h9zm-10 0v-9h-9v9h9zm-10 0v-9h-9v9h9zm-10 0v-9h-9v9h9zm-10 0v-9h-9v9h9zm-9-10h9v-9h-9v9zm10 0h9v-9h-9v9zm10 0h9v-9h-9v9zm10 0h9v-9h-9v9zm10 0h9v-9h-9v9zm10 0h9v-9h-9v9zm10 0h9v-9h-9v9zm10 0h9v-9h-9v9zm9-10v-9h-9v9h9zm-10 0v-9h-9v9h9zm-10 0v-9h-9v9h9zm-10 0v-9h-9v9h9zm-10 0v-9h-9v9h9zm-10 0v-9h-9v9h9zm-10 0v-9h-9v9h9zm-10 0v-9h-9v9h9zm-9-10h9v-9h-9v9zm10 0h9v-9h-9v9zm10 0h9v-9h-9v9zm10 0h9v-9h-9v9zm10 0h9v-9h-9v9zm10 0h9v-9h-9v9zm10 0h9v-9h-9v9zm10 0h9v-9h-9v9zm9-10v-9h-9v9h9zm-10 0v-9h-9v9h9zm-10 0v-9h-9v9h9zm-10 0v-9h-9v9h9zm-10 0v-9h-9v9h9zm-10 0v-9h-9v9h9zm-10 0v-9h-9v9h9zm-10 0v-9h-9v9h9zm-9-10h9v-9h-9v9zm10 0h9v-9h-9v9zm10 0h9v-9h-9v9zm10 0h9v-9h-9v9zm10 0h9v-9h-9v9zm10 0h9v-9h-9v9zm10 0h9v-9h-9v9zm10 0h9v-9h-9v9zm9-10v-9h-9v9h9zm-10 0v-9h-9v9h9zm-10 0v-9h-9v9h9zm-10 0v-9h-9v9h9zm-10 0v-9h-9v9h9zm-10 0v-9h-9v9h9zm-10 0v-9h-9v9h9zm-10 0v-9h-9v9h9zm-9-10h9v-9h-9v9zm10 0h9v-9h-9v9zm10 0h9v-9h-9v9zm10 0h9v-9h-9v9zm10 0h9v-9h-9v9zm10 0h9v-9h-9v9zm10 0h9v-9h-9v9zm10 0h9v-9h-9v9z'/%3E%3Cpath d='M6 5V0H5v5H0v1h5v94h1V6h94V5H6z'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E");
+      background-repeat: repeat !important;
+      background-size: 100px 100px !important;
+    }
+    body.splash-active #splash-screen { display: flex; }
+    body.splash-active #sidebar,
+    body.splash-active .workspace-area { visibility: hidden; }
+    .splash-inner {
+      width: 760px;
+      max-width: 100%;
+      display: flex;
+      flex-direction: column;
+      gap: 26px;
+      animation: modalFadeIn 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    .splash-brand {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+    .splash-brand-icon {
+      width: 60px;
+      height: 60px;
+      border-radius: 14px;
+      background: rgba(6, 182, 212, 0.12);
+      border: 1px solid rgba(6, 182, 212, 0.3);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .splash-brand-icon img { width: 40px; height: 40px; object-fit: contain; }
+    .splash-brand h1 {
+      margin: 0;
+      font-size: 28px;
+      font-weight: 700;
+      color: #ffffff;
+      letter-spacing: -0.02em;
+    }
+    .splash-brand .splash-tagline { font-size: 13px; color: #9ca3af; margin-top: 2px; }
+    .splash-actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+      align-items: stretch;
+    }
+    .splash-card {
+      background: #1e202b;
+      border: 1px solid var(--border-color);
+      border-radius: 12px;
+      padding: 22px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      text-align: left;
+      color: inherit;
+      font: inherit;
+      cursor: pointer;
+      height: 100%;
+      min-height: 180px;
+      box-sizing: border-box;
+      transition: border-color 0.15s ease, transform 0.15s ease, background 0.15s ease;
+    }
+    .splash-card:hover,
+    .splash-card.is-expanded {
+      border-color: rgba(6, 182, 212, 0.55);
+      background: #222533;
+    }
+    .splash-card:hover { transform: translateY(-1px); }
+    .splash-card.is-expanded { cursor: default; transform: none; }
+    .splash-card-icon {
+      width: 42px;
+      height: 42px;
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(6, 182, 212, 0.12);
+      color: var(--accent-cyan, #06b6d4);
+    }
+    .splash-card-title { font-size: 16px; font-weight: 700; color: #f3f4f6; }
+    .splash-card-desc { font-size: 12.5px; line-height: 1.55; color: #9ca3af; }
+    .splash-new-form {
+      display: none;
+      flex-direction: column;
+      gap: 8px;
+      margin-top: 4px;
+    }
+    .splash-card.is-expanded .splash-new-form { display: flex; }
+    .splash-card.is-expanded .splash-card-desc { display: none; }
+    .splash-new-form label { font-size: 11px; color: #9ca3af; display: block; margin-bottom: 3px; }
+    .splash-new-form input {
+      width: 100%;
+      box-sizing: border-box;
+      font-size: 13px;
+      height: 34px;
+      background: #13141b;
+      border: 1px solid var(--border-color);
+      border-radius: 6px;
+      color: #f3f4f6;
+      padding: 0 10px;
+    }
+    .splash-new-form input:focus { outline: none; border-color: var(--accent-cyan, #06b6d4); }
+    .splash-form-row { display: flex; gap: 8px; margin-top: 6px; }
+    .splash-form-row .btn { margin: 0; flex: 1; padding: 8px 12px; }
+    .splash-hint { font-size: 11px; color: #6b7280; line-height: 1.5; }
+    .splash-recent h2 {
+      font-size: 11.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: #9ca3af;
+      margin: 0 0 10px 0;
+    }
+    .splash-recent-list {
+      display: flex;
+      flex-direction: column;
+      border: 1px solid var(--border-color);
+      border-radius: 10px;
+      overflow: hidden;
+      background: #1a1c26;
+    }
+    .splash-recent-item {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 10px 14px;
+      background: transparent;
+      border: none;
+      border-bottom: 1px solid var(--border-color);
+      color: inherit;
+      font: inherit;
+      text-align: left;
+      cursor: pointer;
+      width: 100%;
+      box-sizing: border-box;
+      user-select: none;
+    }
+    .splash-recent-item:last-child { border-bottom: none; }
+    .splash-recent-item:hover { background: #222533; }
+    .splash-recent-item .recent-title { font-size: 13px; font-weight: 600; color: #e5e7eb; }
+    .splash-recent-item .recent-path {
+      font-size: 11px;
+      color: #6b7280;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 560px;
+    }
+    .splash-recent-item .recent-remove {
+      margin-left: auto;
+      background: transparent;
+      border: none;
+      color: #9ca3af;
+      cursor: pointer;
+      padding: 6px;
+      border-radius: 6px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      opacity: 0.5;
+      transition: opacity 0.15s ease, background 0.15s ease, color 0.15s ease;
+    }
+    .splash-recent-item .recent-remove:hover {
+      opacity: 1;
+      color: #f3f4f6;
+      background: rgba(255, 255, 255, 0.1);
+    }
+    .splash-footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 11px;
+      color: #6b7280;
+    }
+    .splash-footer button {
+      background: transparent;
+      border: none;
+      color: #9ca3af;
+      cursor: pointer;
+      font: inherit;
+      padding: 2px 4px;
+    }
+    .splash-footer button:hover { color: #f3f4f6; }
+
+    /* Sidebar Project Bar */
+    .project-bar {
+      width: 100%;
+      margin-top: 8px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .project-bar-name {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11.5px;
+      color: #d1d5db;
+      background: #13141b;
+      border: 1px solid var(--border-color);
+      border-radius: 6px;
+      height: 28px;
+      padding: 0 8px;
+      box-sizing: border-box;
+    }
+    .project-bar-name .project-file-label {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .project-dirty-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #34d399;
+      flex-shrink: 0;
+    }
+    .project-bar.is-dirty .project-dirty-dot { background: #f59e0b; }
+    .project-bar-btn {
+      height: 28px;
+      min-width: 28px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      padding: 0 8px;
+      border-radius: 6px;
+      border: 1px solid var(--border-color);
+      background: #1f2230;
+      color: #d1d5db;
+      cursor: pointer;
+      font-size: 11.5px;
+      font-weight: 600;
+      flex-shrink: 0;
+    }
+    .project-bar-btn:hover { background: #2a2e40; color: #ffffff; }
+    .project-bar-btn.is-primary {
+      background: var(--accent, #0891b2);
+      border-color: var(--accent, #0891b2);
+      color: #ffffff;
+    }
+    .project-bar-btn.is-primary:hover { filter: brightness(1.1); }
+    .project-bar.is-dirty .project-bar-btn.is-primary { box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.35); }
+    .md-link-badge {
+      font-size: 10.5px;
+      color: #9ca3af;
+      background: #1f2230;
+      border: 1px solid var(--border-color);
+      padding: 2px 7px;
+      border-radius: 4px;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      max-width: 220px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+  </style>
+
   <!-- Dynamic FolioForge CSS Paged Media Target for Native PDF Printing -->
   <style id="folioforge-book-styles"></style>
 </head>
-<body class="workflow-publish view-mode-spread spread-mode">
+<body class="workflow-publish view-mode-spread spread-mode splash-active">
+
+  <!-- Launch Splash Screen: New Project / Open Existing Project -->
+  <section id="splash-screen" aria-label="Kerning Start Screen">
+    <div class="splash-inner">
+      <div class="splash-brand">
+        <div class="splash-brand-icon">
+          <img src="icons/pencil-ruler.png" alt="Kerning" />
+        </div>
+        <div>
+          <h1>Kerning</h1>
+          <div class="splash-tagline">The Easy Book Formatter</div>
+        </div>
+      </div>
+
+      <div class="splash-actions">
+        <div class="splash-card" id="splash-new-card" role="button" tabindex="0" onclick="expandSplashNewProject()" onkeydown="if(event.key==='Enter'&&!this.classList.contains('is-expanded'))expandSplashNewProject()">
+          <div class="splash-card-icon">
+            <span class="material-symbols-outlined" style="font-size: 24px;">note_add</span>
+          </div>
+          <div class="splash-card-title">New Project</div>
+          <div class="splash-card-desc">Start a fresh <code>.kerning</code> project from the book template. You'll choose where to save it.</div>
+          <form class="splash-new-form" onsubmit="event.preventDefault(); handleSplashCreateProject();">
+            <div>
+              <label for="splash-new-title">Book Title</label>
+              <input type="text" id="splash-new-title" placeholder="Untitled Book" autocomplete="off" oninput="updateSplashDefaultMdName(this.value)" />
+            </div>
+            <div>
+              <label for="splash-new-author">Author Name</label>
+              <input type="text" id="splash-new-author" placeholder="Author Name" autocomplete="off" />
+            </div>
+            <div>
+              <label for="splash-new-md-filename">Manuscript File (.md)</label>
+              <input type="text" id="splash-new-md-filename" placeholder="manuscript.md" autocomplete="off" />
+            </div>
+            <div class="splash-form-row">
+              <button type="button" class="btn btn-secondary" onclick="event.stopPropagation(); collapseSplashNewProject();">Cancel</button>
+              <button type="submit" class="btn btn-primary" id="splash-create-btn">Create Project…</button>
+            </div>
+            <div class="splash-hint" id="splash-new-hint">Settings are saved in the <code>.kerning</code> file, while your manuscript is saved alongside it in the <code>.md</code> file.</div>
+          </form>
+        </div>
+
+        <button type="button" class="splash-card" id="splash-open-card" onclick="handleSplashOpenProject()">
+          <div class="splash-card-icon">
+            <span class="material-symbols-outlined" style="font-size: 24px;">folder_open</span>
+          </div>
+          <div class="splash-card-title">Open Existing Project</div>
+          <div class="splash-card-desc">Continue working on a saved <code>.kerning</code> project, with all of its settings, fonts and linked manuscript.</div>
+        </button>
+      </div>
+
+      <div class="splash-recent" id="splash-recent" style="display: none;">
+        <h2>Recent Projects</h2>
+        <div class="splash-recent-list" id="splash-recent-list"></div>
+      </div>
+
+      <div class="splash-footer">
+        <span id="splash-runtime-label">v0.1.0</span>
+        <button type="button" onclick="openAboutModal()">About Kerning</button>
+      </div>
+    </div>
+  </section>
 
   <!-- Control Sidebar -->
   <aside id="sidebar">
@@ -1830,17 +2256,33 @@
         <button type="button" class="brand-badge" id="app-badge" onclick="openAboutModal()" style="border: none; cursor: pointer;" title="About Kerning">About</button>
       </div>
       <div style="font-size: 10.5px; color: #9ca3af; font-weight: 500; letter-spacing: 0.01em;">The Easy Book Formatter</div>
+
+      <!-- Project Bar: current .kerning file, save state, and project actions -->
+      <div class="project-bar" id="project-bar">
+        <div class="project-bar-name" id="project-bar-name" title="Unsaved project">
+          <span class="project-dirty-dot" id="project-dirty-dot"></span>
+          <span class="project-file-label" id="project-file-label">Untitled.kerning</span>
+        </div>
+        <button type="button" class="project-bar-btn is-primary" onclick="handleSaveProject(false)" title="Save Project (Ctrl+S) — saves the .kerning file and the linked manuscript">
+          <span class="material-symbols-outlined" style="font-size: 15px;">save</span>
+          <span>Save</span>
+        </button>
+        <button type="button" class="project-bar-btn" onclick="handleSaveProject(true)" title="Save Project As… (Ctrl+Shift+S)">
+          <span class="material-symbols-outlined" style="font-size: 15px;">save_as</span>
+        </button>
+        <button type="button" class="project-bar-btn" onclick="handleCloseProject()" title="Close project and return to the start screen">
+          <span class="material-symbols-outlined" style="font-size: 15px;">home</span>
+        </button>
+      </div>
     </div>
 
     <div class="sidebar-content">
       <!-- Table of Contents / Chapters Navigation (Active in both modes) -->
       <div class="control-group" id="chapter-nav-group" style="padding-bottom: 12px; border-bottom: 1px solid var(--border-color);">
-        <label class="control-label" style="display: flex; justify-content: space-between; align-items: center;">
+        <label class="control-label" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
           <span>Chapters &amp; Sections</span>
           <span id="chapter-count-badge" class="brand-badge" style="background: var(--accent-cyan-badge, #164e63); color: var(--accent-cyan-light, #67e8f9);">8 SECTIONS</span>
         </label>
-        <select id="chapter-select" class="select-input" onchange="jumpToChapter(this.value)" title="Quick-jump to chapter">
-        </select>
         <div id="chapters-list" class="chapters-list">
         </div>
       </div>
@@ -1888,6 +2330,52 @@
 
       <!-- Publish Mode Styling Controls -->
       <div id="sidebar-publish-settings">
+        <!-- Book Details / Metadata -->
+        <div class="control-group" style="padding-bottom: 12px; border-bottom: 1px solid var(--border-color);">
+          <label class="control-label" style="display: flex; align-items: center; gap: 6px; margin-bottom: 8px;">
+            <span class="material-symbols-outlined" style="font-size: 16px; color: var(--accent-cyan);">menu_book</span>
+            <span>Book Information</span>
+          </label>
+          <div style="display: flex; flex-direction: column; gap: 8px;">
+            <div>
+              <label for="meta-title-input" style="font-size: 11px; color: #9ca3af; margin-bottom: 3px; display: block;">Book Title</label>
+              <input type="text" id="meta-title-input" class="search-field" placeholder="Book Title..." oninput="handleMetadataTitleChange(this.value)" style="width: 100%; font-size: 12px; height: 32px; background: #13141b; border: 1px solid var(--border-color); border-radius: 4px; color: #f3f4f6; padding: 0 10px;" />
+            </div>
+            <div>
+              <label for="meta-author-input" style="font-size: 11px; color: #9ca3af; margin-bottom: 3px; display: block;">Author Name</label>
+              <input type="text" id="meta-author-input" class="search-field" placeholder="Author Name..." oninput="handleMetadataAuthorChange(this.value)" style="width: 100%; font-size: 12px; height: 32px; background: #13141b; border: 1px solid var(--border-color); border-radius: 4px; color: #f3f4f6; padding: 0 10px;" />
+            </div>
+          </div>
+        </div>
+
+        <!-- Linked Manuscript (.md) -->
+        <div class="control-group" style="padding-bottom: 12px; border-bottom: 1px solid var(--border-color);">
+          <label class="control-label" style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px;">
+            <span style="display: flex; align-items: center; gap: 6px;">
+              <span class="material-symbols-outlined" style="font-size: 16px; color: var(--accent-cyan);">link</span>
+              <span>Linked Manuscript</span>
+            </span>
+            <span id="sidebar-manuscript-status" style="font-size: 10px; color: #10b981; font-weight: 500;">Linked</span>
+          </label>
+          <div style="background: #13141b; border: 1px solid var(--border-color); border-radius: 4px; padding: 7px 10px; margin-bottom: 8px;">
+            <div id="sidebar-manuscript-name" style="font-size: 12px; font-weight: 600; color: #f3f4f6; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;" title="Linked Markdown manuscript">manuscript.md</div>
+            <div id="sidebar-manuscript-path" style="font-size: 10.5px; color: #9ca3af; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-top: 2px;" title="">Relative to project</div>
+          </div>
+          <div style="display: flex; gap: 6px;">
+            <button type="button" class="btn btn-secondary" style="flex: 1; padding: 5px 8px; font-size: 11px; margin: 0; display: inline-flex; align-items: center; justify-content: center; gap: 4px;" onclick="handleRelinkManuscript()" title="Relink to another Markdown (.md) manuscript file">
+              <span class="material-symbols-outlined" style="font-size: 13px;">swap_horiz</span>
+              <span>Change…</span>
+            </button>
+            <button type="button" class="btn btn-secondary" style="padding: 5px 8px; font-size: 11px; margin: 0; display: inline-flex; align-items: center; justify-content: center; gap: 4px;" onclick="handleReloadMarkdown()" title="Reload manuscript from disk (Alt+R)">
+              <span class="material-symbols-outlined" style="font-size: 13px;">sync</span>
+              <span>Reload</span>
+            </button>
+            <button type="button" id="sidebar-manuscript-reveal-btn" class="btn btn-secondary" style="padding: 5px 8px; font-size: 11px; margin: 0; display: inline-flex; align-items: center; justify-content: center;" onclick="handleRevealManuscriptInFolder()" title="Reveal manuscript in folder">
+              <span class="material-symbols-outlined" style="font-size: 13px;">folder</span>
+            </button>
+          </div>
+        </div>
+
         <!-- Trim Size Presets -->
         <div class="control-group">
           <label class="control-label">Trim Size Preset</label>
@@ -1982,8 +2470,42 @@
           </div>
         </div>
 
+        <!-- Running Headers (Running Heads) -->
+        <div class="control-group" style="padding-top: 10px; border-top: 1px solid var(--border-color);">
+          <label class="control-label" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+            <span style="display: flex; align-items: center; gap: 6px;">
+              <span class="material-symbols-outlined" style="font-size: 16px; color: var(--accent-cyan);">view_headline</span>
+              <span>Running Headers</span>
+            </span>
+          </label>
+          <label class="checkbox-row" style="margin-bottom: 8px;">
+            <input type="checkbox" id="headers-enable-check" checked onchange="toggleRunningHeaders(this.checked)" />
+            <span>Show Running Headers</span>
+          </label>
+          <div id="running-headers-options" style="display: flex; flex-direction: column; gap: 8px;">
+            <div>
+              <label for="header-verso-select" style="font-size: 11px; color: #9ca3af; margin-bottom: 3px; display: block;">Left Page (Verso)</label>
+              <select id="header-verso-select" class="select-input" onchange="updateHeaderVerso(this.value)" style="margin-bottom: 0;">
+                <option value="author_name" selected>Author Name</option>
+                <option value="book_title">Book Title</option>
+                <option value="chapter_title">Chapter Title</option>
+                <option value="none">None (Blank)</option>
+              </select>
+            </div>
+            <div>
+              <label for="header-recto-select" style="font-size: 11px; color: #9ca3af; margin-bottom: 3px; display: block;">Right Page (Recto)</label>
+              <select id="header-recto-select" class="select-input" onchange="updateHeaderRecto(this.value)" style="margin-bottom: 0;">
+                <option value="chapter_title" selected>Chapter Title</option>
+                <option value="book_title">Book Title</option>
+                <option value="author_name">Author Name</option>
+                <option value="none">None (Blank)</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
         <!-- Micro-Typography Features -->
-        <div class="control-group">
+        <div class="control-group" style="padding-top: 8px; border-top: 1px solid var(--border-color);">
           <label class="control-label" for="dropcap-style-select">Chapter Opening Initial</label>
           <select id="dropcap-style-select" class="select-input" onchange="changeDropCapStyle(this.value)" title="Choose between a traditional multi-line dropped letter, a 1-line bold lead-in letter, or standard plain text">
             <option value="classic" selected>Classic Drop Cap (2 lines tall)</option>
@@ -2097,41 +2619,9 @@
       <span class="material-symbols-outlined" style="font-size: 16px;">close</span>
     </button>
   </div>
-  <input type="file" id="browser-file-picker" accept=".kerning,.json,.md,.markdown" style="display: none;" onchange="handleBrowserFileSelected(this.files)" />
+  <input type="file" id="browser-file-picker" accept=".kerning,.json" style="display: none;" onchange="handleBrowserFileSelected(this.files); this.value='';" />
+  <input type="file" id="browser-md-picker" accept=".md,.markdown,text/markdown" style="display: none;" onchange="handleBrowserManuscriptSelected(this.files); this.value='';" />
   <input type="file" id="browser-font-picker" accept=".ttf,.otf,.woff2,.woff,font/ttf,font/otf,font/woff2,font/woff" style="display: none;" onchange="handleBrowserFontSelected(this.files)" />
-
-  <!-- Themed Modal: Confirm Novel Template Reset -->
-  <dialog id="template-confirm-modal" class="kerning-modal" onclick="if(event.target===this)closeTemplateConfirmModal()">
-    <article class="kerning-modal-card" style="max-width: 480px;">
-      <header class="kerning-modal-header">
-        <div class="kerning-modal-brand">
-          <div class="kerning-modal-icon-badge" style="background: rgba(245, 158, 11, 0.15); border-color: rgba(245, 158, 11, 0.4);">
-            <span class="material-symbols-outlined" style="font-size: 26px; color: #f59e0b;">restart_alt</span>
-          </div>
-          <div>
-            <h2 style="margin: 0; font-size: 18px; font-weight: 700; color: #ffffff;">Load Novel Template?</h2>
-            <div style="font-size: 12px; color: #9ca3af; margin-top: 2px;">Canonical Novel Manuscript Reference</div>
-          </div>
-        </div>
-        <button type="button" class="kerning-modal-close" onclick="closeTemplateConfirmModal()" title="Cancel">
-          <span class="material-symbols-outlined" style="font-size: 18px;">close</span>
-        </button>
-      </header>
-      <div class="kerning-modal-body" style="font-size: 13.5px; line-height: 1.6; color: #cbd5e1;">
-        <p style="margin: 0 0 12px 0;">
-          Loading the canonical template will replace your current editor content with the full reference novel manuscript (including YAML frontmatter, frontmatter taxonomy, body chapters, and scene breaks).
-        </p>
-        <p style="margin: 0; color: #f87171; font-size: 12.5px; display: flex; align-items: center; gap: 6px;">
-          <span class="material-symbols-outlined" style="font-size: 16px;">warning</span>
-          <span>Any unsaved changes in the editor will be overwritten.</span>
-        </p>
-      </div>
-      <footer class="kerning-modal-footer" style="display: flex; justify-content: flex-end; gap: 10px;">
-        <button type="button" class="btn btn-secondary" onclick="closeTemplateConfirmModal()" style="margin: 0; width: auto; padding: 7px 16px;">Cancel</button>
-        <button type="button" class="btn btn-primary" onclick="confirmResetToMarkdownTemplate()" style="margin: 0; width: auto; padding: 7px 18px; background: var(--accent); border-color: var(--accent); color: #fff;">Load Template</button>
-      </footer>
-    </article>
-  </dialog>
 
   <!-- Themed About Kerning Modal Dialog -->
   <dialog id="about-modal" class="kerning-modal" onclick="if(event.target===this)closeAboutModal()">
@@ -2177,7 +2667,7 @@
           <!-- Print & Typography Standards Card -->
           <div class="kerning-spec-card">
             <div class="spec-card-title">
-              <span class="material-symbols-outlined" style="font-size: 17px; color: #a78bfa;">menu_book</span>
+              <span class="material-symbols-outlined" style="font-size: 17px; color: var(--accent-cyan, #06b6d4);">menu_book</span>
               <span>Print Typesetting Engine</span>
             </div>
             <ul class="spec-list">
@@ -2191,7 +2681,7 @@
 
         <!-- Asset Attribution -->
         <div style="margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--border-color); font-size: 11.5px; color: #9ca3af; line-height: 1.5;">
-          Pencil ruler icon by <a href="https://delapouite.com/" target="_blank" rel="noopener noreferrer" style="color: var(--accent-cyan-light, #67e8f9); text-decoration: underline;">Delapouite</a> under <a href="http://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener noreferrer" style="color: var(--accent-cyan-light, #67e8f9); text-decoration: underline;">CC BY 3.0</a>
+          Pencil ruler icon by Delapouite under CC BY 3.0
         </div>
       </div>
 
@@ -2319,7 +2809,7 @@ Lorem ipsum dolor sit amet, consectetur adipiscing elit. Proin eget tortor risus
         title: "Template Title",
         subtitle: "Lorem Ipsum Dolor Sit Amet",
         authors: ["Brendan Higgins"],
-        publisher: "Kerning Press • London & New York",
+        publisher: "Kerning Press",
         edition: "First Edition",
         language: "en-US",
         isbn13Print: "999-9-999-99999-9",
@@ -2343,7 +2833,13 @@ Lorem ipsum dolor sit amet, consectetur adipiscing elit. Proin eget tortor risus
           includePartBreakers: true,
           title: "Table of Contents"
         },
-        dropCaps: { enabled: true, style: "classic", lines: 2 }
+        dropCaps: { enabled: true, style: "classic", lines: 2 },
+        runningHeaders: {
+          enabled: true,
+          versoContent: "author_name",
+          rectoContent: "chapter_title",
+          showRule: true
+        }
       },
       sections: [
         {
@@ -2353,10 +2849,10 @@ Lorem ipsum dolor sit amet, consectetur adipiscing elit. Proin eget tortor risus
           title: "Title Page",
           slug: "title-page",
           showInToc: false,
-          showTitleInPrint: true,
+          showTitleInPrint: false,
           pageBreakBefore: "always",
           dropCap: false,
-          htmlContent: "<p style=\"text-align:center;\">Kerning Press &bull; London &amp; New York</p>"
+          htmlContent: "<div class=\"title-page-container\"><h1 class=\"title-page-title\">Template Title</h1><h2 class=\"title-page-subtitle\">Lorem Ipsum Dolor Sit Amet</h2><div class=\"title-page-author\">By Brendan Higgins</div><div class=\"title-page-publisher\">Published by Kerning Press, 350 Fifth Avenue, New York, NY 10118</div></div>"
         },
         {
           id: "sec-copyright",
@@ -2368,7 +2864,7 @@ Lorem ipsum dolor sit amet, consectetur adipiscing elit. Proin eget tortor risus
           showTitleInPrint: false,
           pageBreakBefore: "always",
           dropCap: false,
-          htmlContent: "<div class=\"section-copyright\"><p>Template Title &bull; Lorem Ipsum Dolor Sit Amet</p><p>Copyright &copy; 2026 Brendan Higgins. All rights reserved.</p><p>Published by Kerning Press, 350 Fifth Avenue, New York, NY 10118.</p><p>First Edition: October 2026</p><p>ISBN 999-9-999-99999-9 (Paperback)<br/>ISBN 999-9-999-99999-9 (EPUB)</p><p>Printed in the United States of America.</p></div>"
+          htmlContent: "<div class=\"section-copyright\"><p>Template Title. Copyright &copy; 2026 by Brendan Higgins.<br />All rights reserved. No part of this publication may be reproduced, distributed, or transmitted in any form or by any means, including photocopying, recording, or other electronic or mechanical methods, without the prior written permission of the publisher.</p><p>First Edition: October 2026<br />Published by Kerning Press, 350 Fifth Avenue, New York, NY 10118<br />ISBN 999-9-999-99999-9 (Paperback)<br />ISBN 999-9-999-99999-9 (EPUB)</p></div>"
         },
         {
           id: "sec-dedication",
@@ -2392,7 +2888,7 @@ Lorem ipsum dolor sit amet, consectetur adipiscing elit. Proin eget tortor risus
           showTitleInPrint: false,
           pageBreakBefore: "right",
           dropCap: false,
-          htmlContent: "<blockquote><p>“Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua.”</p><p style=\"text-align: right;\">&mdash; Brendan Higgins</p></blockquote>"
+          htmlContent: "<blockquote><p>“Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua.”<br />&mdash; Brendan Higgins</p></blockquote>"
         },
         {
           id: "sec-part-1",
@@ -2404,7 +2900,7 @@ Lorem ipsum dolor sit amet, consectetur adipiscing elit. Proin eget tortor risus
           showTitleInPrint: false,
           pageBreakBefore: "right",
           dropCap: false,
-          htmlContent: "<div class=\"part-banner-container\"><h1 class=\"part-banner-title\">Book 1: Lorem Ipsum</h1><p class=\"part-banner-content\">Dolor sit amet, consectetur adipiscing elit</p></div>"
+          htmlContent: "<div class=\"part-banner-container\"><h1 class=\"part-banner-title\">Book 1: Lorem Ipsum</h1></div>"
         },
         {
           id: "sec-chapter-1",
@@ -2499,6 +2995,9 @@ Lorem ipsum dolor sit amet, consectetur adipiscing elit. Proin eget tortor risus
     let dropCapStyle = 'classic';
     let tocEnabled = true;
     let tocIncludePartBreakers = false;
+    let runningHeadersEnabled = true;
+    let runningHeaderVerso = 'author_name';
+    let runningHeaderRecto = 'chapter_title';
     let customFonts = [];
     let pendingImportRole = 'body';
 
@@ -2576,21 +3075,6 @@ Lorem ipsum dolor sit amet, consectetur adipiscing elit. Proin eget tortor risus
       const tabEdit = document.getElementById('tab-edit-view');
       if (tabPublish) tabPublish.classList.toggle('active', currentWorkflowMode === 'publish');
       if (tabEdit) tabEdit.classList.toggle('active', currentWorkflowMode === 'edit');
-    }
-
-    function openTemplateConfirmModal() {
-      const m = document.getElementById('template-confirm-modal');
-      if (m && m.showModal) m.showModal();
-    }
-
-    function closeTemplateConfirmModal() {
-      const m = document.getElementById('template-confirm-modal');
-      if (m && m.close) m.close();
-    }
-
-    function confirmResetToMarkdownTemplate() {
-      closeTemplateConfirmModal();
-      handleResetToMarkdownTemplate();
     }
 
     function toggleMarkdownReadOnly() {
@@ -2687,10 +3171,12 @@ Lorem ipsum dolor sit amet, consectetur adipiscing elit. Proin eget tortor risus
         renderBookPages(currentProject);
         const sec = sections[nextIdx];
         document.querySelectorAll('.chapter-item').forEach(item => {
-          item.classList.toggle('active', item.dataset.id === sec.id);
+          const isActive = item.dataset.id === sec.id;
+          item.classList.toggle('active', isActive);
+          if (isActive) {
+            item.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+          }
         });
-        const sel = document.getElementById('chapter-select');
-        if (sel && sel.value !== sec.id) sel.value = sec.id;
         showToast(`E-Reader: ${sec.title}`);
       }
     }
@@ -2808,18 +3294,26 @@ Lorem ipsum dolor sit amet, consectetur adipiscing elit. Proin eget tortor risus
       showToast(`Trim set to ${dim.name}`);
     }
 
+    let sliderLayoutRaf = null;
+    function scheduleLayoutRender() {
+      if (sliderLayoutRaf) cancelAnimationFrame(sliderLayoutRaf);
+      sliderLayoutRaf = requestAnimationFrame(() => {
+        sliderLayoutRaf = null;
+        renderBookPages(currentProject);
+        updatePrintStylesheet();
+      });
+    }
+
     function updateGutter(val) {
       currentGutter = val + 'in';
       document.getElementById('gutter-val').innerText = val + '"';
-      renderBookPages(currentProject);
-      updatePrintStylesheet();
+      scheduleLayoutRender();
     }
 
     function updateOuter(val) {
       currentOuter = val + 'in';
       document.getElementById('outer-val').innerText = val + '"';
-      renderBookPages(currentProject);
-      updatePrintStylesheet();
+      scheduleLayoutRender();
     }
 
     function updateBodyFont(font) {
@@ -2866,6 +3360,101 @@ Lorem ipsum dolor sit amet, consectetur adipiscing elit. Proin eget tortor risus
       tocIncludePartBreakers = includeParts;
       renderBookPages(currentProject);
       showToast(includeParts ? 'Section breakers included in TOC' : 'Section breakers excluded from TOC');
+    }
+
+    function handleMetadataTitleChange(newTitle) {
+      if (!currentProject) return;
+      currentProject.metadata = currentProject.metadata || {};
+      currentProject.metadata.title = newTitle.trim();
+      currentProject._hasCustomEdits = true;
+      document.title = `${newTitle || 'Untitled'} — Kerning — The Easy Book Formatter`;
+
+      if (activeMarkdownText) {
+        if (/^title:\s*.*$/m.test(activeMarkdownText)) {
+          activeMarkdownText = activeMarkdownText.replace(/^title:\s*.*$/m, `title: "${newTitle.replace(/"/g, '\\"')}"`);
+        }
+        const ta = document.getElementById('markdown-raw-input');
+        if (ta && ta.value !== activeMarkdownText) {
+          ta.value = activeMarkdownText;
+        }
+      }
+
+      isMarkdownDirty = true;
+      updateMarkdownSaveBadge();
+      renderBookPages(currentProject);
+      updatePrintStylesheet();
+    }
+
+    function handleMetadataAuthorChange(newAuthor) {
+      if (!currentProject) return;
+      currentProject.metadata = currentProject.metadata || {};
+      currentProject.metadata.authors = [newAuthor.trim()];
+      currentProject._hasCustomEdits = true;
+
+      if (activeMarkdownText) {
+        if (/^author:\s*.*$/m.test(activeMarkdownText)) {
+          activeMarkdownText = activeMarkdownText.replace(/^author:\s*.*$/m, `author: "${newAuthor.replace(/"/g, '\\"')}"`);
+        } else if (/^authors:\s*.*$/m.test(activeMarkdownText)) {
+          activeMarkdownText = activeMarkdownText.replace(/^authors:\s*.*$/m, `author: "${newAuthor.replace(/"/g, '\\"')}"`);
+        }
+        const ta = document.getElementById('markdown-raw-input');
+        if (ta && ta.value !== activeMarkdownText) {
+          ta.value = activeMarkdownText;
+        }
+      }
+
+      isMarkdownDirty = true;
+      updateMarkdownSaveBadge();
+      renderBookPages(currentProject);
+      updatePrintStylesheet();
+    }
+
+    function toggleRunningHeaders(enabled) {
+      runningHeadersEnabled = Boolean(enabled);
+      const optionsDiv = document.getElementById('running-headers-options');
+      if (optionsDiv) {
+        optionsDiv.style.opacity = runningHeadersEnabled ? '1' : '0.4';
+        optionsDiv.style.pointerEvents = runningHeadersEnabled ? 'auto' : 'none';
+      }
+      if (currentProject) {
+        currentProject.theme = currentProject.theme || {};
+        currentProject.theme.runningHeaders = currentProject.theme.runningHeaders || {};
+        currentProject.theme.runningHeaders.enabled = runningHeadersEnabled;
+        currentProject._hasCustomEdits = true;
+      }
+      isMarkdownDirty = true;
+      updateMarkdownSaveBadge();
+      renderBookPages(currentProject);
+      updatePrintStylesheet();
+      showToast(runningHeadersEnabled ? 'Running headers enabled' : 'Running headers hidden');
+    }
+
+    function updateHeaderVerso(val) {
+      runningHeaderVerso = val;
+      if (currentProject) {
+        currentProject.theme = currentProject.theme || {};
+        currentProject.theme.runningHeaders = currentProject.theme.runningHeaders || {};
+        currentProject.theme.runningHeaders.versoContent = runningHeaderVerso;
+        currentProject._hasCustomEdits = true;
+      }
+      isMarkdownDirty = true;
+      updateMarkdownSaveBadge();
+      renderBookPages(currentProject);
+      updatePrintStylesheet();
+    }
+
+    function updateHeaderRecto(val) {
+      runningHeaderRecto = val;
+      if (currentProject) {
+        currentProject.theme = currentProject.theme || {};
+        currentProject.theme.runningHeaders = currentProject.theme.runningHeaders || {};
+        currentProject.theme.runningHeaders.rectoContent = runningHeaderRecto;
+        currentProject._hasCustomEdits = true;
+      }
+      isMarkdownDirty = true;
+      updateMarkdownSaveBadge();
+      renderBookPages(currentProject);
+      updatePrintStylesheet();
     }
 
     function syncFontSelects() {
@@ -2994,8 +3583,152 @@ Lorem ipsum dolor sit amet, consectetur adipiscing elit. Proin eget tortor risus
     function updateFontSize(val) {
       currentFontSize = val + 'pt';
       document.getElementById('fontsize-val').innerText = val + 'pt';
-      renderBookPages(currentProject);
-      updatePrintStylesheet();
+      scheduleLayoutRender();
+    }
+
+    function scrollTextareaToChar(ta, charIndex, selectLength = 0, shouldFocus = true) {
+      if (!ta || charIndex < 0 || charIndex > ta.value.length) return;
+
+      if (shouldFocus) {
+        ta.focus();
+      }
+
+      const selEnd = Math.min(ta.value.length, charIndex + (selectLength || 0));
+      ta.setSelectionRange(charIndex, selEnd);
+
+      // Measure exact visual pixel position using a matching mirror DOM element
+      try {
+        const computed = window.getComputedStyle(ta);
+        const mirror = document.createElement('div');
+
+        // Copy all styling that impacts typography, line wrapping, and box metrics
+        const stylesToCopy = [
+          'boxSizing', 'fontFamily', 'fontSize', 'fontWeight', 'fontStyle',
+          'letterSpacing', 'lineHeight', 'textTransform', 'wordSpacing', 'textIndent',
+          'paddingTop', 'paddingRight', 'paddingBottom', 'paddingLeft',
+          'whiteSpace', 'wordBreak', 'wordWrap', 'overflowWrap', 'tabSize'
+        ];
+        stylesToCopy.forEach(prop => {
+          mirror.style[prop] = computed[prop];
+        });
+
+        // Use exact inner clientWidth of textarea (excluding scrollbar)
+        mirror.style.position = 'fixed';
+        mirror.style.top = '0px';
+        mirror.style.left = '-99999px';
+        mirror.style.width = ta.clientWidth + 'px';
+        mirror.style.height = 'auto';
+        mirror.style.border = 'none';
+        mirror.style.overflow = 'hidden';
+        mirror.style.visibility = 'hidden';
+
+        const textBefore = ta.value.substring(0, charIndex);
+        mirror.textContent = textBefore;
+
+        const marker = document.createElement('span');
+        marker.textContent = ta.value.substring(charIndex, selEnd) || 'X';
+        mirror.appendChild(marker);
+
+        document.body.appendChild(mirror);
+        const targetTop = marker.offsetTop;
+        const markerHeight = marker.offsetHeight || 22;
+        document.body.removeChild(mirror);
+
+        const viewportHeight = ta.clientHeight;
+        const currentScroll = ta.scrollTop;
+
+        // Check if comfortably visible within the central viewport
+        const isComfortable = (targetTop >= currentScroll + 40) &&
+                              (targetTop + markerHeight <= currentScroll + viewportHeight - 40);
+
+        if (!isComfortable || shouldFocus) {
+          ta.scrollTop = Math.max(0, targetTop - Math.floor(viewportHeight * 0.28));
+        }
+      } catch (e) {
+        const textBefore = ta.value.substring(0, charIndex);
+        const approxLines = textBefore.split('\n').length;
+        ta.scrollTop = Math.max(0, (approxLines - 3) * 22);
+      }
+    }
+
+    function findSectionPositionInMarkdown(markdownText, sec) {
+      if (!markdownText || !sec) return -1;
+      const text = markdownText;
+      const rawTitle = (sec.title || '').trim();
+
+      // Strategy 1: Title page special handling
+      if (sec.subType === 'title_page') {
+        if (text.startsWith('---')) return 0;
+        const tpMatch = /^[ \t]*#{1,3}[ \t]+.*(?:title\s*page|title).*$/mi.exec(text);
+        if (tpMatch) return tpMatch.index;
+        return 0;
+      }
+
+      // Strategy 2: Exact heading match (#, ##, or ###) case-insensitively
+      if (rawTitle) {
+        const escaped = rawTitle.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        const exactH = new RegExp(`^[ \\t]*#{1,3}[ \\t]+${escaped}[ \\t]*$`, 'mi').exec(text);
+        if (exactH) return exactH.index;
+      }
+
+      // Strategy 3: Heading containing the title
+      if (rawTitle) {
+        const escaped = rawTitle.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        const containsH = new RegExp(`^[ \\t]*#{1,3}[ \\t]+.*${escaped}.*$`, 'mi').exec(text);
+        if (containsH) return containsH.index;
+      }
+
+      // Strategy 4: By chapter number (e.g. sec.number = 1 -> "# Chapter 1" or "# Chapter One" or "# 1")
+      if (sec.number !== undefined && sec.number !== null) {
+        const num = sec.number;
+        const numWords = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten',
+          'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen', 'twenty'];
+        const wordNum = numWords[num] || '';
+        const numPattern = wordNum ? `(?:${num}|${wordNum})` : `${num}`;
+        const chRegex = new RegExp(`^[ \\t]*#{1,3}[ \\t]+(?:chapter\\s+)?${numPattern}\\b.*$`, 'mi');
+        const chMatch = chRegex.exec(text);
+        if (chMatch) return chMatch.index;
+      }
+
+      // Strategy 5: Part banner keywords (e.g. "# Part 1", "# Part One", "# Book 1")
+      if (sec.subType === 'part_banner') {
+        const partMatch = /^[ \t]*#{1,3}[ \t]+(?:part|book|act|volume)\b.*$/mi.exec(text);
+        if (partMatch) return partMatch.index;
+      }
+
+      // Strategy 6: Other standard section subTypes
+      if (sec.subType) {
+        const subTypePatterns = {
+          'half_title': /^[ \t]*#{1,3}[ \t]+.*half[\s-]*title.*$/mi,
+          'copyright': /^[ \t]*#{1,3}[ \t]+.*copyright.*$/mi,
+          'dedication': /^[ \t]*#{1,3}[ \t]+.*dedication.*$/mi,
+          'epigraph': /^[ \t]*#{1,3}[ \t]+.*epigraph.*$/mi,
+          'table_of_contents': /^[ \t]*#{1,3}[ \t]+.*(?:contents|table of contents).*$/mi,
+          'foreword': /^[ \t]*#{1,3}[ \t]+.*foreword.*$/mi,
+          'preface': /^[ \t]*#{1,3}[ \t]+.*preface.*$/mi,
+          'prologue': /^[ \t]*#{1,3}[ \t]+.*prologue.*$/mi,
+          'epilogue': /^[ \t]*#{1,3}[ \t]+.*epilogue.*$/mi,
+          'afterword': /^[ \t]*#{1,3}[ \t]+.*afterword.*$/mi,
+          'acknowledgments': /^[ \t]*#{1,3}[ \t]+.*acknowledgment.*$/mi,
+          'about_author': /^[ \t]*#{1,3}[ \t]+.*(?:about the author|author bio).*$/mi,
+          'appendix': /^[ \t]*#{1,3}[ \t]+.*appendix.*$/mi,
+          'glossary': /^[ \t]*#{1,3}[ \t]+.*glossary.*$/mi,
+          'colophon': /^[ \t]*#{1,3}[ \t]+.*colophon.*$/mi
+        };
+        if (subTypePatterns[sec.subType]) {
+          const match = subTypePatterns[sec.subType].exec(text);
+          if (match) return match.index;
+        }
+      }
+
+      // Strategy 7: Case-insensitive title anywhere in text
+      if (rawTitle) {
+        const lowerText = text.toLowerCase();
+        const pos = lowerText.indexOf(rawTitle.toLowerCase());
+        if (pos !== -1) return pos;
+      }
+
+      return -1;
     }
 
     function jumpToChapter(sectionId) {
@@ -3013,17 +3746,11 @@ Lorem ipsum dolor sit amet, consectetur adipiscing elit. Proin eget tortor risus
         if (sec) {
           const ta = document.getElementById('markdown-raw-input');
           if (ta) {
-            const hText = `# ${sec.title}`;
-            let pos = ta.value.indexOf(hText);
-            if (pos === -1) {
-              // Try finding title without #
-              pos = ta.value.indexOf(sec.title);
-            }
+            const pos = findSectionPositionInMarkdown(ta.value, sec);
             if (pos !== -1) {
-              ta.focus();
-              ta.setSelectionRange(pos, pos + (hText.length || sec.title.length));
-              const linesBefore = ta.value.substring(0, pos).split('\n').length;
-              ta.scrollTop = Math.max(0, (linesBefore - 3) * 22);
+              const newlineIdx = ta.value.indexOf('\n', pos);
+              const lineLen = newlineIdx !== -1 ? (newlineIdx - pos) : (sec.title ? sec.title.length : 12);
+              scrollTextareaToChar(ta, pos, lineLen, true);
             }
           }
         }
@@ -3039,11 +3766,12 @@ Lorem ipsum dolor sit amet, consectetur adipiscing elit. Proin eget tortor risus
 
       // Highlight in chapter list
       document.querySelectorAll('.chapter-item').forEach(item => {
-        item.classList.toggle('active', item.dataset.id === sectionId);
+        const isActive = item.dataset.id === sectionId;
+        item.classList.toggle('active', isActive);
+        if (isActive) {
+          item.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+        }
       });
-
-      const sel = document.getElementById('chapter-select');
-      if (sel && sel.value !== sectionId) sel.value = sectionId;
 
       const sec = foundIdx !== -1 ? sections[foundIdx] : sections[0];
       if (sec) {
@@ -3053,23 +3781,15 @@ Lorem ipsum dolor sit amet, consectetur adipiscing elit. Proin eget tortor risus
 
     function renderChapterList(project) {
       const listEl = document.getElementById('chapters-list');
-      const selectEl = document.getElementById('chapter-select');
       const badgeEl = document.getElementById('chapter-count-badge');
-      if (!listEl || !selectEl || !project) return;
+      if (!listEl || !project) return;
 
       const sections = project.sections || [];
       if (badgeEl) badgeEl.innerText = `${sections.length} SECTIONS`;
 
       listEl.innerHTML = '';
-      selectEl.innerHTML = '<option value="">Select Chapter...</option>';
 
       sections.forEach((sec, idx) => {
-        // Dropdown option
-        const opt = document.createElement('option');
-        opt.value = sec.id;
-        opt.innerText = `${idx + 1}. ${sec.title}`;
-        selectEl.appendChild(opt);
-
         // Sidebar list item
         const item = document.createElement('div');
         item.className = 'chapter-item' + (idx === 0 ? ' active' : '');
@@ -3103,9 +3823,16 @@ Lorem ipsum dolor sit amet, consectetur adipiscing elit. Proin eget tortor risus
       let totalWords = 0;
       for (const section of project.sections) {
         const html = section.htmlContent || '';
+        if (section._cachedWordCountHtml === html && typeof section._cachedWordCount === 'number') {
+          totalWords += section._cachedWordCount;
+          continue;
+        }
         const text = html.replace(/<[^>]+>/g, ' ').replace(/&[a-zA-Z0-9#]+;/g, ' ');
-        const words = text.trim().split(/\s+/).filter(w => w.length > 0);
-        totalWords += words.length;
+        const matches = text.match(/\S+/g);
+        const count = matches ? matches.length : 0;
+        section._cachedWordCountHtml = html;
+        section._cachedWordCount = count;
+        totalWords += count;
       }
       return totalWords;
     }
@@ -3144,7 +3871,7 @@ Lorem ipsum dolor sit amet, consectetur adipiscing elit. Proin eget tortor risus
 
       const pageEl = document.createElement('section');
       pageEl.id = isFirstPage ? `page-${section.id}` : `page-${section.id}-p${subIndex + 1}`;
-      pageEl.className = `folio-page ${isLeft ? 'folio-left-page pagedjs_left_page' : 'folio-right-page pagedjs_right_page'}`;
+      pageEl.className = `folio-page folio-section-${section.subType || 'chapter'} folio-section-type-${section.type || 'body'} ${isLeft ? 'folio-left-page pagedjs_left_page' : 'folio-right-page pagedjs_right_page'}`;
       if (isFirstPage && dropCapEnabled && !isPartBanner && !isTocPage && (section.dropCap ?? (section.type === 'body'))) {
         pageEl.classList.add('has-drop-cap');
         if (dropCapStyle === 'inline_bold') {
@@ -3175,10 +3902,30 @@ Lorem ipsum dolor sit amet, consectetur adipiscing elit. Proin eget tortor risus
       } else if (isFirstPage && section.type === 'body') {
         // Chapter opener suppresses running top header
         headerEl.innerHTML = '';
+      } else if (!runningHeadersEnabled) {
+        headerEl.innerHTML = '';
       } else if (isLeft) {
-        headerEl.innerText = project.metadata?.title || '';
+        const authorText = Array.isArray(project.metadata?.authors) ? project.metadata.authors.join(', ') : (project.metadata?.authors || '');
+        if (runningHeaderVerso === 'author_name') {
+          headerEl.innerText = authorText || project.metadata?.title || '';
+        } else if (runningHeaderVerso === 'chapter_title') {
+          headerEl.innerText = section.title || '';
+        } else if (runningHeaderVerso === 'none') {
+          headerEl.innerText = '';
+        } else {
+          headerEl.innerText = project.metadata?.title || '';
+        }
       } else {
-        headerEl.innerText = section.title || '';
+        const authorText = Array.isArray(project.metadata?.authors) ? project.metadata.authors.join(', ') : (project.metadata?.authors || '');
+        if (runningHeaderRecto === 'author_name') {
+          headerEl.innerText = authorText || '';
+        } else if (runningHeaderRecto === 'book_title') {
+          headerEl.innerText = project.metadata?.title || '';
+        } else if (runningHeaderRecto === 'none') {
+          headerEl.innerText = '';
+        } else {
+          headerEl.innerText = section.title || '';
+        }
       }
 
       // Page Body with asymmetric gutters for facing spreads
@@ -3248,7 +3995,7 @@ Lorem ipsum dolor sit amet, consectetur adipiscing elit. Proin eget tortor risus
         const children = Array.from(node.children);
         if (children.length === 0) {
           if (node.tagName && node !== div) {
-            blocks.push(node.cloneNode(true));
+            blocks.push(node);
           }
           return;
         }
@@ -3258,7 +4005,7 @@ Lorem ipsum dolor sit amet, consectetur adipiscing elit. Proin eget tortor risus
               !child.classList.contains('title-page-container')) {
             collect(child);
           } else {
-            blocks.push(child.cloneNode(true));
+            blocks.push(child);
           }
         }
       }
@@ -3272,6 +4019,8 @@ Lorem ipsum dolor sit amet, consectetur adipiscing elit. Proin eget tortor risus
       return blocks;
     }
 
+    const sectionPageCache = new Map();
+
     function computeBookPages(project) {
       if (!project || !Array.isArray(project.sections)) {
         return { pages: [], pageCount: 0, totalWords: 0, startMap: {} };
@@ -3279,19 +4028,26 @@ Lorem ipsum dolor sit amet, consectetur adipiscing elit. Proin eget tortor risus
       const dim = TRIM_DIMS[currentPreset] || TRIM_DIMS['trade_5.5x8.5'];
       const sections = project.sections || [];
       const totalWords = calculateTotalWordCount(project);
+      const layoutKey = `${currentPreset}|${currentGutter}|${currentOuter}|${currentFont}|${currentHeadingFont}|${currentInsetFont}|${currentFontSize}|${dropCapEnabled}|${dropCapStyle}`;
 
-      // Hidden measuring host for real-time layout measurement
-      const measureHost = document.createElement('div');
-      measureHost.id = 'pagination-measure-host';
-      measureHost.style.position = 'fixed';
-      measureHost.style.visibility = 'hidden';
-      measureHost.style.pointerEvents = 'none';
-      measureHost.style.top = '0';
-      measureHost.style.left = '0';
-      measureHost.style.width = dim.width;
-      measureHost.style.height = dim.height;
-      measureHost.style.zIndex = '-9999';
-      document.body.appendChild(measureHost);
+      // Lazily created measuring host so cache hits never touch document.body
+      let measureHost = null;
+      function getMeasureHost() {
+        if (!measureHost) {
+          measureHost = document.createElement('div');
+          measureHost.id = 'pagination-measure-host';
+          measureHost.style.position = 'fixed';
+          measureHost.style.visibility = 'hidden';
+          measureHost.style.pointerEvents = 'none';
+          measureHost.style.top = '0';
+          measureHost.style.left = '0';
+          measureHost.style.width = dim.width;
+          measureHost.style.height = dim.height;
+          measureHost.style.zIndex = '-9999';
+          document.body.appendChild(measureHost);
+        }
+        return measureHost;
+      }
 
       function paginateSectionList(sectionsList) {
         const pagesList = [];
@@ -3308,13 +4064,7 @@ Lorem ipsum dolor sit amet, consectetur adipiscing elit. Proin eget tortor risus
 
           let headerHtml = '';
           if (isTitlePage) {
-            headerHtml = `
-              <div class="title-page-container">
-                <h1 class="title-page-title" style="font-family: ${currentHeadingFont};">${project.metadata?.title || ''}</h1>
-                ${project.metadata?.subtitle ? `<h2 class="title-page-subtitle" style="font-family: ${currentHeadingFont};">${project.metadata.subtitle}</h2>` : ''}
-                <div class="title-page-author">${(project.metadata?.authors || []).join(' & ')}</div>
-                ${project.metadata?.publisher ? `<div class="title-page-publisher">${project.metadata.publisher}</div>` : ''}
-              </div>`;
+            headerHtml = '';
           } else if (isPartBanner) {
             headerHtml = `
               <div class="part-banner-container">
@@ -3339,14 +4089,43 @@ Lorem ipsum dolor sit amet, consectetur adipiscing elit. Proin eget tortor risus
             const pageNumStr = isFrontmatter ? toRoman(rIndex++) : String(aIndex++);
             startMap[section.id] = pageNumStr;
             const { pageEl, bodyEl } = createPageShell(project, dim, section, pIndex, isLeftPage, pageNumStr, true, 0);
-            bodyEl.innerHTML = isPartBanner ? rawContent : (headerHtml + rawContent);
+            if (isPartBanner) {
+              bodyEl.innerHTML = rawContent;
+            } else if (isTitlePage) {
+              bodyEl.innerHTML = rawContent.includes('title-page-container')
+                ? rawContent
+                : `<div class="title-page-container">${rawContent}</div>`;
+            } else {
+              bodyEl.innerHTML = headerHtml;
+            }
             pagesList.push(pageEl);
             pIndex++;
             return;
           }
 
-          // Extract blocks
+          const secCacheKey = `${layoutKey}|${section.id}|${section.type}|${section.subType}|${section.dropCap}|${headerHtml}|${rawContent}`;
+          const cachedBodyHtmls = sectionPageCache.get(secCacheKey);
+
+          if (cachedBodyHtmls) {
+            for (let subIdx = 0; subIdx < cachedBodyHtmls.length; subIdx++) {
+              const isFirst = (subIdx === 0);
+              const isLeftPage = (pIndex % 2 === 0);
+              const pageNumStr = isFrontmatter ? toRoman(rIndex++) : String(aIndex++);
+              if (isFirst) {
+                startMap[section.id] = pageNumStr;
+              }
+              const { pageEl, bodyEl } = createPageShell(project, dim, section, pIndex, isLeftPage, pageNumStr, isFirst, subIdx);
+              bodyEl.innerHTML = cachedBodyHtmls[subIdx];
+              pagesList.push(pageEl);
+              pIndex++;
+            }
+            return;
+          }
+
+          // Cache miss: measure blocks in hidden host
+          const host = getMeasureHost();
           const blocks = extractContentBlocks(rawContent);
+          const pageBodyHtmls = [];
 
           let isFirstPage = true;
           let subIndex = 0;
@@ -3363,18 +4142,18 @@ Lorem ipsum dolor sit amet, consectetur adipiscing elit. Proin eget tortor risus
               bodyEl.innerHTML = headerHtml;
             }
 
-            measureHost.appendChild(pageEl);
+            host.appendChild(pageEl);
+            const maxBodyHeight = bodyEl.clientHeight + 1.5;
 
             while (blocks.length > 0) {
               const nextBlock = blocks[0];
-              const clone = nextBlock.cloneNode(true);
-              bodyEl.appendChild(clone);
+              bodyEl.appendChild(nextBlock);
 
               // Check if it fits without overflowing
-              if (bodyEl.scrollHeight <= bodyEl.clientHeight + 1.5) {
+              if (bodyEl.scrollHeight <= maxBodyHeight) {
                 blocks.shift();
               } else {
-                bodyEl.removeChild(clone);
+                bodyEl.removeChild(nextBlock);
 
                 // If page already has content, roll over to the next page
                 const existingContent = Array.from(bodyEl.children).filter(c => !c.classList.contains('section-header'));
@@ -3387,18 +4166,19 @@ Lorem ipsum dolor sit amet, consectetur adipiscing elit. Proin eget tortor risus
                 if (nextBlock.tagName === 'P' && !nextBlock.classList.contains('paragraph-spacer')) {
                   const words = nextBlock.innerText.split(/\s+/);
                   if (words.length > 20) {
+                    const probe = nextBlock.cloneNode(true);
                     let low = 10, high = words.length - 10, best = 0;
                     while (low <= high) {
                       const mid = Math.floor((low + high) / 2);
-                      clone.innerText = words.slice(0, mid).join(' ');
-                      bodyEl.appendChild(clone);
-                      if (bodyEl.scrollHeight <= bodyEl.clientHeight + 1.5) {
+                      probe.innerText = words.slice(0, mid).join(' ');
+                      bodyEl.appendChild(probe);
+                      if (bodyEl.scrollHeight <= maxBodyHeight) {
                         best = mid;
                         low = mid + 1;
                       } else {
                         high = mid - 1;
                       }
-                      bodyEl.removeChild(clone);
+                      bodyEl.removeChild(probe);
                     }
 
                     if (best >= 10) {
@@ -3419,7 +4199,7 @@ Lorem ipsum dolor sit amet, consectetur adipiscing elit. Proin eget tortor risus
                 }
 
                 if (!splitSuccess) {
-                  bodyEl.appendChild(clone);
+                  bodyEl.appendChild(nextBlock);
                   blocks.shift();
                 }
 
@@ -3427,7 +4207,8 @@ Lorem ipsum dolor sit amet, consectetur adipiscing elit. Proin eget tortor risus
               }
             }
 
-            measureHost.removeChild(pageEl);
+            host.removeChild(pageEl);
+            pageBodyHtmls.push(bodyEl.innerHTML);
             pagesList.push(pageEl);
             pIndex++;
             subIndex++;
@@ -3435,6 +4216,12 @@ Lorem ipsum dolor sit amet, consectetur adipiscing elit. Proin eget tortor risus
 
             if (blocks.length === 0) break;
           }
+
+          if (sectionPageCache.size > 300) {
+            const oldestKey = sectionPageCache.keys().next().value;
+            sectionPageCache.delete(oldestKey);
+          }
+          sectionPageCache.set(secCacheKey, pageBodyHtmls);
         });
 
         return { pagesList, startMap };
@@ -3468,7 +4255,7 @@ Lorem ipsum dolor sit amet, consectetur adipiscing elit. Proin eget tortor risus
       const pass1 = paginateSectionList(renderSections);
       let pages = [];
 
-      // If dynamic TOC is active, populate real page numbers and re-paginate
+      // If dynamic TOC is active, populate real page numbers and re-paginate (all non-TOC sections hit sectionPageCache in O(1))
       if (tocSec) {
         const tocEntries = [];
         for (const sec of renderSections) {
@@ -3503,7 +4290,9 @@ Lorem ipsum dolor sit amet, consectetur adipiscing elit. Proin eget tortor risus
         pages = pass1.pagesList;
       }
 
-      measureHost.remove();
+      if (measureHost) {
+        measureHost.remove();
+      }
       return { pages, pageCount: pages.length, totalWords, startMap: pass1.startMap };
     }
 
@@ -3576,6 +4365,7 @@ Lorem ipsum dolor sit amet, consectetur adipiscing elit. Proin eget tortor risus
       readingArea.style.setProperty('--body-font', currentFont);
       readingArea.style.setProperty('--inset-font', currentInsetFont);
 
+      readingArea.classList.add(`folio-section-${activeSection?.subType || 'chapter'}`);
       if (dropCapEnabled && activeSection?.subType !== 'part_banner' && (activeSection?.dropCap ?? (activeSection?.type === 'body'))) {
         readingArea.classList.add('has-drop-cap');
         if (dropCapStyle === 'inline_bold') {
@@ -3587,13 +4377,7 @@ Lorem ipsum dolor sit amet, consectetur adipiscing elit. Proin eget tortor risus
 
       let headerHtml = '';
       if (isTitlePage) {
-        headerHtml = `
-          <div class="title-page-container">
-            <h1 class="title-page-title" style="font-family: ${currentHeadingFont};">${project.metadata?.title || ''}</h1>
-            ${project.metadata?.subtitle ? `<h2 class="title-page-subtitle" style="font-family: ${currentHeadingFont};">${project.metadata.subtitle}</h2>` : ''}
-            <div class="title-page-author">${(project.metadata?.authors || []).join(' & ')}</div>
-            ${project.metadata?.publisher ? `<div class="title-page-publisher">${project.metadata.publisher}</div>` : ''}
-          </div>`;
+        headerHtml = '';
       } else if (activeSection?.subType === 'part_banner') {
         headerHtml = `
           <div class="part-banner-container" style="display: flex; flex-direction: column; justify-content: center; align-items: center; min-height: 280px; text-align: center;">
@@ -3611,7 +4395,11 @@ Lorem ipsum dolor sit amet, consectetur adipiscing elit. Proin eget tortor risus
         ? activeSection.markdownContent.split(/\n\n+/).map(p => `<p>${p.trim()}</p>`).join('')
         : '');
       
-      if (activeSection?.subType === 'part_banner' && rawContent.includes('part-banner-container')) {
+      if (isTitlePage) {
+        readingArea.innerHTML = rawContent.includes('title-page-container')
+          ? rawContent
+          : `<div class="title-page-container">${rawContent}</div>`;
+      } else if (activeSection?.subType === 'part_banner' && rawContent.includes('part-banner-container')) {
         readingArea.innerHTML = rawContent;
       } else {
         readingArea.innerHTML = headerHtml + rawContent;
@@ -3665,6 +4453,7 @@ Lorem ipsum dolor sit amet, consectetur adipiscing elit. Proin eget tortor risus
       currentCalculatedPages = pageCount;
       updateCanvasBadges(pageCount, totalWords);
 
+      const frag = document.createDocumentFragment();
       if (currentViewMode === 'spread') {
         // Group into facing page spreads
         if (pages.length > 0) {
@@ -3672,7 +4461,7 @@ Lorem ipsum dolor sit amet, consectetur adipiscing elit. Proin eget tortor risus
           spread0.className = 'folio-spread';
           spread0.appendChild(createBlankPage(dim, true, 'Inside Front Cover'));
           spread0.appendChild(pages[0]);
-          container.appendChild(spread0);
+          frag.appendChild(spread0);
         }
 
         for (let i = 1; i < pages.length; i += 2) {
@@ -3684,11 +4473,12 @@ Lorem ipsum dolor sit amet, consectetur adipiscing elit. Proin eget tortor risus
           } else {
             spreadEl.appendChild(createBlankPage(dim, false, 'Endsheet'));
           }
-          container.appendChild(spreadEl);
+          frag.appendChild(spreadEl);
         }
       } else {
-        pages.forEach(p => container.appendChild(p));
+        pages.forEach(p => frag.appendChild(p));
       }
+      container.appendChild(frag);
     }
 
     let activeMarkdownText = '';
@@ -3773,16 +4563,21 @@ language: "${meta.language || 'en-US'}"
 
     function updateMarkdownSaveBadge() {
       const badge = document.getElementById('md-save-status-badge');
-      if (!badge) return;
-      if (isMarkdownDirty) {
-        badge.className = 'md-save-badge is-dirty';
-        badge.innerHTML = '&#9679; Unsaved changes';
-        badge.title = 'Manuscript has unsaved changes. All edits are live in the book preview.';
-      } else {
-        badge.className = 'md-save-badge is-saved';
-        badge.innerHTML = '&#10003; Saved';
-        badge.title = 'Manuscript saved to disk.';
+      if (badge) {
+        if (isMarkdownDirty) {
+          badge.className = 'md-save-badge is-dirty';
+          badge.innerHTML = '&#9679; Unsaved changes';
+          badge.title = 'Manuscript has unsaved changes. All edits are live in the book preview.';
+        } else {
+          badge.className = 'md-save-badge is-saved';
+          badge.innerHTML = '&#10003; Saved';
+          badge.title = 'Manuscript saved to disk.';
+        }
       }
+      if (typeof updateProjectBar === 'function') {
+        updateProjectBar();
+      }
+      updateLinkedManuscriptUI();
     }
 
     function updateMarkdownStats(text, pageCount) {
@@ -3812,6 +4607,19 @@ language: "${meta.language || 'en-US'}"
         renderChapterList(currentProject);
         if (currentProject.metadata?.title) {
           document.title = `${currentProject.metadata.title} — Kerning — The Easy Book Formatter`;
+          const titleInput = document.getElementById('meta-title-input');
+          if (titleInput && titleInput.value !== currentProject.metadata.title) {
+            titleInput.value = currentProject.metadata.title;
+          }
+        }
+        if (currentProject.metadata?.authors) {
+          const authorInput = document.getElementById('meta-author-input');
+          const authorStr = Array.isArray(currentProject.metadata.authors)
+            ? currentProject.metadata.authors.join(', ')
+            : currentProject.metadata.authors;
+          if (authorInput && authorInput.value !== authorStr) {
+            authorInput.value = authorStr;
+          }
         }
 
         const { pageCount, totalWords } = computeBookPages(currentProject);
@@ -3835,29 +4643,38 @@ language: "${meta.language || 'en-US'}"
               <span id="md-save-status-badge" class="md-save-badge ${isMarkdownDirty ? 'is-dirty' : 'is-saved'}" title="${isMarkdownDirty ? 'Manuscript has unsaved changes. All edits are live in the book preview.' : 'Manuscript saved'}">
                 ${isMarkdownDirty ? '&#9679; Unsaved changes' : '&#10003; Saved'}
               </span>
-              <span id="runtime-mode-badge" style="font-size: 9px; color: var(--accent-cyan-light, #67e8f9); background: var(--accent-cyan-badge, #164e63); padding: 2px 6px; border-radius: 3px; font-weight: 700;">BROWSER</span>
+              <span id="md-linked-file-badge" style="font-size: 11px; color: #9ca3af; background: rgba(255,255,255,0.06); border: 1px solid var(--border-color); border-radius: 4px; padding: 2px 8px; display: inline-flex; align-items: center; gap: 5px;" title="Linked external manuscript file">
+                <span class="material-symbols-outlined" style="font-size: 13px; color: var(--accent-cyan);">link</span>
+                <span id="md-linked-file-name" style="max-width: 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">manuscript.md</span>
+                <button type="button" onclick="handleRelinkManuscript()" title="Relink to another manuscript file" style="background: none; border: none; color: var(--accent-cyan); cursor: pointer; padding: 0 0 0 2px; margin: 0; font-size: 11px; font-weight: 600; display: inline-flex; align-items: center;">Change</button>
+              </span>
             </div>
             <div class="markdown-editor-actions">
-              <button type="button" class="markdown-editor-btn" onclick="handleOpenDocument()" title="Open Project (.kerning, .json) or Manuscript (.md)">
-                <span class="material-symbols-outlined" style="font-size: 14px;">folder_open</span>
-                <span>Open</span>
-              </button>
-              <button type="button" id="md-save-btn" class="markdown-editor-btn btn-save-md" onclick="handleSaveMarkdown()" title="Save Markdown manuscript (.md) to disk (Ctrl+S)">
-                <span class="material-symbols-outlined" style="font-size: 14px;">save</span>
-                <span>Save (.md)</span>
-              </button>
-              <button type="button" class="markdown-editor-btn" onclick="handleSaveProject()" title="Save Project (.kerning) capturing all typography, fonts, settings & manuscript">
-                <span class="material-symbols-outlined" style="font-size: 14px;">bookmark_border</span>
-                <span>Save .kerning</span>
-              </button>
-              <button type="button" class="markdown-editor-btn" onclick="openTemplateConfirmModal()" title="Load canonical novel template (with confirmation)">
-                <span class="material-symbols-outlined" style="font-size: 14px;">restart_alt</span>
-                <span>Template</span>
-              </button>
-              <button type="button" class="markdown-editor-btn" onclick="handleCopyMarkdown()" title="Copy Markdown manuscript to clipboard">
-                <span class="material-symbols-outlined" style="font-size: 14px;">content_copy</span>
-                <span>Copy</span>
-              </button>
+              <div class="markdown-toolbar-group" title="Editor Tools">
+                <button type="button" class="markdown-editor-btn" onclick="handleInsertMarkdownLineBreak()" title="Insert Line Break / Blank Line Spacer (\\) at cursor (Shift+Enter)">
+                  <span class="material-symbols-outlined" style="font-size: 14px;">keyboard_return</span>
+                  <span>Line Break (\\)</span>
+                </button>
+                <button type="button" id="md-reload-btn" class="markdown-editor-btn" onclick="handleReloadMarkdown()" title="Reload manuscript from disk (re-reads externally edited .md file — Alt+R)">
+                  <span class="material-symbols-outlined" style="font-size: 14px;">sync</span>
+                  <span>Reload .md</span>
+                </button>
+              </div>
+              <div class="toolbar-divider"></div>
+              <div class="markdown-toolbar-group" title="File &amp; Clipboard">
+                <button type="button" class="markdown-editor-btn" onclick="handleCopyMarkdown()" title="Copy Markdown manuscript to clipboard">
+                  <span class="material-symbols-outlined" style="font-size: 14px;">content_copy</span>
+                  <span>Copy</span>
+                </button>
+                <button type="button" class="markdown-editor-btn" onclick="handleOpenDocument()" title="Open Project (.kerning, .json) or Manuscript (.md)">
+                  <span class="material-symbols-outlined" style="font-size: 14px;">folder_open</span>
+                  <span>Open</span>
+                </button>
+                <button type="button" id="md-save-btn" class="markdown-editor-btn btn-save-md" onclick="handleSaveMarkdown()" title="Export or save Markdown manuscript (.md) to disk">
+                  <span class="material-symbols-outlined" style="font-size: 14px;">save</span>
+                  <span>Save (.md)</span>
+                </button>
+              </div>
             </div>
           </div>
           <div class="markdown-textarea-container">
@@ -3870,6 +4687,8 @@ language: "${meta.language || 'en-US'}"
                 <span style="display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: #34d399;"></span>
                 Live Preview Active
               </span>
+              <span>&bull;</span>
+              <span>Line Break: <code>\</code> or Shift+Enter</span>
               <span>&bull;</span>
               <span>Canonical Markdown &bull; UTF-8</span>
             </span>
@@ -3891,21 +4710,18 @@ language: "${meta.language || 'en-US'}"
 
         textarea.addEventListener('input', () => {
           activeMarkdownText = textarea.value;
-          isMarkdownDirty = true;
-          updateMarkdownSaveBadge();
-
-          // Immediately update word count and stats on each keystroke
-          const words = countWordsInText(activeMarkdownText);
-          updateCanvasBadges(currentCalculatedPages, words);
-          updateMarkdownStats(activeMarkdownText, currentCalculatedPages);
-
-          if (typeof runSearch === 'function') {
-            runSearch(false);
+          if (!isMarkdownDirty) {
+            isMarkdownDirty = true;
+            updateMarkdownSaveBadge();
           }
 
-          // Debounce live sync to book project and layout pagination
+          // Debounce regex stats, search highlighting, and live sync to avoid per-keystroke main-thread lag
           if (liveSyncDebounceTimer) clearTimeout(liveSyncDebounceTimer);
           liveSyncDebounceTimer = setTimeout(() => {
+            liveSyncDebounceTimer = null;
+            if (typeof runSearch === 'function') {
+              runSearch(false);
+            }
             syncMarkdownToProjectLive();
           }, 180);
         });
@@ -3915,12 +4731,17 @@ language: "${meta.language || 'en-US'}"
             if (liveSyncDebounceTimer) {
               clearTimeout(liveSyncDebounceTimer);
               liveSyncDebounceTimer = null;
+              syncMarkdownToProjectLive();
             }
-            syncMarkdownToProjectLive();
           }
         });
 
         textarea.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter' && e.shiftKey && !isMarkdownReadOnly) {
+            e.preventDefault();
+            handleInsertMarkdownLineBreak();
+            return;
+          }
           if (e.key === 'Tab' && !isMarkdownReadOnly) {
             e.preventDefault();
             const start = textarea.selectionStart;
@@ -3928,24 +4749,46 @@ language: "${meta.language || 'en-US'}"
             textarea.value = textarea.value.substring(0, start) + '  ' + textarea.value.substring(end);
             textarea.selectionStart = textarea.selectionEnd = start + 2;
             activeMarkdownText = textarea.value;
-            isMarkdownDirty = true;
-            updateMarkdownSaveBadge();
-            const words = countWordsInText(activeMarkdownText);
-            updateCanvasBadges(currentCalculatedPages, words);
-            updateMarkdownStats(activeMarkdownText, currentCalculatedPages);
+            if (!isMarkdownDirty) {
+              isMarkdownDirty = true;
+              updateMarkdownSaveBadge();
+            }
 
             if (liveSyncDebounceTimer) clearTimeout(liveSyncDebounceTimer);
             liveSyncDebounceTimer = setTimeout(() => {
+              liveSyncDebounceTimer = null;
               syncMarkdownToProjectLive();
             }, 180);
           }
         });
       }
 
-      const runtimeBadge = document.getElementById('runtime-mode-badge');
-      if (runtimeBadge && window.folioforgeNative && window.folioforgeNative.isElectron) {
-        runtimeBadge.innerText = 'ELECTRON + BUN';
+      updateLinkedManuscriptUI();
+    }
+
+    function handleInsertMarkdownLineBreak() {
+      const ta = document.getElementById('markdown-raw-input');
+      if (!ta) return;
+      if (isMarkdownReadOnly) {
+        showToast('Manuscript is in Read-Only mode. Switch to Edit Mode first.');
+        return;
       }
+      const start = ta.selectionStart ?? ta.value.length;
+      const end = ta.selectionEnd ?? ta.value.length;
+      const before = ta.value.substring(0, start);
+      const after = ta.value.substring(end);
+      // If cursor is on an empty line, insert standalone `\n` for a blank-line spacer; if at end of text on a line, insert `\` + newline
+      const insertStr = '\\\n';
+      ta.value = before + insertStr + after;
+      ta.focus();
+      ta.selectionStart = ta.selectionEnd = start + insertStr.length;
+      activeMarkdownText = ta.value;
+      isMarkdownDirty = true;
+      updateMarkdownSaveBadge();
+      const words = countWordsInText(activeMarkdownText);
+      updateCanvasBadges(currentCalculatedPages, words);
+      updateMarkdownStats(activeMarkdownText, currentCalculatedPages);
+      syncMarkdownToProjectLive();
     }
 
     function handleCopyMarkdown() {
@@ -3970,15 +4813,26 @@ language: "${meta.language || 'en-US'}"
       }
     }
 
-    function handleResetToMarkdownTemplate() {
-      const template = CANONICAL_SAMPLE_MARKDOWN.trim();
-      activeMarkdownText = template;
-      const ta = document.getElementById('markdown-raw-input');
-      if (ta) ta.value = template;
-      isMarkdownDirty = true;
-      updateMarkdownSaveBadge();
-      syncMarkdownToProjectLive();
-      showToast('Loaded canonical novel Markdown template');
+    let activeMarkdownFileHandle = null;
+    let activeProjectFileHandle = null;
+
+    function getResolvedMarkdownPath() {
+      if (currentProject?.manuscript?.absolutePath && (currentProject.manuscript.absolutePath.includes('/') || currentProject.manuscript.absolutePath.includes('\\'))) {
+        return currentProject.manuscript.absolutePath;
+      }
+      if (currentMarkdownPath) {
+        if (currentMarkdownPath.startsWith('/') || /^[a-zA-Z]:[/\\]/.test(currentMarkdownPath)) {
+          return currentMarkdownPath;
+        }
+        if (currentFilePath && (currentFilePath.includes('/') || currentFilePath.includes('\\'))) {
+          const pDir = currentFilePath.replace(/[/\\][^/\\]+$/, '');
+          return pDir + '/' + currentMarkdownPath;
+        }
+      }
+      if (currentFilePath && (currentFilePath.endsWith('.md') || currentFilePath.endsWith('.markdown')) && (currentFilePath.includes('/') || currentFilePath.includes('\\'))) {
+        return currentFilePath;
+      }
+      return null;
     }
 
     async function handleSaveMarkdown(forceSaveAs = false) {
@@ -3989,9 +4843,16 @@ language: "${meta.language || 'en-US'}"
 
       if (window.folioforgeNative && window.folioforgeNative.isElectron && window.folioforgeNative.saveMarkdownFile) {
         try {
-          showToast('Saving Markdown file...');
-          const targetPath = forceSaveAs ? undefined : (currentMarkdownPath || (currentFilePath && (currentFilePath.endsWith('.md') || currentFilePath.endsWith('.markdown')) ? currentFilePath : undefined));
-          const res = await window.folioforgeNative.saveMarkdownFile(text, targetPath || defaultFilename, title);
+          const knownPath = forceSaveAs ? undefined : getResolvedMarkdownPath();
+          const targetPath = knownPath || undefined;
+          const projectDir = currentFilePath && (currentFilePath.includes('/') || currentFilePath.includes('\\'))
+            ? currentFilePath.replace(/[/\\][^/\\]+$/, '')
+            : undefined;
+
+          if (!targetPath) {
+            showToast('Save Markdown As...');
+          }
+          const res = await window.folioforgeNative.saveMarkdownFile(text, targetPath, title, projectDir, currentFilePath);
           if (!res || res.canceled) return;
           if (res.error) {
             showToast('Save error: ' + res.error);
@@ -3999,12 +4860,20 @@ language: "${meta.language || 'en-US'}"
           }
           if (res.filePath) {
             currentMarkdownPath = res.filePath;
+            const fileName = res.filePath.split(/[/\\]/).pop();
+            if (currentProject) {
+              currentProject.manuscript = {
+                path: fileName,
+                absolutePath: res.filePath
+              };
+            }
             if (!currentFilePath || currentFilePath.endsWith('.md') || currentFilePath.endsWith('.markdown')) {
               currentFilePath = res.filePath;
             }
             isMarkdownDirty = false;
             updateMarkdownSaveBadge();
-            showToast('Markdown saved: ' + res.filePath, 'Reveal in Folder', () => {
+            updateLinkedManuscriptUI();
+            showToast('Markdown saved in place: ' + fileName, 'Reveal in Folder', () => {
               window.folioforgeNative.revealInFolder(res.filePath);
             });
           }
@@ -4012,14 +4881,294 @@ language: "${meta.language || 'en-US'}"
           showToast('Failed to save markdown: ' + err.message);
         }
       } else {
+        // Browser mode: Support File System Access API for seamless in-place disk saves
+        if ('showSaveFilePicker' in window) {
+          try {
+            let handle = (!forceSaveAs && activeMarkdownFileHandle) ? activeMarkdownFileHandle : null;
+            if (!handle) {
+              handle = await window.showSaveFilePicker({
+                suggestedName: defaultFilename,
+                types: [{
+                  description: 'Markdown Manuscript (*.md)',
+                  accept: { 'text/markdown': ['.md', '.markdown'] }
+                }]
+              });
+            }
+            if (handle) {
+              const writable = await handle.createWritable();
+              await writable.write(text);
+              await writable.close();
+
+              activeMarkdownFileHandle = handle;
+              currentMarkdownPath = handle.name;
+              if (currentProject) {
+                currentProject.manuscript = {
+                  path: handle.name,
+                  absolutePath: handle.name
+                };
+              }
+              isMarkdownDirty = false;
+              updateMarkdownSaveBadge();
+              updateLinkedManuscriptUI();
+              showToast('Saved in place: ' + handle.name);
+              return;
+            }
+          } catch (err) {
+            if (err.name === 'AbortError') return;
+          }
+        }
+
+        // Fallback for browsers without File System Access API
         const blob = new Blob([text], { type: 'text/markdown;charset=utf-8' });
         const a = document.createElement('a');
         a.href = URL.createObjectURL(blob);
         a.download = defaultFilename;
         a.click();
+        currentMarkdownPath = defaultFilename;
+        if (currentProject) {
+          currentProject.manuscript = {
+            path: defaultFilename,
+            absolutePath: defaultFilename
+          };
+        }
         isMarkdownDirty = false;
         updateMarkdownSaveBadge();
+        updateLinkedManuscriptUI();
         showToast('Downloaded ' + defaultFilename);
+      }
+    }
+
+    async function handleReloadMarkdown() {
+      const native = window.folioforgeNative || window.kerningNative;
+
+      // 1. Resolve target markdown file path
+      let targetPath = currentMarkdownPath;
+      if (!targetPath && currentProject?.manuscript?.absolutePath) {
+        targetPath = currentProject.manuscript.absolutePath;
+      }
+      if (!targetPath && currentFilePath && (currentFilePath.endsWith('.md') || currentFilePath.endsWith('.markdown'))) {
+        targetPath = currentFilePath;
+      }
+      if (!targetPath && currentProject?.manuscript?.path && currentFilePath) {
+        const projectDir = currentFilePath.replace(/[/\\][^/\\]+$/, '');
+        targetPath = projectDir + '/' + currentProject.manuscript.path;
+      }
+
+      // If no linked external markdown file is found, offer to select/link one
+      if (!targetPath) {
+        const wantsToLink = confirm('No external .md manuscript is currently linked to this project.\n\nWould you like to select a Markdown file from disk to link and load?');
+        if (!wantsToLink) return;
+
+        if (native && native.isElectron && typeof native.openMarkdownFile === 'function') {
+          try {
+            const res = await native.openMarkdownFile();
+            if (!res || res.canceled || !res.filePath || !res.content) return;
+            currentMarkdownPath = res.filePath;
+            if (currentProject) {
+              currentProject.manuscript = {
+                path: res.filePath.split(/[/\\]/).pop(),
+                absolutePath: res.filePath
+              };
+            }
+            applyReloadedMarkdown(res.content, res.filePath);
+            return;
+          } catch (e) {
+            showToast('Failed to open markdown: ' + e.message);
+            return;
+          }
+        } else {
+          const picker = document.getElementById('browser-md-picker');
+          if (picker) picker.click();
+          return;
+        }
+      }
+
+      // 2. Warn if there are unsaved local edits in editor
+      if (isMarkdownDirty) {
+        const fileLabel = targetPath.split(/[/\\]/).pop() || 'manuscript.md';
+        const proceed = confirm(`You have unsaved changes in the editor.\n\nReloading from "${fileLabel}" will discard your local edits and replace them with the file on disk.\n\nContinue?`);
+        if (!proceed) return;
+      }
+
+      // 3. Read directly from disk
+      if (native && native.isElectron && typeof native.readMarkdownFile === 'function') {
+        try {
+          const res = await native.readMarkdownFile(targetPath);
+          if (!res || !res.success) {
+            if (res && res.notFound) {
+              showToast(`File not found: ${targetPath}`);
+            } else {
+              showToast(`Error reloading file: ${res?.error || 'Unknown error'}`);
+            }
+            return;
+          }
+          applyReloadedMarkdown(res.content, res.filePath || targetPath);
+        } catch (e) {
+          showToast('Failed to reload markdown: ' + e.message);
+        }
+      } else if (native && native.isElectron && typeof native.openMarkdownFile === 'function') {
+        const res = await native.openMarkdownFile(targetPath.replace(/[/\\][^/\\]+$/, ''));
+        if (res && res.content) {
+          applyReloadedMarkdown(res.content, res.filePath || targetPath);
+        }
+      } else {
+        const picker = document.getElementById('browser-md-picker');
+        if (picker) picker.click();
+      }
+    }
+
+    function applyReloadedMarkdown(content, filePath) {
+      if (typeof content !== 'string') return;
+      if (filePath) {
+        currentMarkdownPath = filePath;
+        const baseName = filePath.split(/[/\\]/).pop();
+        if (currentProject) {
+          currentProject.manuscript = {
+            path: baseName,
+            absolutePath: filePath
+          };
+        }
+      }
+      activeMarkdownText = content;
+      const ta = document.getElementById('markdown-raw-input');
+      if (ta) {
+        ta.value = content;
+        updateMarkdownStats(content);
+      }
+      if (currentProject) {
+        currentProject.rawMarkdown = content;
+        const parsed = parseMarkdownToBookProject(content, (currentProject.metadata?.title || 'manuscript') + '.md');
+        if (parsed && Array.isArray(parsed.sections) && parsed.sections.length > 0) {
+          currentProject.sections = parsed.sections;
+          if (parsed.metadata) {
+            currentProject.metadata = Object.assign({}, currentProject.metadata || {}, parsed.metadata);
+          }
+        }
+        renderChapterList(currentProject);
+        renderBookPages(currentProject);
+        updatePrintStylesheet();
+      }
+      isMarkdownDirty = false;
+      updateMarkdownSaveBadge();
+      updateLinkedManuscriptUI();
+      const fileName = filePath ? filePath.split(/[/\\]/).pop() : 'manuscript.md';
+      showToast(`Linked manuscript: ${fileName}`);
+    }
+
+    function handleBrowserManuscriptSelected(files) {
+      if (!files || files.length === 0) return;
+      const file = files[0];
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        applyReloadedMarkdown(e.target.result, file.name);
+      };
+      reader.readAsText(file);
+    }
+
+    function updateLinkedManuscriptUI() {
+      const ms = currentProject?.manuscript;
+      let displayName = 'manuscript.md';
+      let displayPath = 'No manuscript linked';
+      let isLinked = false;
+
+      if (ms && (ms.path || ms.absolutePath)) {
+        isLinked = true;
+        displayName = (ms.path ? ms.path.split(/[/\\]/).pop() : '') || (ms.absolutePath ? ms.absolutePath.split(/[/\\]/).pop() : 'manuscript.md');
+        displayPath = ms.path || ms.absolutePath;
+      } else if (currentMarkdownPath) {
+        isLinked = true;
+        displayName = currentMarkdownPath.split(/[/\\]/).pop() || 'manuscript.md';
+        displayPath = currentMarkdownPath;
+      }
+
+      // Sidebar elements
+      const nameEl = document.getElementById('sidebar-manuscript-name');
+      const pathEl = document.getElementById('sidebar-manuscript-path');
+      const statusEl = document.getElementById('sidebar-manuscript-status');
+      if (nameEl) nameEl.textContent = displayName;
+      if (pathEl) {
+        pathEl.textContent = displayPath;
+        pathEl.title = displayPath;
+      }
+      if (statusEl) {
+        statusEl.textContent = isLinked ? 'Linked' : 'Unlinked';
+        statusEl.style.color = isLinked ? '#10b981' : '#f59e0b';
+      }
+
+      // Manuscript editor toolbar badge
+      const headerNameEl = document.getElementById('md-linked-file-name');
+      const headerBadge = document.getElementById('md-linked-file-badge');
+      if (headerNameEl) headerNameEl.textContent = displayName;
+      if (headerBadge) {
+        headerBadge.title = `Linked Manuscript: ${displayPath}`;
+      }
+    }
+
+    async function handleRelinkManuscript() {
+      const native = window.folioforgeNative || window.kerningNative;
+      if (native && native.isElectron && typeof native.relinkManuscript === 'function') {
+        try {
+          const res = await native.relinkManuscript({ projectFilePath: currentFilePath });
+          if (!res || res.canceled) return;
+          if (res.error) {
+            showToast('Error relinking manuscript: ' + res.error);
+            return;
+          }
+          if (currentProject) {
+            currentProject.manuscript = {
+              path: res.relativePath || res.filePath.split(/[/\\]/).pop(),
+              absolutePath: res.filePath
+            };
+          }
+          currentMarkdownPath = res.filePath;
+          applyReloadedMarkdown(res.content, res.filePath);
+          updateLinkedManuscriptUI();
+          isMarkdownDirty = true;
+          updateMarkdownSaveBadge();
+          showToast(`Linked manuscript: ${res.filePath.split(/[/\\]/).pop()}`);
+        } catch (err) {
+          showToast('Failed to relink manuscript: ' + err.message);
+        }
+      } else if (native && native.isElectron && typeof native.openMarkdownFile === 'function') {
+        try {
+          const res = await native.openMarkdownFile();
+          if (!res || res.canceled || !res.filePath || !res.content) return;
+          currentMarkdownPath = res.filePath;
+          if (currentProject) {
+            currentProject.manuscript = {
+              path: res.filePath.split(/[/\\]/).pop(),
+              absolutePath: res.filePath
+            };
+          }
+          applyReloadedMarkdown(res.content, res.filePath);
+          updateLinkedManuscriptUI();
+          isMarkdownDirty = true;
+          updateMarkdownSaveBadge();
+          showToast(`Linked manuscript: ${res.filePath.split(/[/\\]/).pop()}`);
+        } catch (err) {
+          showToast('Failed to open markdown: ' + err.message);
+        }
+      } else {
+        const picker = document.getElementById('browser-md-picker');
+        if (picker) picker.click();
+      }
+    }
+
+    async function handleRevealManuscriptInFolder() {
+      const native = window.folioforgeNative || window.kerningNative;
+      if (!native || !native.isElectron || typeof native.revealInFolder !== 'function') {
+        showToast('Reveal in folder is only supported in Desktop mode');
+        return;
+      }
+      let target = currentMarkdownPath || currentProject?.manuscript?.absolutePath;
+      if (!target && currentProject?.manuscript?.path && currentFilePath) {
+        target = currentFilePath.replace(/[/\\][^/\\]+$/, '') + '/' + currentProject.manuscript.path;
+      }
+      if (!target) target = currentFilePath;
+      if (target) {
+        await native.revealInFolder(target);
+      } else {
+        showToast('No saved project or manuscript location found');
       }
     }
 
@@ -4035,7 +5184,35 @@ language: "${meta.language || 'en-US'}"
       const styleEl = document.getElementById('folioforge-book-styles');
       if (!styleEl) return;
 
-      const bookTitle = currentProject?.metadata?.title || 'Template Title';
+      const bookTitle = (currentProject?.metadata?.title || 'Template Title').replace(/\\/g, '\\\\').replace(/"/g, '\\"');
+      const authorText = (Array.isArray(currentProject?.metadata?.authors)
+        ? currentProject.metadata.authors.join(', ')
+        : (currentProject?.metadata?.authors || 'Author')).replace(/\\/g, '\\\\').replace(/"/g, '\\"');
+
+      let versoContentRule = 'content: none;';
+      let rectoContentRule = 'content: none;';
+
+      if (runningHeadersEnabled) {
+        if (runningHeaderVerso === 'author_name') {
+          versoContentRule = `content: "${authorText}";`;
+        } else if (runningHeaderVerso === 'chapter_title') {
+          versoContentRule = 'content: string(chapter-title);';
+        } else if (runningHeaderVerso === 'none') {
+          versoContentRule = 'content: none;';
+        } else {
+          versoContentRule = `content: "${bookTitle}";`;
+        }
+
+        if (runningHeaderRecto === 'author_name') {
+          rectoContentRule = `content: "${authorText}";`;
+        } else if (runningHeaderRecto === 'book_title') {
+          rectoContentRule = `content: "${bookTitle}";`;
+        } else if (runningHeaderRecto === 'none') {
+          rectoContentRule = 'content: none;';
+        } else {
+          rectoContentRule = 'content: string(chapter-title);';
+        }
+      }
 
       let customFontFaces = '';
       if (Array.isArray(customFonts)) {
@@ -4077,7 +5254,7 @@ language: "${meta.language || 'en-US'}"
           margin-left: ${currentOuter};
           margin-right: ${currentGutter};
           @top-center {
-            content: "${bookTitle}";
+            ${versoContentRule}
             font-family: ${currentHeadingFont};
             font-size: 8.5pt;
             letter-spacing: 0.12em;
@@ -4089,7 +5266,7 @@ language: "${meta.language || 'en-US'}"
           margin-left: ${currentGutter};
           margin-right: ${currentOuter};
           @top-center {
-            content: string(chapter-title);
+            ${rectoContentRule}
             font-family: ${currentHeadingFont};
             font-size: 8.5pt;
             letter-spacing: 0.12em;
@@ -4114,12 +5291,27 @@ language: "${meta.language || 'en-US'}"
 
     function renderProject(project, filePath) {
       if (!project) return;
-      currentProject = project;
-      if (filePath) currentFilePath = filePath;
       if (project.rawMarkdown) {
         activeMarkdownText = project.rawMarkdown;
+        const parsed = parseMarkdownToBookProject(project.rawMarkdown, (project.metadata?.title || 'manuscript') + '.md');
+        if (parsed && Array.isArray(parsed.sections) && parsed.sections.length > 0) {
+          project.sections = parsed.sections;
+          if (parsed.metadata) {
+            project.metadata = Object.assign({}, project.metadata || {}, parsed.metadata);
+          }
+        }
       } else {
         activeMarkdownText = bookProjectToMarkdown(project);
+      }
+      currentProject = project;
+      if (filePath) currentFilePath = filePath;
+      if (project.manuscript?.absolutePath) {
+        currentMarkdownPath = project.manuscript.absolutePath;
+      } else if (project.manuscript?.path && filePath && (filePath.includes('/') || filePath.includes('\\'))) {
+        const pDir = filePath.replace(/[/\\][^/\\]+$/, '');
+        currentMarkdownPath = pDir + '/' + project.manuscript.path;
+      } else if (project.manuscript?.path) {
+        currentMarkdownPath = project.manuscript.path;
       }
       const ta = document.getElementById('markdown-raw-input');
       if (ta) {
@@ -4131,6 +5323,17 @@ language: "${meta.language || 'en-US'}"
         document.title = `${project.metadata.title} — Kerning — The Easy Book Formatter`;
       } else {
         document.title = 'Kerning — The Easy Book Formatter';
+      }
+
+      // Populate metadata inputs
+      const titleInput = document.getElementById('meta-title-input');
+      if (titleInput) {
+        titleInput.value = project.metadata?.title || '';
+      }
+      const authorInput = document.getElementById('meta-author-input');
+      if (authorInput) {
+        const authors = Array.isArray(project.metadata?.authors) ? project.metadata.authors.join(', ') : (project.metadata?.authors || '');
+        authorInput.value = authors;
       }
 
       // Sync settings from project theme if defined
@@ -4201,15 +5404,54 @@ language: "${meta.language || 'en-US'}"
         if (chk) chk.checked = tocIncludePartBreakers;
       }
 
+      // Sync running headers settings
+      if (project.theme?.runningHeaders) {
+        if (typeof project.theme.runningHeaders.enabled === 'boolean') {
+          runningHeadersEnabled = project.theme.runningHeaders.enabled;
+        }
+        if (project.theme.runningHeaders.versoContent) {
+          runningHeaderVerso = project.theme.runningHeaders.versoContent;
+        }
+        if (project.theme.runningHeaders.rectoContent) {
+          runningHeaderRecto = project.theme.runningHeaders.rectoContent;
+        }
+      }
+      const headersChk = document.getElementById('headers-enable-check');
+      if (headersChk) headersChk.checked = runningHeadersEnabled;
+      const optionsDiv = document.getElementById('running-headers-options');
+      if (optionsDiv) {
+        optionsDiv.style.opacity = runningHeadersEnabled ? '1' : '0.4';
+        optionsDiv.style.pointerEvents = runningHeadersEnabled ? 'auto' : 'none';
+      }
+      const versoSel = document.getElementById('header-verso-select');
+      if (versoSel) versoSel.value = runningHeaderVerso;
+      const rectoSel = document.getElementById('header-recto-select');
+      if (rectoSel) rectoSel.value = runningHeaderRecto;
+
       renderChapterList(project);
       renderBookPages(project);
       updatePrintStylesheet();
+      if (typeof updateProjectBar === 'function') {
+        updateProjectBar();
+      }
+      updateLinkedManuscriptUI();
     }
 
     function getCurrentProjectData() {
       if (!currentProject) {
         currentProject = JSON.parse(JSON.stringify(DEFAULT_SAMPLE_PROJECT));
       }
+
+      currentProject.metadata = currentProject.metadata || {};
+      const titleInput = document.getElementById('meta-title-input');
+      if (titleInput && titleInput.value.trim()) {
+        currentProject.metadata.title = titleInput.value.trim();
+      }
+      const authorInput = document.getElementById('meta-author-input');
+      if (authorInput && authorInput.value.trim()) {
+        currentProject.metadata.authors = [authorInput.value.trim()];
+      }
+
       currentProject.theme = currentProject.theme || {};
       currentProject.theme.trim = currentProject.theme.trim || {};
       currentProject.theme.trim.preset = currentPreset;
@@ -4235,6 +5477,12 @@ language: "${meta.language || 'en-US'}"
       currentProject.theme.toc = currentProject.theme.toc || {};
       currentProject.theme.toc.enabled = tocEnabled;
       currentProject.theme.toc.includePartBreakers = tocIncludePartBreakers;
+
+      currentProject.theme.runningHeaders = currentProject.theme.runningHeaders || {};
+      currentProject.theme.runningHeaders.enabled = runningHeadersEnabled;
+      currentProject.theme.runningHeaders.versoContent = runningHeaderVerso;
+      currentProject.theme.runningHeaders.rectoContent = runningHeaderRecto;
+      currentProject.theme.runningHeaders.showRule = currentProject.theme.runningHeaders.showRule ?? true;
 
       return currentProject;
     }
@@ -4411,19 +5659,8 @@ language: "${meta.language || 'en-US'}"
       const searchInput = document.getElementById('markdown-search-input');
       const isSearchInputFocused = document.activeElement === searchInput;
 
-      ta.focus();
-      ta.setSelectionRange(m.start, m.end);
-
-      const textBefore = ta.value.substring(0, m.start);
-      const lineNum = textBefore.split('\n').length - 1;
-      const approxLineHeight = 22;
-      const targetScroll = Math.max(0, (lineNum - 3) * approxLineHeight);
-
-      const visibleLines = Math.floor(ta.clientHeight / approxLineHeight);
-      const currentScrollLine = Math.floor(ta.scrollTop / approxLineHeight);
-      if (lineNum < currentScrollLine || lineNum > currentScrollLine + visibleLines - 2) {
-        ta.scrollTop = targetScroll;
-      }
+      // Scroll textarea to the match and select it
+      scrollTextareaToChar(ta, m.start, m.length, !isSearchInputFocused);
 
       if (isSearchInputFocused && searchInput) {
         searchInput.focus();
@@ -4561,17 +5798,166 @@ language: "${meta.language || 'en-US'}"
       }, 70);
     }
 
-    async function handleOpenDocument() {
-      if (window.folioforgeNative && window.folioforgeNative.isElectron) {
+    function dismissSplash() {
+      document.body.classList.remove('splash-active');
+      collapseSplashNewProject();
+    }
+
+    let userHasCustomMdName = false;
+    function updateSplashDefaultMdName(title) {
+      const mdInput = document.getElementById('splash-new-md-filename');
+      if (!mdInput) return;
+      if (userHasCustomMdName && mdInput.value.trim() !== '') return;
+      const slug = (title || 'manuscript')
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-|-$/g, '') || 'manuscript';
+      mdInput.value = `${slug}.md`;
+    }
+
+    function expandSplashNewProject() {
+      const card = document.getElementById('splash-new-card');
+      if (!card) return;
+      if (!card.classList.contains('is-expanded')) {
+        card.classList.add('is-expanded');
+        setTimeout(() => {
+          const titleInput = document.getElementById('splash-new-title');
+          const mdInput = document.getElementById('splash-new-md-filename');
+          if (mdInput && !mdInput.value) {
+            updateSplashDefaultMdName(titleInput?.value || '');
+          }
+          if (titleInput) {
+            titleInput.focus();
+            titleInput.select();
+          }
+        }, 50);
+      }
+    }
+
+    function collapseSplashNewProject() {
+      const card = document.getElementById('splash-new-card');
+      if (card) {
+        card.classList.remove('is-expanded');
+      }
+      userHasCustomMdName = false;
+    }
+
+    function updateProjectBar() {
+      const bar = document.getElementById('project-bar');
+      const label = document.getElementById('project-file-label');
+      const nameContainer = document.getElementById('project-bar-name');
+      if (!label || !bar) return;
+
+      const fileName = currentFilePath
+        ? (currentFilePath.split(/[\\/]/).pop() || currentFilePath)
+        : (currentProject?.metadata?.title ? `${currentProject.metadata.title}.kerning` : 'Untitled.kerning');
+      label.textContent = fileName;
+      if (nameContainer) {
+        nameContainer.title = currentFilePath || 'Unsaved project';
+      }
+      if (isMarkdownDirty) {
+        bar.classList.add('is-dirty');
+      } else {
+        bar.classList.remove('is-dirty');
+      }
+    }
+
+    function isKerningProjectFile(pathStr) {
+      if (!pathStr || typeof pathStr !== 'string') return false;
+      const lower = pathStr.toLowerCase();
+      return lower.endsWith('.kerning') || lower.endsWith('.kearning');
+    }
+
+    function getRecentProjects() {
+      try {
+        const raw = localStorage.getItem('kerning_recent_projects');
+        if (!raw) return [];
+        const list = JSON.parse(raw);
+        if (!Array.isArray(list)) return [];
+        return list.filter(item => item && item.path && isKerningProjectFile(item.path));
+      } catch {
+        return [];
+      }
+    }
+
+    function addRecentProject(filePath, title) {
+      if (!filePath || !isKerningProjectFile(filePath)) return;
+      try {
+        const recents = getRecentProjects().filter(item => item && item.path !== filePath);
+        recents.unshift({
+          path: filePath,
+          title: title || filePath.split(/[\\/]/).pop() || 'Untitled Book',
+          timestamp: Date.now()
+        });
+        localStorage.setItem('kerning_recent_projects', JSON.stringify(recents.slice(0, 6)));
+        renderRecentProjects();
+      } catch {}
+    }
+
+    function removeRecentProject(filePath, event) {
+      if (event) {
+        event.stopPropagation();
+        event.preventDefault();
+      }
+      try {
+        const recents = getRecentProjects().filter(item => item && item.path !== filePath);
+        localStorage.setItem('kerning_recent_projects', JSON.stringify(recents));
+        renderRecentProjects();
+      } catch {}
+    }
+
+    function renderRecentProjects() {
+      const container = document.getElementById('splash-recent');
+      const listEl = document.getElementById('splash-recent-list');
+      if (!container || !listEl) return;
+
+      const recents = getRecentProjects();
+      if (!recents || recents.length === 0) {
+        container.style.display = 'none';
+        listEl.innerHTML = '';
+        return;
+      }
+
+      container.style.display = 'block';
+      listEl.innerHTML = recents.map(item => {
+        const safeTitle = (item.title || 'Untitled Book').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+        const safePath = (item.path || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+        const pathJson = JSON.stringify(item.path);
+        return `
+          <div class="splash-recent-item" role="button" tabindex="0" onclick='handleOpenRecentProject(${pathJson})' onkeydown='if(event.key==="Enter")handleOpenRecentProject(${pathJson})'>
+            <span class="material-symbols-outlined" style="font-size: 20px; color: var(--accent-cyan, #06b6d4); flex-shrink: 0;">menu_book</span>
+            <div style="flex: 1; min-width: 0;">
+              <div class="recent-title">${safeTitle}</div>
+              <div class="recent-path" title="${safePath}">${safePath}</div>
+            </div>
+            <button type="button" class="recent-remove" title="Remove from recent projects list" aria-label="Remove from recent projects list" onclick='removeRecentProject(${pathJson}, event)'>
+              <span class="material-symbols-outlined" style="font-size: 16px;">close</span>
+            </button>
+          </div>
+        `;
+      }).join('');
+    }
+
+    async function handleOpenRecentProject(filePath) {
+      const native = window.folioforgeNative;
+      if (native && native.isElectron && typeof native.openProjectPath === 'function') {
         try {
-          const res = await window.folioforgeNative.openProjectFile();
+          const res = await native.openProjectPath(filePath);
           if (!res || res.canceled) return;
+          if (res.notFound) {
+            showToast('File not found: ' + filePath);
+            removeRecentProject(filePath);
+            return;
+          }
           if (res.error) {
-            showToast('Error opening file: ' + res.error);
+            showToast('Error opening project: ' + res.error);
             return;
           }
           if (res.project) {
-            renderProject(res.project, res.filePath);
+            dismissSplash();
+            renderProject(res.project, res.filePath || filePath);
+            addRecentProject(res.filePath || filePath, res.project.metadata?.title || 'Project');
+            updateProjectBar();
             if (res.missingFonts && res.missingFonts.length > 0) {
               showToast(`Warning: Missing font(s): ${res.missingFonts.join(', ')}. Using fallbacks.`);
             } else {
@@ -4582,6 +5968,159 @@ language: "${meta.language || 'en-US'}"
           showToast('Failed to open file: ' + e.message);
         }
       } else {
+        showToast('Cannot open local file path directly in browser mode');
+      }
+    }
+
+    async function handleSplashCreateProject() {
+      const titleInput = document.getElementById('splash-new-title');
+      const authorInput = document.getElementById('splash-new-author');
+      const mdInput = document.getElementById('splash-new-md-filename');
+      const title = (titleInput && titleInput.value.trim()) ? titleInput.value.trim() : 'Untitled Book';
+      const author = (authorInput && authorInput.value.trim()) ? authorInput.value.trim() : 'Author Name';
+      const mdFilename = (mdInput && mdInput.value.trim()) ? mdInput.value.trim() : '';
+
+      const newProject = JSON.parse(JSON.stringify(DEFAULT_SAMPLE_PROJECT));
+      newProject.metadata = newProject.metadata || {};
+      newProject.metadata.title = title;
+      newProject.metadata.authors = [author];
+      newProject.metadata.author = author;
+
+      if (newProject.rawMarkdown) {
+        newProject.rawMarkdown = newProject.rawMarkdown
+          .replace(/^title:\s*.*$/m, `title: "${title.replace(/"/g, '\\"')}"`)
+          .replace(/^author:\s*.*$/m, `author: "${author.replace(/"/g, '\\"')}"`);
+      }
+
+      const native = window.folioforgeNative || window.kerningNative;
+      if (native && native.isElectron && typeof native.createProject === 'function') {
+        try {
+          const res = await native.createProject(newProject, mdFilename);
+          if (!res || res.canceled) return;
+          if (res.error) {
+            showToast('Error creating project: ' + res.error);
+            return;
+          }
+          currentFilePath = res.filePath;
+          currentMarkdownPath = res.manuscriptPath || (res.filePath ? res.filePath.replace(/\.kerning$/i, '.md') : null);
+          isMarkdownDirty = false;
+          dismissSplash();
+          renderProject(newProject, res.filePath);
+          addRecentProject(res.filePath, title);
+          updateMarkdownSaveBadge();
+          updateLinkedManuscriptUI();
+          showToast('Created ' + (res.filePath.split(/[\\/]/).pop() || 'project'));
+        } catch (err) {
+          showToast('Failed to create project: ' + err.message);
+        }
+      } else {
+        const slug = (title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'untitled');
+        currentFilePath = `${slug}.kerning`;
+        currentMarkdownPath = mdFilename || `${slug}.md`;
+        newProject.manuscript = { path: currentMarkdownPath };
+        isMarkdownDirty = false;
+        dismissSplash();
+        renderProject(newProject, currentFilePath);
+        addRecentProject(currentFilePath, title);
+        updateMarkdownSaveBadge();
+        updateLinkedManuscriptUI();
+        showToast('Created new project: ' + title);
+      }
+    }
+
+    async function handleSplashOpenProject() {
+      await handleOpenDocument();
+    }
+
+    async function handleCloseProject() {
+      if (isMarkdownDirty) {
+        const native = window.folioforgeNative;
+        if (native && native.isElectron && typeof native.confirmUnsavedChanges === 'function') {
+          const choice = await native.confirmUnsavedChanges('close project');
+          if (choice === 'cancel') return;
+          if (choice === 'save') {
+            await handleSaveProject(false);
+            if (isMarkdownDirty) return;
+          }
+        } else {
+          const ok = confirm('You have unsaved changes in this project. Return to the start screen anyway?');
+          if (!ok) return;
+        }
+      }
+
+      collapseSplashNewProject();
+      const titleInput = document.getElementById('splash-new-title');
+      if (titleInput) titleInput.value = '';
+      const authorInput = document.getElementById('splash-new-author');
+      if (authorInput) authorInput.value = '';
+      const mdInput = document.getElementById('splash-new-md-filename');
+      if (mdInput) mdInput.value = '';
+
+      renderRecentProjects();
+      document.body.classList.add('splash-active');
+    }
+
+    async function handleOpenDocument() {
+      if (window.folioforgeNative && window.folioforgeNative.isElectron) {
+        try {
+          const res = await window.folioforgeNative.openProjectFile();
+          if (!res || res.canceled) return;
+          if (res.error) {
+            showToast('Error opening file: ' + res.error);
+            return;
+          }
+          if (res.project) {
+            dismissSplash();
+            renderProject(res.project, res.filePath);
+            if (res.filePath) {
+              addRecentProject(res.filePath, res.project.metadata?.title || 'Project');
+            }
+            updateProjectBar();
+            if (res.missingFonts && res.missingFonts.length > 0) {
+              showToast(`Warning: Missing font(s): ${res.missingFonts.join(', ')}. Using fallbacks.`);
+            } else {
+              showToast('Loaded: ' + (res.project.metadata?.title || 'Project'));
+            }
+          }
+        } catch (e) {
+          showToast('Failed to open file: ' + e.message);
+        }
+      } else {
+        if ('showOpenFilePicker' in window) {
+          try {
+            const [handle] = await window.showOpenFilePicker({
+              types: [
+                {
+                  description: 'Books & Manuscripts (*.kerning, *.md, *.json)',
+                  accept: {
+                    'text/plain': ['.md', '.markdown', '.kerning', '.json'],
+                    'application/json': ['.kerning', '.json']
+                  }
+                }
+              ]
+            });
+            if (handle) {
+              const file = await handle.getFile();
+              const content = await file.text();
+              dismissSplash();
+              if (file.name.endsWith('.json') || file.name.endsWith('.kerning')) {
+                activeProjectFileHandle = handle;
+                activeMarkdownFileHandle = null;
+                const parsed = JSON.parse(content);
+                renderProject(parsed, file.name);
+                addRecentProject(file.name, parsed.metadata?.title || file.name);
+                showToast('Loaded ' + file.name);
+              } else {
+                activeMarkdownFileHandle = handle;
+                activeProjectFileHandle = null;
+                applyReloadedMarkdown(content, file.name);
+              }
+              return;
+            }
+          } catch (err) {
+            if (err.name === 'AbortError') return;
+          }
+        }
         const picker = document.getElementById('browser-file-picker');
         if (picker) picker.click();
       }
@@ -4602,9 +6141,14 @@ language: "${meta.language || 'en-US'}"
       const slug = (title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'project');
       const filename = `${slug}.kerning`;
 
+      const isKnownPath = currentFilePath && (currentFilePath.endsWith('.kerning') || currentFilePath.endsWith('.json')) && (currentFilePath.includes('/') || currentFilePath.includes('\\'));
+
       if (window.folioforgeNative && window.folioforgeNative.isElectron) {
         try {
-          const targetPath = forceSaveAs ? undefined : (currentFilePath && currentFilePath.endsWith('.kerning') ? currentFilePath : undefined);
+          const targetPath = forceSaveAs ? undefined : (isKnownPath ? currentFilePath : undefined);
+          if (!targetPath) {
+            showToast('Save Project As...');
+          }
           const res = await window.folioforgeNative.saveProjectFile(proj, targetPath);
           if (!res || res.canceled) return;
           if (res.error) {
@@ -4615,22 +6159,64 @@ language: "${meta.language || 'en-US'}"
             currentFilePath = res.filePath;
             isMarkdownDirty = false;
             updateMarkdownSaveBadge();
+            addRecentProject(res.filePath, proj.metadata?.title || 'Project');
+            updateProjectBar();
+            updateLinkedManuscriptUI();
           }
-          showToast('Project saved: ' + res.filePath, 'Reveal in Folder', () => {
+          const baseName = res.filePath ? res.filePath.split(/[/\\]/).pop() : 'project';
+          showToast('Project saved: ' + baseName, 'Reveal in Folder', () => {
             window.folioforgeNative.revealInFolder(res.filePath);
           });
         } catch (e) {
           showToast('Failed to save project: ' + e.message);
         }
       } else {
+        // Browser mode: Check File System Access API
+        if ('showSaveFilePicker' in window) {
+          try {
+            let handle = (!forceSaveAs && activeProjectFileHandle) ? activeProjectFileHandle : null;
+            if (!handle) {
+              handle = await window.showSaveFilePicker({
+                suggestedName: filename,
+                types: [{
+                  description: 'Kerning Project (*.kerning)',
+                  accept: { 'application/json': ['.kerning', '.json'] }
+                }]
+              });
+            }
+            if (handle) {
+              const jsonStr = JSON.stringify(proj, null, 2);
+              const writable = await handle.createWritable();
+              await writable.write(jsonStr);
+              await writable.close();
+
+              activeProjectFileHandle = handle;
+              currentFilePath = handle.name;
+              isMarkdownDirty = false;
+              updateMarkdownSaveBadge();
+              addRecentProject(handle.name, proj.metadata?.title || 'Project');
+              updateProjectBar();
+              updateLinkedManuscriptUI();
+              showToast('Saved in place: ' + handle.name);
+              return;
+            }
+          } catch (err) {
+            if (err.name === 'AbortError') return;
+          }
+        }
+
         const jsonStr = JSON.stringify(proj, null, 2);
         const blob = new Blob([jsonStr], { type: 'application/json' });
         const a = document.createElement('a');
         a.href = URL.createObjectURL(blob);
         a.download = filename;
         a.click();
+        currentFilePath = filename;
         isMarkdownDirty = false;
         updateMarkdownSaveBadge();
+        addRecentProject(filename, proj.metadata?.title || 'Project');
+        updateProjectBar();
+        updateLinkedManuscriptUI();
         showToast('Downloaded ' + filename);
       }
     }
@@ -4733,9 +6319,11 @@ language: "${meta.language || 'en-US'}"
       reader.onload = (e) => {
         try {
           const content = e.target.result;
+          dismissSplash();
           if (file.name.endsWith('.json') || file.name.endsWith('.kerning')) {
             const parsed = JSON.parse(content);
             renderProject(parsed, file.name);
+            addRecentProject(file.name, parsed.metadata?.title || file.name);
             showToast('Loaded ' + file.name);
           } else {
             // Full Markdown Manuscript Ingestion (YAML Frontmatter + # Headings + Taxonomy)
@@ -4819,20 +6407,42 @@ language: "${meta.language || 'en-US'}"
         return { type: 'body', subType: 'chapter' };
       };
 
-      const inlineFormat = (str) => {
-        return str
+      const inlineFormat = (str, preserveLineBreaks = false) => {
+        // Protect explicit <br> / <br/> tags before HTML escaping
+        let out = str
+          .replace(/<br\s*\/?>/gi, '___KERNING_BR___')
           .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-          .replace(/\\\s*(?:\r?\n|$)/g, '<br />\n')
+          .replace(/___KERNING_BR___/g, '<br />')
+          .replace(/\\[ \t]*\r?\n/g, '<br />\n')
+          .replace(/\\[ \t]*$/g, '<br />');
+
+        if (preserveLineBreaks) {
+          out = out.replace(/(?<!<br \/>)\r?\n/g, '<br />\n');
+        }
+
+        return out
           .replace(/\*\*\*(.*?)\*\*\*/g, '<strong><em>$1</em></strong>')
           .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
           .replace(/\*(.*?)\*/g, '<em>$1</em>')
+          .replace(/---/g, '&mdash;')
           .replace(/--/g, '&mdash;')
           .replace(/"([^"]+)"/g, '&ldquo;$1&rdquo;')
-          .replace(/'([^']+)'/g, '&lsquo;$1&rsquo;');
+          .replace(/(\w)'(\w)/g, '$1&rsquo;$2')
+          .replace(/(^|\s)'([^']+)'/g, '$1&lsquo;$2&rsquo;');
       };
 
-      const mdToHtml = (mdText) => {
-        const blocks = mdText.split(/\r?\n\r?\n/);
+      const mdToHtml = (mdText, subType) => {
+        const preserveSingleNewlines = [
+          'copyright',
+          'title_page',
+          'dedication',
+          'epigraph',
+          'half_title',
+          'part_banner'
+        ].includes(subType || '');
+
+        const normalizedMd = mdText.replace(/^[ \t]*(?:\\|<br\s*\/?>)[ \t]*$/gim, '\n\n\\\n\n');
+        const blocks = normalizedMd.split(/\r?\n\r?\n/);
         const htmlParts = [];
         for (let b of blocks) {
           b = b.trim();
@@ -4847,9 +6457,12 @@ language: "${meta.language || 'en-US'}"
             htmlParts.push('<hr class="scene-break" />');
           } else if (b.startsWith('>')) {
             const qLines = b.split(/\r?\n/).map(l => l.replace(/^>\s?/, ''));
-            htmlParts.push(`<blockquote><p>${inlineFormat(qLines.join('\n'))}</p></blockquote>`);
+            htmlParts.push(`<blockquote><p>${inlineFormat(qLines.join('\n'), true)}</p></blockquote>`);
+          } else if (/^[-*+]\s+/m.test(b)) {
+            const items = b.split(/\r?\n/).map(l => l.replace(/^[-*+]\s+/, '').trim()).filter(Boolean);
+            htmlParts.push(`<ul>\n${items.map(item => `  <li>${inlineFormat(item)}</li>`).join('\n')}\n</ul>`);
           } else {
-            htmlParts.push(`<p>${inlineFormat(b)}</p>`);
+            htmlParts.push(`<p>${inlineFormat(b, preserveSingleNewlines)}</p>`);
           }
         }
         return htmlParts.join('\n');
@@ -4868,11 +6481,13 @@ language: "${meta.language || 'en-US'}"
         const secTitle = heading || (isChapter ? `Chapter ${chapterCount}` : isPartBanner ? 'Part' : 'Section');
         const num = isChapter ? chapterCount++ : undefined;
 
-        let html = mdToHtml(rawText);
+        let html = mdToHtml(rawText, subType);
         if (isChapter) {
           html = `<div class="chapter-opening">${html}</div>`;
         } else if (isPartBanner) {
           html = `<div class="part-banner-container"><h1 class="part-banner-title">${secTitle}</h1>${html ? `<div class="part-banner-content">${html}</div>` : ''}</div>`;
+        } else if (subType === 'title_page') {
+          html = `<div class="title-page-container">${html}</div>`;
         } else if (subType === 'copyright') {
           html = `<div class="section-copyright">${html}</div>`;
         } else if (subType === 'dedication') {
@@ -4937,12 +6552,20 @@ language: "${meta.language || 'en-US'}"
     function initApp() {
       // 1. Immediately render bundled default project so user NEVER encounters a blank canvas
       renderProject(DEFAULT_SAMPLE_PROJECT);
+      renderRecentProjects();
 
       // 2. Detect and initialize Electron Desktop environment
       const native = window.folioforgeNative;
       if (native && native.isElectron) {
-        const runtimeBadge = document.getElementById('runtime-mode-badge');
-        if (runtimeBadge) runtimeBadge.innerText = 'ELECTRON + BUN';
+
+        if (typeof native.getEnvironmentInfo === 'function') {
+          native.getEnvironmentInfo().then(info => {
+            if (info && info.appVersion) {
+              const splashLabel = document.getElementById('splash-runtime-label');
+              if (splashLabel) splashLabel.innerText = `v${info.appVersion}`;
+            }
+          }).catch(() => {});
+        }
 
         // Connect menu accelerators
         native.onMenuAction((action) => {
@@ -4951,6 +6574,7 @@ language: "${meta.language || 'en-US'}"
             case 'menu:save-project': handleSaveProject(false); break;
             case 'menu:save-project-as': handleSaveProject(true); break;
             case 'menu:save-markdown': handleSaveMarkdown(); break;
+            case 'menu:reload-markdown': handleReloadMarkdown(); break;
             case 'menu:export-epub': handleExportEpub(); break;
             case 'menu:export-pdf': handlePrintOrExportPdf(); break;
             case 'menu:toggle-spread': {
@@ -4985,11 +6609,15 @@ language: "${meta.language || 'en-US'}"
           }
         });
 
-        // Listen for direct project loads triggered by File -> Open
+        // Listen for direct project loads triggered by File -> Open or CLI argv
         if (native.onProjectLoaded) {
           native.onProjectLoaded((data) => {
             if (data && data.project) {
+              dismissSplash();
               renderProject(data.project, data.filePath);
+              if (data.filePath) {
+                addRecentProject(data.filePath, data.project.metadata?.title || 'Project');
+              }
               if (data.missingFonts && data.missingFonts.length > 0) {
                 showToast(`Warning: Missing font(s): ${data.missingFonts.join(', ')}. Using fallbacks.`);
               } else {
@@ -5004,9 +6632,13 @@ language: "${meta.language || 'en-US'}"
           });
         }
 
-        // Load project from disk via IPC bridge
+        // Load project from disk via IPC bridge (skip full re-render if sample content is already active)
         native.loadSampleProject().then(res => {
-          if (res && res.success && res.project) {
+          if (res && res.success && res.project && !currentFilePath) {
+            const incomingMd = (res.project.rawMarkdown || '').trim();
+            if (currentProject && currentProject.id === 'book-template-001' && incomingMd === activeMarkdownText.trim()) {
+              return;
+            }
             renderProject(res.project);
           }
         }).catch(err => {
@@ -5035,11 +6667,12 @@ language: "${meta.language || 'en-US'}"
           }
           if (e.key === 's' || e.key === 'S') {
             e.preventDefault();
-            if (currentWorkflowMode === 'edit') {
-              handleSaveMarkdown(e.shiftKey);
-            } else {
-              handleSaveProject(e.shiftKey);
-            }
+            handleSaveProject(e.shiftKey);
+            return;
+          }
+          if (e.shiftKey && (e.key === 'r' || e.key === 'R')) {
+            e.preventDefault();
+            handleReloadMarkdown();
             return;
           }
           if (e.key === 'p' || e.key === 'P') {
@@ -5053,6 +6686,14 @@ language: "${meta.language || 'en-US'}"
             return;
           }
         }
+
+        // Alt+R: Reload Markdown manuscript from disk
+        if (e.altKey && !e.ctrlKey && !e.metaKey && (e.key === 'r' || e.key === 'R')) {
+          e.preventDefault();
+          handleReloadMarkdown();
+          return;
+        }
+
         // Preview Zoom Shortcuts (intercepted so whole UI NEVER zooms)
         if (e.ctrlKey || e.metaKey) {
           if (e.key === '=' || e.key === '+' || e.code === 'NumpadAdd' || e.code === 'Equal') {

@@ -182,6 +182,11 @@ export interface BookSection {
   showTitleInPrint?: boolean;      // Whether to render the section title on the page
 }
 
+export interface ManuscriptReference {
+  path: string;                    // Path relative to the .kerning file (portable)
+  absolutePath?: string;           // Last known absolute path (fallback when project moves)
+}
+
 export interface BookProject {
   id: string;                      // Unique project ID
   schemaVersion: '1.0.0';
@@ -190,4 +195,5 @@ export interface BookProject {
   metadata: BookMetadata;
   theme: BookTheme;
   sections: BookSection[];
+  manuscript?: ManuscriptReference; // External Markdown manuscript linked to this project
 }

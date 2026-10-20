@@ -257,5 +257,13 @@ export function validateAndNormalizeBookProject(input: Partial<BookProject>): Va
     (project as any).rawMarkdown = (input as any).rawMarkdown;
   }
 
+  const manuscript = (input as any).manuscript;
+  if (manuscript && typeof manuscript === 'object' && (manuscript.path || manuscript.absolutePath)) {
+    project.manuscript = {
+      path: String(manuscript.path || ''),
+      ...(manuscript.absolutePath ? { absolutePath: String(manuscript.absolutePath) } : {})
+    };
+  }
+
   return { valid, issues, project };
 }

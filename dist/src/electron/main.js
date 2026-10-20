@@ -97,8 +97,20 @@ function createMainWindow() {
     else {
         console.error(`FolioForge Studio HTML not found at: ${previewHtmlPath}`);
     }
-    win.webContents.on('did-finish-load', () => {
+    win.webContents.on('did-finish-load', async () => {
         win.webContents.setVisualZoomLevelLimits(1, 1);
+        const fileArg = process.argv.slice(1).find(arg => !arg.startsWith('--') && (arg.endsWith('.kerning') || arg.endsWith('.json')) && fs.existsSync(arg));
+        if (fileArg) {
+            try {
+                const loaded = await loadProjectWithRelocation(win, path.resolve(fileArg));
+                if (loaded && loaded.project) {
+                    win.webContents.send('folioforge:project-loaded', loaded);
+                }
+            }
+            catch (err) {
+                console.warn('Could not open file from argv:', err);
+            }
+        }
     });
     win.webContents.setWindowOpenHandler(({ url }) => {
         if (url.startsWith('http:') || url.startsWith('https:')) {
@@ -107,6 +119,21 @@ function createMainWindow() {
         return { action: 'deny' };
     });
     mainWindow = win;
+    // Renderer sets beforeunload when the project has unsaved changes
+    win.webContents.on('will-prevent-unload', (event) => {
+        const choice = dialog.showMessageBoxSync(win, {
+            type: 'warning',
+            title: 'Unsaved Changes',
+            message: 'You have unsaved changes to this project.',
+            detail: 'If you close now, your changes will be lost.',
+            buttons: ['Close Without Saving', 'Cancel'],
+            defaultId: 1,
+            cancelId: 1,
+            noLink: true
+        });
+        if (choice === 0)
+            event.preventDefault();
+    });
     win.on('closed', () => {
         mainWindow = null;
     });
@@ -181,17 +208,104 @@ ipcMain.handle('folioforge:load-sample-project', async () => {
         return { success: false, error: err.message };
     }
 });
-ipcMain.handle('folioforge:open-project-dialog', async () => {
+function getDialogWindow(sender) {
+    return (sender && BrowserWindow.fromWebContents(sender)) || mainWindow || BrowserWindow.getFocusedWindow() || undefined;
+}
+/**
+ * Loads a .kerning project and interactively asks the user to relocate
+ * any linked assets (manuscript .md, custom fonts) that can no longer be found.
+ */
+async function loadProjectWithRelocation(win, filePath) {
+    const loadResult = desktopBridge.loadProjectFromFile(filePath);
+    if (!loadResult.success || !loadResult.project) {
+        return { canceled: false, filePath, error: loadResult.error };
+    }
+    const project = loadResult.project;
+    let relinked = false;
+    let manuscriptUnlinked = false;
+    const projectDir = path.dirname(filePath);
+    const showBox = (opts) => win ? dialog.showMessageBox(win, opts) : dialog.showMessageBox(opts);
+    const showOpen = (opts) => win ? dialog.showOpenDialog(win, opts) : dialog.showOpenDialog(opts);
+    // 1. Missing manuscript
+    if (loadResult.missingManuscript) {
+        const ms = loadResult.missingManuscript;
+        const displayPath = ms.absolutePath || path.resolve(projectDir, ms.path);
+        const choice = await showBox({
+            type: 'warning',
+            title: 'Manuscript Not Found',
+            message: `The manuscript linked to this project could not be found.`,
+            detail: `Expected location:\n${displayPath}\n\nIt may have been moved or renamed. Locate it now, or continue with the copy saved inside the project file.`,
+            buttons: ['Locate Manuscript…', 'Use Saved Copy'],
+            defaultId: 0,
+            cancelId: 1,
+            noLink: true
+        });
+        let fixed = false;
+        if (choice.response === 0) {
+            const pick = await showOpen({
+                title: `Locate Manuscript (${path.basename(ms.path || displayPath)})`,
+                defaultPath: projectDir,
+                properties: ['openFile'],
+                filters: [{ name: 'Markdown Manuscript (*.md)', extensions: ['md', 'markdown'] }]
+            });
+            if (!pick.canceled && pick.filePaths[0]) {
+                fixed = desktopBridge.relinkManuscript(project, pick.filePaths[0], filePath).success;
+                relinked = relinked || fixed;
+            }
+        }
+        if (!fixed) {
+            delete project.manuscript;
+            manuscriptUnlinked = true;
+        }
+    }
+    // 2. Missing fonts
+    const stillMissing = [];
+    for (const font of loadResult.missingFontDetails || []) {
+        const choice = await showBox({
+            type: 'warning',
+            title: 'Font Not Found',
+            message: `The custom font "${font.name}" could not be found.`,
+            detail: `Expected location:\n${path.resolve(projectDir, font.path || '')}\n\nLocate the font file to copy it back into the project's fonts folder, or skip to use a fallback font.`,
+            buttons: ['Locate Font…', 'Skip'],
+            defaultId: 0,
+            cancelId: 1,
+            noLink: true
+        });
+        let fixed = false;
+        if (choice.response === 0) {
+            const pick = await showOpen({
+                title: `Locate Font (${font.name})`,
+                defaultPath: projectDir,
+                properties: ['openFile'],
+                filters: [{ name: 'Fonts (*.ttf, *.otf, *.woff2, *.woff)', extensions: ['ttf', 'otf', 'woff2', 'woff'] }]
+            });
+            if (!pick.canceled && pick.filePaths[0]) {
+                fixed = desktopBridge.relinkFont(project, font.name, pick.filePaths[0], filePath).success;
+                relinked = relinked || fixed;
+            }
+        }
+        if (!fixed)
+            stillMissing.push(font.name);
+    }
+    return {
+        canceled: false,
+        filePath,
+        project,
+        missingFonts: stillMissing.length > 0 ? stillMissing : undefined,
+        relinked,
+        manuscriptUnlinked
+    };
+}
+ipcMain.handle('folioforge:open-project-dialog', async (event) => {
     try {
-        const win = mainWindow || BrowserWindow.getFocusedWindow() || undefined;
+        const win = getDialogWindow(event.sender);
         const dialogOptions = {
-            title: 'Open Kerning Project or Manuscript',
+            title: 'Open Kerning Project',
+            defaultPath: app.getPath('documents'),
             properties: ['openFile'],
             filters: [
-                { name: 'All Supported Formats (*.kerning, *.md, *.json)', extensions: ['kerning', 'md', 'markdown', 'json'] },
                 { name: 'Kerning Project (*.kerning)', extensions: ['kerning'] },
-                { name: 'Markdown Manuscript (*.md)', extensions: ['md', 'markdown'] },
-                { name: 'Project JSON (*.json)', extensions: ['json'] }
+                { name: 'Legacy Project JSON (*.json)', extensions: ['json'] }
             ]
         };
         const result = win
@@ -200,21 +314,138 @@ ipcMain.handle('folioforge:open-project-dialog', async () => {
         if (result.canceled || result.filePaths.length === 0) {
             return { canceled: true };
         }
-        const filePath = result.filePaths[0];
-        const loadResult = desktopBridge.loadProjectFromFile(filePath);
-        if (!loadResult.success) {
-            return { canceled: false, filePath, error: loadResult.error };
+        return await loadProjectWithRelocation(win, result.filePaths[0]);
+    }
+    catch (err) {
+        return { canceled: false, error: err.message };
+    }
+});
+ipcMain.handle('folioforge:open-project-path', async (event, filePath) => {
+    try {
+        if (!filePath || !fs.existsSync(filePath)) {
+            return { canceled: false, filePath, error: 'File not found', notFound: true };
+        }
+        return await loadProjectWithRelocation(getDialogWindow(event.sender), filePath);
+    }
+    catch (err) {
+        return { canceled: false, filePath, error: err.message };
+    }
+});
+ipcMain.handle('folioforge:create-project', async (event, payload) => {
+    try {
+        const win = getDialogWindow(event.sender);
+        const defaultName = `${desktopBridge.slugify(payload.project?.metadata?.title || 'untitled-book') || 'untitled-book'}.kerning`;
+        const dialogOpts = {
+            title: 'Create New Kerning Project',
+            defaultPath: path.join(app.getPath('documents'), defaultName),
+            buttonLabel: 'Create Project',
+            filters: [{ name: 'Kerning Project (*.kerning)', extensions: ['kerning'] }]
+        };
+        const res = win ? await dialog.showSaveDialog(win, dialogOpts) : await dialog.showSaveDialog(dialogOpts);
+        if (res.canceled || !res.filePath)
+            return { canceled: true };
+        const targetDir = path.dirname(res.filePath);
+        let mdFilename = (payload.manuscriptFilename || '').trim();
+        if (!mdFilename) {
+            mdFilename = `${desktopBridge.slugify(payload.project?.metadata?.title || 'manuscript') || 'manuscript'}.md`;
+        }
+        if (!mdFilename.endsWith('.md') && !mdFilename.endsWith('.markdown')) {
+            mdFilename = `${mdFilename}.md`;
+        }
+        const cleanMdName = path.basename(mdFilename);
+        const mdAbsPath = path.join(targetDir, cleanMdName);
+        payload.project.manuscript = {
+            path: cleanMdName,
+            absolutePath: mdAbsPath
+        };
+        const saveRes = desktopBridge.saveProject(payload.project, res.filePath);
+        if (!saveRes.success)
+            return { canceled: false, error: saveRes.error };
+        return { canceled: false, filePath: saveRes.filePath, manuscriptPath: mdAbsPath };
+    }
+    catch (err) {
+        return { canceled: false, error: err.message };
+    }
+});
+ipcMain.handle('folioforge:relink-manuscript', async (event, payload) => {
+    try {
+        const win = getDialogWindow(event.sender);
+        const startDir = payload?.defaultDir || (payload?.projectFilePath ? path.dirname(payload.projectFilePath) : app.getPath('documents'));
+        const dialogOpts = {
+            title: 'Select Markdown Manuscript to Link',
+            defaultPath: startDir,
+            properties: ['openFile'],
+            filters: [{ name: 'Markdown Manuscript (*.md)', extensions: ['md', 'markdown'] }]
+        };
+        const res = win ? await dialog.showOpenDialog(win, dialogOpts) : await dialog.showOpenDialog(dialogOpts);
+        if (res.canceled || res.filePaths.length === 0)
+            return { canceled: true };
+        const selectedFile = res.filePaths[0];
+        const readRes = desktopBridge.readMarkdownFile(selectedFile);
+        if (!readRes.success)
+            return { canceled: false, error: readRes.error };
+        let relPath = path.basename(selectedFile);
+        if (payload?.projectFilePath) {
+            relPath = path.relative(path.dirname(payload.projectFilePath), selectedFile).split(path.sep).join('/');
         }
         return {
             canceled: false,
-            filePath,
-            project: loadResult.project,
-            missingFonts: loadResult.missingFonts
+            filePath: selectedFile,
+            relativePath: relPath,
+            content: readRes.content
         };
     }
     catch (err) {
         return { canceled: false, error: err.message };
     }
+});
+ipcMain.handle('folioforge:open-markdown-dialog', async (event, payload) => {
+    try {
+        const win = getDialogWindow(event.sender);
+        const dialogOpts = {
+            title: 'Open Markdown Manuscript',
+            defaultPath: payload?.defaultDir && fs.existsSync(payload.defaultDir) ? payload.defaultDir : app.getPath('documents'),
+            properties: ['openFile'],
+            filters: [{ name: 'Markdown Manuscript (*.md)', extensions: ['md', 'markdown'] }]
+        };
+        const res = win ? await dialog.showOpenDialog(win, dialogOpts) : await dialog.showOpenDialog(dialogOpts);
+        if (res.canceled || res.filePaths.length === 0)
+            return { canceled: true };
+        const readRes = desktopBridge.readMarkdownFile(res.filePaths[0]);
+        if (!readRes.success)
+            return { canceled: false, error: readRes.error };
+        return { canceled: false, filePath: readRes.filePath, content: readRes.content };
+    }
+    catch (err) {
+        return { canceled: false, error: err.message };
+    }
+});
+ipcMain.handle('folioforge:read-markdown-file', async (_event, filePath) => {
+    try {
+        if (!filePath || !fs.existsSync(filePath)) {
+            return { success: false, filePath, error: 'File not found', notFound: true };
+        }
+        const readRes = desktopBridge.readMarkdownFile(filePath);
+        return readRes;
+    }
+    catch (err) {
+        return { success: false, filePath, error: err.message };
+    }
+});
+ipcMain.handle('folioforge:confirm-unsaved', async (event, payload) => {
+    const win = getDialogWindow(event.sender);
+    const opts = {
+        type: 'warning',
+        title: 'Unsaved Changes',
+        message: 'Save changes to this project?',
+        detail: `Your project has unsaved changes. ${payload?.action ? `If you ${payload.action} without saving, they will be lost.` : 'They will be lost if you don\'t save them.'}`,
+        buttons: ['Save', 'Don\'t Save', 'Cancel'],
+        defaultId: 0,
+        cancelId: 2,
+        noLink: true
+    };
+    const res = win ? await dialog.showMessageBox(win, opts) : await dialog.showMessageBox(opts);
+    return res.response === 0 ? 'save' : res.response === 1 ? 'discard' : 'cancel';
 });
 ipcMain.handle('folioforge:import-custom-font', async (event, payload) => {
     try {
@@ -255,18 +486,14 @@ ipcMain.handle('folioforge:save-project', async (event, payload) => {
     try {
         let targetPath = payload.filePath;
         if (!targetPath) {
-            const win = BrowserWindow.fromWebContents(event.sender) || mainWindow || BrowserWindow.getFocusedWindow() || undefined;
-            const outDir = path.join(rootDir, 'output');
-            if (!fs.existsSync(outDir)) {
-                fs.mkdirSync(outDir, { recursive: true });
-            }
+            const win = getDialogWindow(event.sender);
+            const outDir = payload.defaultDir && fs.existsSync(payload.defaultDir) ? payload.defaultDir : app.getPath('documents');
             const defaultName = `${desktopBridge.slugify(payload.project?.metadata?.title || 'book-project')}.kerning`;
             const dialogOpts = {
                 title: 'Save Kerning Project',
                 defaultPath: path.join(outDir, defaultName),
                 filters: [
-                    { name: 'Kerning Project (*.kerning)', extensions: ['kerning'] },
-                    { name: 'Kerning Project JSON (*.json)', extensions: ['json'] }
+                    { name: 'Kerning Project (*.kerning)', extensions: ['kerning'] }
                 ]
             };
             const res = win
@@ -293,14 +520,21 @@ ipcMain.handle('folioforge:save-project', async (event, payload) => {
 ipcMain.handle('folioforge:save-markdown', async (event, payload) => {
     try {
         let targetPath = payload.filePath;
-        if (!targetPath || !path.isAbsolute(targetPath)) {
-            const win = BrowserWindow.fromWebContents(event.sender) || mainWindow || BrowserWindow.getFocusedWindow() || undefined;
-            const outDir = path.join(rootDir, 'output');
-            if (!fs.existsSync(outDir)) {
-                fs.mkdirSync(outDir, { recursive: true });
+        if (targetPath && !path.isAbsolute(targetPath)) {
+            const baseDir = (payload.projectFilePath && fs.existsSync(path.dirname(payload.projectFilePath)))
+                ? path.dirname(payload.projectFilePath)
+                : (payload.defaultDir && fs.existsSync(payload.defaultDir))
+                    ? payload.defaultDir
+                    : undefined;
+            if (baseDir) {
+                targetPath = path.resolve(baseDir, targetPath);
             }
+        }
+        if (!targetPath || !path.isAbsolute(targetPath)) {
+            const win = getDialogWindow(event.sender);
+            const outDir = payload.defaultDir && fs.existsSync(payload.defaultDir) ? payload.defaultDir : app.getPath('documents');
             const defaultName = (targetPath && (targetPath.endsWith('.md') || targetPath.endsWith('.markdown')))
-                ? targetPath
+                ? path.basename(targetPath)
                 : `${desktopBridge.slugify(payload.title || 'manuscript')}.md`;
             const dialogOpts = {
                 title: 'Save Markdown Manuscript',
