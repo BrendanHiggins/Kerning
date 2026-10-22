@@ -23,6 +23,7 @@ const api = {
     exportEpub: (project, targetPath) => ipcRenderer.invoke('folioforge:export-epub', { project, targetPath }),
     exportPdf: (project, targetPath) => ipcRenderer.invoke('folioforge:export-pdf', { project, targetPath }),
     importMarkdownText: (content) => ipcRenderer.invoke('folioforge:import-markdown', { content }),
+    resolveAsset: (assetName, contextPath) => ipcRenderer.invoke('folioforge:resolve-asset', { assetName, contextPath }),
     revealInFolder: (filePath) => ipcRenderer.invoke('folioforge:reveal-item', filePath),
     openProjectDirectory: (projectFilePath) => ipcRenderer.invoke('folioforge:open-project-directory', projectFilePath),
     openExternal: (url) => ipcRenderer.invoke('folioforge:open-external', url),

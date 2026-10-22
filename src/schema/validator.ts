@@ -7,17 +7,18 @@
 import { BookProject, BookTheme, BookMetadata, BookSection, TrimPreset, SectionType, SectionSubType } from '../types/book.js';
 
 export const TRIM_PRESETS: Record<TrimPreset, { width: string; height: string; name: string }> = {
-  'digest_5x8': { width: '5.0in', height: '8.0in', name: 'Digest (5" x 8")' },
-  'trade_5.5x8.5': { width: '5.5in', height: '8.5in', name: 'Trade Paperback (5.5" x 8.5")' },
-  'us_trade_6x9': { width: '6.0in', height: '9.0in', name: 'US Trade (6" x 9")' },
-  'mass_market_4.25x6.87': { width: '4.25in', height: '6.87in', name: 'Mass Market (4.25" x 6.87")' },
-  'a5': { width: '148mm', height: '210mm', name: 'A5 Standard (148 x 210 mm)' },
-  'royal_6.14x9.21': { width: '156mm', height: '234mm', name: 'Royal (156 x 234 mm)' },
+  'us_trade_6x9': { width: '6.0in', height: '9.0in', name: '6.0" × 9.0" (US Trade)' },
+  'trade_5.5x8.5': { width: '5.5in', height: '8.5in', name: '5.5" × 8.5" (Digest)' },
+  'trade_5.25x8': { width: '5.25in', height: '8.0in', name: '5.25" × 8.0" (Trade Standard)' },
+  'digest_5x8': { width: '5.0in', height: '8.0in', name: '5.0" × 8.0" (Trade Small)' },
+  'mass_market_4.25x6.87': { width: '4.25in', height: '6.87in', name: '4.25" × 6.87" (Mass Market)' },
+  'a5': { width: '148mm', height: '210mm', name: 'A5 Standard (148 × 210 mm)' },
+  'royal_6.14x9.21': { width: '156mm', height: '234mm', name: 'Royal (156 × 234 mm)' },
   'custom': { width: '6.0in', height: '9.0in', name: 'Custom Dimensions' }
 };
 
-export function createDefaultTheme(preset: TrimPreset = 'trade_5.5x8.5'): BookTheme {
-  const trimData = TRIM_PRESETS[preset] || TRIM_PRESETS['trade_5.5x8.5'];
+export function createDefaultTheme(preset: TrimPreset = 'us_trade_6x9'): BookTheme {
+  const trimData = TRIM_PRESETS[preset] || TRIM_PRESETS['us_trade_6x9'];
 
   return {
     name: 'Classic Elegant',
@@ -39,8 +40,14 @@ export function createDefaultTheme(preset: TrimPreset = 'trade_5.5x8.5'): BookTh
       insetFont: '"Inconsolata", "Roboto Mono", monospace',
       decorativeFont: '"EB Garamond", serif',
       baseFontSize: '10.5pt',
+      headingFontSize: '18pt',
+      insetFontSize: '9.5pt',
       baseLineHeight: 1.45,
       textIndent: '1.5em',
+      paragraphSpacing: '0em',
+      paragraphStyle: 'indented',
+      chapterTopDrop: '0.5in',
+      chapterTitleAlign: 'center',
       justifyText: true,
       hyphenation: true,
       orphans: 2,
@@ -150,7 +157,7 @@ export function validateAndNormalizeBookProject(input: Partial<BookProject>): Va
     theme = createDefaultTheme();
     issues.push({ field: 'theme', message: 'Default theme applied', severity: 'warning' });
   } else {
-    const preset = input.theme.trim?.preset || 'trade_5.5x8.5';
+    const preset = input.theme.trim?.preset || 'us_trade_6x9';
     const defaultForPreset = createDefaultTheme(preset);
     theme = {
       name: input.theme.name || defaultForPreset.name,
@@ -168,7 +175,9 @@ export function validateAndNormalizeBookProject(input: Partial<BookProject>): Va
       },
       typography: {
         ...defaultForPreset.typography,
-        ...(input.theme.typography || {})
+        ...(input.theme.typography || {}),
+        baseLineHeight: input.theme.typography?.baseLineHeight ?? (input.theme.typography as any)?.lineHeight ?? defaultForPreset.typography.baseLineHeight,
+        textIndent: input.theme.typography?.textIndent ?? (input.theme.typography as any)?.paragraphIndent ?? defaultForPreset.typography.textIndent
       },
       dropCaps: {
         ...defaultForPreset.dropCaps,
@@ -176,7 +185,10 @@ export function validateAndNormalizeBookProject(input: Partial<BookProject>): Va
       },
       sceneBreak: {
         ...defaultForPreset.sceneBreak,
-        ...(input.theme.sceneBreak || {})
+        ...(input.theme.sceneBreak || {}),
+        ...((input.theme as any).sceneBreakSymbol && !input.theme.sceneBreak?.symbol
+          ? { symbol: (input.theme as any).sceneBreakSymbol }
+          : {})
       },
       runningHeaders: {
         ...defaultForPreset.runningHeaders,
@@ -222,7 +234,7 @@ export function validateAndNormalizeBookProject(input: Partial<BookProject>): Va
 
     const isSilentFrontmatter = ['title_page', 'copyright', 'dedication', 'epigraph', 'half_title', 'table_of_contents'].includes(subType);
     const defaultShowInToc = !isSilentFrontmatter;
-    const defaultShowTitle = !['copyright', 'dedication', 'epigraph', 'half_title'].includes(subType);
+    const defaultShowTitle = !isSilentFrontmatter && subType !== 'part_banner';
 
     return {
       id: sec.id || `section-${idx + 1}`,
@@ -263,6 +275,10 @@ export function validateAndNormalizeBookProject(input: Partial<BookProject>): Va
       path: String(manuscript.path || ''),
       ...(manuscript.absolutePath ? { absolutePath: String(manuscript.absolutePath) } : {})
     };
+  }
+
+  if (input.assets && typeof input.assets === 'object') {
+    project.assets = { ...input.assets };
   }
 
   return { valid, issues, project };

@@ -31,9 +31,9 @@
   "theme": {
     "name": "Trade Classic Serif",
     "trim": {
-      "preset": "trade_5.5x8.5",
-      "width": "5.5in",
-      "height": "8.5in",
+      "preset": "us_trade_6x9",
+      "width": "6.0in",
+      "height": "9.0in",
       "bleed": "0.125in"
     },
     "margins": {

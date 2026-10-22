@@ -19,6 +19,7 @@ export declare class PagedMediaHtmlGenerator {
      */
     generate(project: BookProject, options?: PagedMediaHtmlOptions): string;
     private generateSectionsHtml;
+    private wrapLeadInWords;
     private renderSectionHeader;
     private renderTableOfContents;
     private escapeHtml;

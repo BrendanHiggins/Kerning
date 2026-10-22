@@ -101,5 +101,20 @@ export declare class DesktopBridge {
      * Ingests raw markdown content into a structured BookProject
      */
     importMarkdown(markdownContent: string, defaultMetadata?: Partial<BookProject['metadata']>): BookProject;
+    /**
+     * Resolves an asset file from disk given an asset name and an optional context path.
+     * Tolerates spaces vs underscores, URL-encoding, and case-insensitivity.
+     */
+    resolveAsset(assetName: string, contextFilePath?: string): {
+        success: boolean;
+        filePath?: string;
+        dataUrl?: string;
+        error?: string;
+    };
+    private buildAssetResponse;
+    /**
+     * Auto-discovers and populates dataUrls for local image assets referenced via asset://
+     */
+    enrichProjectAssets(project: BookProject, projectDir?: string, manuscriptDir?: string): void;
 }
 //# sourceMappingURL=desktop-bridge.d.ts.map

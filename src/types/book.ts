@@ -6,9 +6,10 @@
  */
 
 export type TrimPreset =
-  | 'digest_5x8'
-  | 'trade_5.5x8.5'
   | 'us_trade_6x9'
+  | 'trade_5.5x8.5'
+  | 'trade_5.25x8'
+  | 'digest_5x8'
   | 'mass_market_4.25x6.87'
   | 'a5'
   | 'royal_6.14x9.21'
@@ -102,8 +103,14 @@ export interface TypographyTheme {
   insetFont?: string;     // Secondary font for insets, computer readouts, blockquotes e.g. 'Courier Prime, monospace'
   decorativeFont?: string;// e.g. 'Baskerville, serif'
   baseFontSize: string;   // e.g. '10.5pt'
+  headingFontSize?: string; // e.g. '18pt'
+  insetFontSize?: string;   // e.g. '9.5pt'
   baseLineHeight: number; // e.g. 1.45
   textIndent: string;     // First line indent e.g. '1.5em'
+  paragraphSpacing?: string; // e.g. '0em' or '0.7em'
+  paragraphStyle?: 'indented' | 'block';
+  chapterTopDrop?: string;   // e.g. '0.5in'
+  chapterTitleAlign?: 'center' | 'left' | 'right';
   justifyText: boolean;   // true for classic trade book justification
   hyphenation: boolean;   // true for automatic hyphenation
   orphans: number;        // default: 2
@@ -113,7 +120,7 @@ export interface TypographyTheme {
 
 export interface DropCapSettings {
   enabled: boolean;
-  style?: 'classic' | 'inline_bold'; // 'classic' (multi-line drop cap) or 'inline_bold' (1 line tall bold initial)
+  style?: 'classic' | 'inline_bold' | 'smallcaps_3' | 'smallcaps_5' | 'smallcaps_bold_3' | 'smallcaps_bold_5' | 'none'; // Chapter opening style
   lines: number;          // Typically 2 to 4 lines high
   font?: string;          // Drop cap font family override
   color?: string;         // Drop cap font color (e.g., "#333333" or accent)
@@ -196,4 +203,5 @@ export interface BookProject {
   theme: BookTheme;
   sections: BookSection[];
   manuscript?: ManuscriptReference; // External Markdown manuscript linked to this project
+  assets?: Record<string, string>;  // Embedded image assets keyed by filename
 }

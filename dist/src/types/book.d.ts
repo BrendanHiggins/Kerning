@@ -4,7 +4,7 @@
  * Standardized data schemas for long-form book publication,
  * covering metadata, micro-typographic styling themes, and section models.
  */
-export type TrimPreset = 'digest_5x8' | 'trade_5.5x8.5' | 'us_trade_6x9' | 'mass_market_4.25x6.87' | 'a5' | 'royal_6.14x9.21' | 'custom';
+export type TrimPreset = 'us_trade_6x9' | 'trade_5.5x8.5' | 'trade_5.25x8' | 'digest_5x8' | 'mass_market_4.25x6.87' | 'a5' | 'royal_6.14x9.21' | 'custom';
 export type SectionType = 'frontmatter' | 'body' | 'backmatter';
 export type SectionSubType = 'half_title' | 'title_page' | 'copyright' | 'dedication' | 'epigraph' | 'table_of_contents' | 'foreword' | 'preface' | 'prologue' | 'part_banner' | 'chapter' | 'subchapter' | 'epilogue' | 'acknowledgments' | 'about_author' | 'afterword' | 'appendix' | 'glossary' | 'colophon';
 export type PageBreakRule = 'auto' | 'always' | 'right' | 'left';
@@ -63,8 +63,14 @@ export interface TypographyTheme {
     insetFont?: string;
     decorativeFont?: string;
     baseFontSize: string;
+    headingFontSize?: string;
+    insetFontSize?: string;
     baseLineHeight: number;
     textIndent: string;
+    paragraphSpacing?: string;
+    paragraphStyle?: 'indented' | 'block';
+    chapterTopDrop?: string;
+    chapterTitleAlign?: 'center' | 'left' | 'right';
     justifyText: boolean;
     hyphenation: boolean;
     orphans: number;
@@ -73,7 +79,7 @@ export interface TypographyTheme {
 }
 export interface DropCapSettings {
     enabled: boolean;
-    style?: 'classic' | 'inline_bold';
+    style?: 'classic' | 'inline_bold' | 'smallcaps_3' | 'smallcaps_5' | 'smallcaps_bold_3' | 'smallcaps_bold_5' | 'none';
     lines: number;
     font?: string;
     color?: string;
@@ -148,5 +154,6 @@ export interface BookProject {
     theme: BookTheme;
     sections: BookSection[];
     manuscript?: ManuscriptReference;
+    assets?: Record<string, string>;
 }
 //# sourceMappingURL=book.d.ts.map

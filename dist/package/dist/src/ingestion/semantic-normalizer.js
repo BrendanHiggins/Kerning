@@ -72,10 +72,17 @@ export class SemanticNormalizer {
             }
             return result;
         });
+        // Protect intentional Kerning semantic spans (uppercase, smallcaps, underline, alignment, inset) from innermost to outermost
+        const kerningSpanRegex = /<span(\s+class="(?:text-uppercase|text-smallcaps|text-underline|align-block[^"]*|inset-text)")>((?:(?!<span\b)[\s\S])*?)<\/span>/gi;
+        while (kerningSpanRegex.test(html)) {
+            html = html.replace(kerningSpanRegex, '<kerning-span$1>$2</kerning-span>');
+        }
         // Remove remaining span tags without meaningful children
         html = html.replace(/<\/?span[^>]*>/gi, '');
-        // Strip style attributes from all elements
-        html = html.replace(/\s+style=(?:"[^"]*"|'[^']*')/gi, '');
+        // Restore protected Kerning semantic spans
+        html = html.replace(/<(\/?)kerning-span\b/gi, '<$1span');
+        // Strip style attributes from elements except intentional folio-image sizing
+        html = html.replace(/<(?!img\b)([a-z0-9]+)\b([^>]*?)\s+style=(?:"[^"]*"|'[^']*')([^>]*)>/gi, '<$1$2$3>');
         return html;
     }
     /**
@@ -91,8 +98,8 @@ export class SemanticNormalizer {
      * Avoids wrapping HTML tags or closing block tags in <p>.
      */
     normalizeParagraphs(html) {
-        // Convert <div> blocks to <p> if they don't contain other block tags
-        html = html.replace(/<div(?:\s+class="chapter-opening")?[^>]*>(.*?)<\/div>/gis, '$1');
+        // Convert generic <div> blocks to <p> if they don't carry semantic Kerning classes
+        html = html.replace(/<div(?![^>]*\bclass="(?:vpos-block|align-block|page-break|title-page-container|part-banner-container|section-copyright|section-dedication))[^>]*>(.*?)<\/div>/gis, '$1');
         // Ensure non-empty lines outside block tags are wrapped in <p>
         const lines = html.split('\n');
         const resultLines = [];
@@ -101,8 +108,8 @@ export class SemanticNormalizer {
             const line = rawLine.trim();
             if (!line)
                 continue;
-            const opens = (line.match(/<(p|blockquote|ul|ol|li|h[1-6]|div|section|header|footer|pre)\b/gi) || []).length;
-            const closes = (line.match(/<\/(p|blockquote|ul|ol|li|h[1-6]|div|section|header|footer|pre)>/gi) || []).length;
+            const opens = (line.match(/<(p|blockquote|ul|ol|li|h[1-6]|div|section|header|footer|pre|figure)\b/gi) || []).length;
+            const closes = (line.match(/<\/(p|blockquote|ul|ol|li|h[1-6]|div|section|header|footer|pre|figure)>/gi) || []).length;
             // If line is inside an open block or already an HTML tag, preserve it without wrapping in nested <p>
             if (openBlockDepth > 0 || line.startsWith('<') || line.endsWith('>')) {
                 resultLines.push(line);

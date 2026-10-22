@@ -57,6 +57,10 @@ ${pagedMediaRules}
       ? `"${this.escapeCssString(runningHeaders.rectoCustomText || '')}"`
       : 'none';
 
+    const headerFontCss = runningHeaders.font
+      ? (runningHeaders.font.includes(',') || runningHeaders.font.includes('"') || runningHeaders.font.includes("'") ? runningHeaders.font : `"${runningHeaders.font}", var(--heading-font)`)
+      : 'var(--header-font, var(--heading-font))';
+
     return `
 /* ==========================================================================
    CSS PAGED MEDIA RULES (W3C Paged Media Module Level 3)
@@ -76,6 +80,7 @@ ${pagedMediaRules}
     font-family: var(--body-font);
     font-size: 8.5pt;
     color: #4b5563;
+    padding-bottom: 0.25in;
   }
   ` : ''}
 }
@@ -92,16 +97,18 @@ ${pagedMediaRules}
     font-family: var(--body-font);
     font-size: ${runningHeaders.fontSize || '8.5pt'};
     color: #4b5563;
+    padding-top: 0.22in;
     ` : 'content: none;'}
   }
 
   @top-center {
     content: ${versoHeaderText};
-    font-family: var(--heading-font);
+    font-family: ${headerFontCss};
     font-size: ${runningHeaders.fontSize || '8.5pt'};
     letter-spacing: ${runningHeaders.letterSpacing || '0.12em'};
     text-transform: uppercase;
     color: #4b5563;
+    padding-top: 0.22in;
   }
   ` : `
   @top-left { content: none; }
@@ -114,6 +121,7 @@ ${pagedMediaRules}
     font-family: var(--body-font);
     font-size: 8.5pt;
     color: #4b5563;
+    padding-bottom: 0.25in;
   }
   @bottom-right {
     content: none;
@@ -129,11 +137,12 @@ ${pagedMediaRules}
   ${runningHeaders.enabled ? `
   @top-center {
     content: ${rectoHeaderText};
-    font-family: var(--heading-font);
+    font-family: ${headerFontCss};
     font-size: ${runningHeaders.fontSize || '8.5pt'};
     letter-spacing: ${runningHeaders.letterSpacing || '0.12em'};
     text-transform: uppercase;
     color: #4b5563;
+    padding-top: 0.22in;
   }
 
   @top-right {
@@ -142,6 +151,7 @@ ${pagedMediaRules}
     font-family: var(--body-font);
     font-size: ${runningHeaders.fontSize || '8.5pt'};
     color: #4b5563;
+    padding-top: 0.22in;
     ` : 'content: none;'}
   }
   ` : `
@@ -193,7 +203,7 @@ ${pageNumbers.frontmatterFormat === 'roman' ? `
 
   ${pageNumbers.position === 'footer_center' ? `
   @bottom-center {
-    content: counter(page, lower-roman);
+    content: counter(page, upper-roman);
     font-family: var(--body-font);
     font-size: 8.5pt;
     color: #4b5563;
@@ -206,7 +216,7 @@ ${pageNumbers.frontmatterFormat === 'roman' ? `
   margin-right: ${margins.inner};
   ${pageNumbers.position === 'footer_outer' ? `
   @bottom-left {
-    content: counter(page, lower-roman);
+    content: counter(page, upper-roman);
     font-family: var(--body-font);
     font-size: 8.5pt;
     color: #4b5563;
@@ -220,7 +230,7 @@ ${pageNumbers.frontmatterFormat === 'roman' ? `
   margin-right: ${margins.outer};
   ${pageNumbers.position === 'footer_outer' ? `
   @bottom-right {
-    content: counter(page, lower-roman);
+    content: counter(page, upper-roman);
     font-family: var(--body-font);
     font-size: 8.5pt;
     color: #4b5563;

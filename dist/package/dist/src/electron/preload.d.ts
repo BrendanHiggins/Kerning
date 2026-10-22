@@ -105,6 +105,12 @@ export interface NativeApi {
         project?: BookProject;
         error?: string;
     }>;
+    resolveAsset?: (assetName: string, contextPath?: string) => Promise<{
+        success: boolean;
+        filePath?: string;
+        dataUrl?: string;
+        error?: string;
+    }>;
     revealInFolder: (filePath: string) => Promise<void>;
     openProjectDirectory?: (projectFilePath?: string) => Promise<{
         success: boolean;

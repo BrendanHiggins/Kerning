@@ -29,6 +29,7 @@ export declare class EpubBuilder {
     private generateNavXhtml;
     private generateNcx;
     private generateSectionXhtml;
+    private wrapLeadInWords;
     private generateSectionHeader;
     private resolveEpubType;
     private generateEpubStyles;

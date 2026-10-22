@@ -127,7 +127,7 @@ runTest('Schema', 'Sample project loads and adheres to 1.0.0 schema', () => {
   assert(res.project.schemaVersion === '1.0.0', 'Invalid schema version');
   assert(res.project.metadata.title === 'Template Title', 'Title mismatch');
   assert(res.project.metadata.authors.length >= 1, 'Missing authors');
-  assert(res.project.theme.trim.preset === 'trade_5.5x8.5', 'Expected trade_5.5x8.5 preset');
+  assert(res.project.theme.trim.preset === 'us_trade_6x9', 'Expected us_trade_6x9 preset');
   assert(res.project.sections.length === 9, `Expected 9 sections in sample project, got ${res.project.sections.length}`);
 });
 
@@ -415,6 +415,16 @@ runTest('ThemeEngine', 'Supports classic drop cap and 1-line inline bold initial
   assert(inlineCss.includes('font-weight: 800 !important;'), 'Inline bold initial must have font-weight: 800');
   assert(inlineCss.includes('display: inline !important;'), 'Inline bold initial must display inline');
   assert(!inlineCss.includes('float: left;'), 'Inline bold initial must NOT float left');
+
+  // Test 3: Small capitals opening styles (float: none, font-variant: small-caps)
+  const smallcapsTheme = {
+    ...sampleProjectJson.theme,
+    dropCaps: { enabled: true, style: 'smallcaps_3', lines: 3 }
+  };
+  const smallcapsCss = engine.generateBaseStyles(smallcapsTheme);
+  assert(smallcapsCss.includes('.chapter-lead-in-words'), 'ThemeEngine must define .chapter-lead-in-words');
+  assert(smallcapsCss.includes('font-variant: small-caps;'), 'Smallcaps style must use font-variant: small-caps');
+  assert(!smallcapsCss.includes('float: left;'), 'Smallcaps opening styles must NOT float first letter');
 });
 
 runTest('PagedMedia', 'Enforces asymmetrical gutter margins for facing book pages', () => {
@@ -436,7 +446,7 @@ runTest('PagedMedia', 'Configures Roman numerals for frontmatter and Arabic rese
   const compiler = new CssPagedMediaCompiler();
   const css = compiler.compile(sampleProjectJson);
 
-  assert(css.includes('content: counter(page, lower-roman);'), 'Frontmatter must use lower-roman page numbers');
+  assert(css.includes('content: counter(page, upper-roman);'), 'Frontmatter must use upper-roman page numbers');
   assert(css.includes('counter-reset: page 1;'), 'Body chapter must reset page counter to 1');
   assert(css.includes('string-set: chapter-title content();'), 'Missing string-set for chapter-title');
   assert(css.includes('content: string(chapter-title);'), 'Missing recto header string(chapter-title)');
@@ -1213,6 +1223,431 @@ runTest('Bun', 'scripts/run-electron.js and scripts/run-electron.ts provide resi
   assert(resolvedPathTxt.includes(customExeName), 'Resolved binary path should match path.txt target');
 
   fs.rmSync(mockBase, { recursive: true, force: true });
+});
+
+runTest('MarkdownExtensions', 'Supports bracket formatting tags, 25% vertical increments, images, and per-font size controls', () => {
+  const parser = new MarkdownParser();
+  const sampleMd = [
+    '# Title Page',
+    '[center-middle]',
+    '[caps]The Grand Odyssey[/caps]',
+    '[smallcaps]By Jane Doe[/smallcaps]',
+    '[/center-middle]',
+    '',
+    '# Chapter 1: Dawn',
+    '[pos:25%]',
+    'Upper quarter epigraph',
+    '[/pos]',
+    '',
+    '[right][u]Right underlined note[/u] and [inset]terminal log[/inset][/right]',
+    '',
+    '![Map of the Realm|60%|center](images/map.png)',
+    '',
+    '[pagebreak]',
+    '',
+    'Second page paragraph.'
+  ].join('\n');
+
+  const proj = parser.parseToProject(sampleMd);
+  assert(proj.sections.length === 2, 'Expected 2 sections');
+  const tpHtml = proj.sections[0].htmlContent;
+  assert(tpHtml.includes('vpos-block vpos-50 align-center'), 'Missing center-middle vertical block');
+  assert(tpHtml.includes('<span class="text-uppercase">The Grand Odyssey</span>'), 'Missing [caps] span');
+  assert(tpHtml.includes('<span class="text-smallcaps">By Jane Doe</span>'), 'Missing [smallcaps] span');
+
+  const chHtml = proj.sections[1].htmlContent;
+  assert(chHtml.includes('vpos-block vpos-25'), 'Missing 25% vertical position block');
+  assert(chHtml.includes('align-right'), 'Missing right alignment class');
+  assert(chHtml.includes('text-underline'), 'Missing underline class');
+  assert(chHtml.includes('inset-text'), 'Missing inset-text class');
+  assert(chHtml.includes('<figure class="folio-figure align-center"><img class="folio-image" src="images/map.png" alt="Map of the Realm" style="width: 60%; max-width: 100%;" /></figure>'), 'Missing parsed figure/image');
+  assert(chHtml.includes('class="page-break"'), 'Missing explicit page break div');
+
+  const previewHtml = fs.readFileSync(path.join(rootDir, 'web-preview/index.html'), 'utf8');
+  assert(previewHtml.includes('id="heading-fontsize-val"'), 'Missing heading font size stepper');
+  assert(previewHtml.includes('id="inset-fontsize-val"'), 'Missing inset font size stepper');
+  assert(previewHtml.includes('id="chapter-drop-val"'), 'Missing chapter top drop stepper');
+  assert(previewHtml.includes('id="para-style-select"'), 'Missing paragraph style selector');
+});
+
+runTest('StudioUI', 'Provides button stepper controls [ - ] VALUE [ + ] for all 4 margins with 1/16" precision', () => {
+  const previewHtml = fs.readFileSync(path.join(rootDir, 'web-preview/index.html'), 'utf8');
+
+  // Verify old sliders are removed
+  assert(!previewHtml.includes('id="gutter-range"'), 'gutter-range slider should be replaced with stepper');
+  assert(!previewHtml.includes('id="outer-range"'), 'outer-range slider should be replaced with stepper');
+
+  // Verify stepper buttons and value spans exist for all 4 margins
+  assert(previewHtml.includes('id="gutter-minus-btn"'), 'Missing gutter minus stepper button');
+  assert(previewHtml.includes('id="gutter-plus-btn"'), 'Missing gutter plus stepper button');
+  assert(previewHtml.includes('id="gutter-val"'), 'Missing gutter value element');
+
+  assert(previewHtml.includes('id="outer-minus-btn"'), 'Missing outer minus stepper button');
+  assert(previewHtml.includes('id="outer-plus-btn"'), 'Missing outer plus stepper button');
+  assert(previewHtml.includes('id="outer-val"'), 'Missing outer value element');
+
+  assert(previewHtml.includes('id="top-minus-btn"'), 'Missing top margin minus stepper button');
+  assert(previewHtml.includes('id="top-plus-btn"'), 'Missing top margin plus stepper button');
+  assert(previewHtml.includes('id="top-val"'), 'Missing top margin value element');
+
+  assert(previewHtml.includes('id="bottom-minus-btn"'), 'Missing bottom margin minus stepper button');
+  assert(previewHtml.includes('id="bottom-plus-btn"'), 'Missing bottom margin plus stepper button');
+  assert(previewHtml.includes('id="bottom-val"'), 'Missing bottom margin value element');
+
+  // Verify MARGIN_CONFIGS settings and bounds
+  assert(previewHtml.includes('step: 0.0625'), 'Margins must support 1/16" (0.0625) precision steps');
+  assert(previewHtml.includes('min: 0.375'), 'Margins min bound must be 0.375"');
+  assert(previewHtml.includes('max: 1.125'), 'Spine gutter max bound must be 1.125"');
+  assert(previewHtml.includes('outer:  { min: 0.375, max: 1.125'), 'Outer margin max bound must be 1.125" matching gutter');
+  assert(previewHtml.includes('max: 1.000'), 'Top/bottom margin max bound must be 1.000"');
+  assert(previewHtml.includes('function stepMargin('), 'Missing stepMargin function');
+  assert(previewHtml.includes('id="margin-mode-fractional"'), 'Missing fractional margin mode button');
+  assert(previewHtml.includes('id="margin-mode-decimal"'), 'Missing decimal margin mode button');
+  assert(previewHtml.includes('function setMarginMode('), 'Missing setMarginMode function');
+});
+
+runTest('StudioUI', 'Replaces font and chapter drop sliders with 0.5pt and 0.25" button steppers', () => {
+  const previewHtml = fs.readFileSync(path.join(rootDir, 'web-preview/index.html'), 'utf8');
+
+  // Verify all <input type="range"> sliders are eliminated
+  assert(!previewHtml.includes('type="range"'), 'All range sliders should be replaced with steppers');
+
+  // Verify Heading Font Size stepper (0.5pt step)
+  assert(previewHtml.includes('id="heading-fontsize-minus-btn"'), 'Missing heading font size minus button');
+  assert(previewHtml.includes('id="heading-fontsize-plus-btn"'), 'Missing heading font size plus button');
+  assert(previewHtml.includes('stepHeadingFontSize'), 'Missing stepHeadingFontSize function');
+
+  // Verify Body Font Size stepper (0.5pt step)
+  assert(previewHtml.includes('id="fontsize-minus-btn"'), 'Missing body font size minus button');
+  assert(previewHtml.includes('id="fontsize-plus-btn"'), 'Missing body font size plus button');
+  assert(previewHtml.includes('stepFontSize'), 'Missing stepFontSize function');
+
+  // Verify Secondary/Inset Font Size stepper (0.5pt step)
+  assert(previewHtml.includes('id="inset-fontsize-minus-btn"'), 'Missing inset font size minus button');
+  assert(previewHtml.includes('id="inset-fontsize-plus-btn"'), 'Missing inset font size plus button');
+  assert(previewHtml.includes('stepInsetFontSize'), 'Missing stepInsetFontSize function');
+
+  // Verify Chapter Header Top Drop stepper (0.25" step)
+  assert(previewHtml.includes('id="chapter-drop-minus-btn"'), 'Missing chapter drop minus button');
+  assert(previewHtml.includes('id="chapter-drop-plus-btn"'), 'Missing chapter drop plus button');
+  assert(previewHtml.includes('stepChapterTopDrop'), 'Missing stepChapterTopDrop function');
+  assert(previewHtml.includes('snapToStep') && previewHtml.includes('0.25'), 'Chapter top drop stepper must snap in 0.25" increments');
+
+  // Verify Line Height stepper
+  assert(previewHtml.includes('id="lineheight-minus-btn"'), 'Missing line height minus button');
+  assert(previewHtml.includes('id="lineheight-plus-btn"'), 'Missing line height plus button');
+  assert(previewHtml.includes('stepLineHeight'), 'Missing stepLineHeight function');
+});
+
+runTest('StudioUI', 'Supports collapsible sidebar sections and nested Part/Chapter sub-collapse tree', () => {
+  const previewHtml = fs.readFileSync(path.join(rootDir, 'web-preview/index.html'), 'utf8');
+
+  // Verify collapsible sidebar section architecture
+  assert(previewHtml.includes('sidebar-collapsible-section'), 'Missing sidebar-collapsible-section class');
+  assert(previewHtml.includes('sidebar-section-header'), 'Missing sidebar-section-header class');
+  assert(previewHtml.includes('sidebar-section-chevron'), 'Missing sidebar-section-chevron class');
+  assert(previewHtml.includes('sidebar-section-body'), 'Missing sidebar-section-body class');
+  assert(previewHtml.includes('function toggleSidebarSection('), 'Missing toggleSidebarSection function');
+  assert(previewHtml.includes('function initCollapsedSections('), 'Missing initCollapsedSections function');
+
+  // Verify specific sidebar sections are collapsible
+  const expectedSections = [
+    'chapters-nav',
+    'find-replace',
+    'book-info',
+    'linked-manuscript',
+    'trim-preset',
+    'margins-gutters',
+    'typography',
+    'chapter-layout',
+    'running-headers',
+    'chapter-opening',
+    'table-of-contents'
+  ];
+  for (const secId of expectedSections) {
+    assert(previewHtml.includes(`data-section-id="${secId}"`), `Missing collapsible sidebar section for ${secId}`);
+  }
+
+  // Verify Part / Chapter sub-collapse tree architecture
+  assert(previewHtml.includes('.part-group'), 'Missing .part-group CSS definition');
+  assert(previewHtml.includes('.part-children'), 'Missing .part-children CSS definition');
+  assert(previewHtml.includes('.part-toggle-btn'), 'Missing .part-toggle-btn CSS definition');
+  assert(previewHtml.includes('.chapter-item.is-child'), 'Missing .chapter-item.is-child CSS definition');
+  assert(previewHtml.includes('function isPartSection('), 'Missing isPartSection helper function');
+  assert(previewHtml.includes('function togglePartGroup('), 'Missing togglePartGroup helper function');
+  assert(!previewHtml.includes("sec.type !== 'frontmatter'"), 'Frontmatter sections under a part must not be excluded from child grouping');
+
+  // Verify grouping simulation with Part 1 containing Prologue and Chapters
+  const testSections = [
+    { id: 'sec-title', title: 'Title Page', type: 'frontmatter' },
+    { id: 'sec-p1', title: 'PART ONE', type: 'body', subType: 'part_banner' },
+    { id: 'sec-pro', title: 'PROLOGUE', type: 'frontmatter', subType: 'prologue' },
+    { id: 'sec-ch1', title: 'Chapter 1', type: 'body', subType: 'chapter' },
+    { id: 'sec-p2', title: 'PART TWO', type: 'body', subType: 'part_banner' },
+    { id: 'sec-ch2', title: 'Chapter 2', type: 'body', subType: 'chapter' },
+    { id: 'sec-ack', title: 'Acknowledgments', type: 'backmatter', subType: 'acknowledgments' }
+  ];
+
+  function isPartSec(sec) {
+    if (!sec) return false;
+    if (sec.subType === 'part_banner') return true;
+    return /^(part|book|act|volume)\b/i.test((sec.title || '').trim());
+  }
+  function isBackSec(sec) {
+    if (!sec) return false;
+    if (sec.type === 'backmatter') return true;
+    return /^(afterword|appendix|acknowledgments?|about the author|colophon|glossary|bibliography|index)\b/i.test((sec.title || '').toLowerCase().trim());
+  }
+
+  const grouped = [];
+  let curPart = null;
+  testSections.forEach((sec, idx) => {
+    if (isPartSec(sec)) {
+      curPart = { type: 'part', section: sec, index: idx, children: [] };
+      grouped.push(curPart);
+    } else if (curPart && !isBackSec(sec)) {
+      curPart.children.push({ section: sec, index: idx });
+    } else {
+      curPart = null;
+      grouped.push({ type: 'item', section: sec, index: idx });
+    }
+  });
+
+  const part1Group = grouped.find(g => g.type === 'part' && g.section.title === 'PART ONE');
+  assert(part1Group, 'PART ONE group must exist');
+  assert(part1Group.children.length === 2, 'PART ONE must have 2 children (PROLOGUE and Chapter 1)');
+  assert(part1Group.children[0].section.title === 'PROLOGUE', 'First child of PART ONE must be PROLOGUE');
+  assert(part1Group.children[1].section.title === 'Chapter 1', 'Second child of PART ONE must be Chapter 1');
+
+  const part2Group = grouped.find(g => g.type === 'part' && g.section.title === 'PART TWO');
+  assert(part2Group, 'PART TWO group must exist');
+  assert(part2Group.children.length === 1, 'PART TWO must have 1 child (Chapter 2)');
+});
+
+runTest('StudioUI', 'Preserves scroll position when inserting markdown and updating preview layout', () => {
+  const previewHtml = fs.readFileSync(path.join(rootDir, 'web-preview/index.html'), 'utf8');
+
+  // Verify markdown insertion scroll preservation
+  assert(previewHtml.includes('function applyMarkdownInsertion('), 'Missing applyMarkdownInsertion function');
+  assert(previewHtml.includes('preventScroll: true'), 'applyMarkdownInsertion must use preventScroll: true on focus');
+  assert(previewHtml.includes('savedScrollTop = ta.scrollTop'), 'applyMarkdownInsertion must save and restore ta.scrollTop');
+  assert(previewHtml.includes('onmousedown="event.preventDefault()"'), 'Markdown format buttons must prevent mousedown blur');
+
+  // Verify preview mode viewport anchor preservation
+  assert(previewHtml.includes('anchorPageId'), 'renderBookPages must track anchorPageId to stay in place');
+  assert(previewHtml.includes('anchorOffsetTop'), 'renderBookPages must track anchorOffsetTop');
+  assert(previewHtml.includes('viewport.scrollTop += (currentOffset - anchorOffsetTop)'), 'renderBookPages must restore viewport.scrollTop relative to anchored page');
+});
+
+runTest('StudioUI', 'Displays min and max range indicators [min - max] for margin and typography steppers', () => {
+  const previewHtml = fs.readFileSync(path.join(rootDir, 'web-preview/index.html'), 'utf8');
+
+  // Verify range hints for all 4 margins
+  assert(previewHtml.includes('[0.375 - 1.125"]'), 'Missing min/max indicator for spine gutter / outside margin');
+  assert(previewHtml.includes('[0.375 - 1.00"]'), 'Missing min/max indicator for top/bottom margins');
+  assert(previewHtml.includes('stepper-range-hint'), 'Missing stepper-range-hint CSS class');
+
+  // Verify range hints for typography and layout steppers
+  assert(previewHtml.includes('[10 - 36pt]'), 'Missing min/max indicator for heading font size');
+  assert(previewHtml.includes('[7 - 18pt]'), 'Missing min/max indicator for body font size');
+  assert(previewHtml.includes('[1.10 - 2.20]'), 'Missing min/max indicator for line spacing');
+  assert(previewHtml.includes('[0.0 - 3.0"]'), 'Missing min/max indicator for chapter header drop');
+  assert(previewHtml.includes('[6 - 14pt]'), 'Missing min/max indicator for running header font size');
+});
+
+runTest('StudioUI', 'Supports Running Headers font and font size configuration', () => {
+  const previewHtml = fs.readFileSync(path.join(rootDir, 'web-preview/index.html'), 'utf8');
+
+  // Verify UI controls
+  assert(previewHtml.includes('id="header-font-select"'), 'Missing #header-font-select element');
+  assert(previewHtml.includes('id="header-fontsize-minus-btn"'), 'Missing #header-fontsize-minus-btn element');
+  assert(previewHtml.includes('id="header-fontsize-plus-btn"'), 'Missing #header-fontsize-plus-btn element');
+  assert(previewHtml.includes('id="header-fontsize-val"'), 'Missing #header-fontsize-val element');
+
+  // Verify functions
+  assert(previewHtml.includes('function stepHeaderFontSize('), 'Missing stepHeaderFontSize function');
+  assert(previewHtml.includes('function updateHeaderFontSize('), 'Missing updateHeaderFontSize function');
+  assert(previewHtml.includes('function handleHeaderFontChange('), 'Missing handleHeaderFontChange function');
+
+  // Verify CSS Paged Media compiler applies custom header font & size
+  const compiler = new CssPagedMediaCompiler();
+  const testProject = {
+    ...sampleProjectJson,
+    theme: {
+      ...sampleProjectJson.theme,
+      runningHeaders: {
+        enabled: true,
+        versoContent: 'book_title',
+        rectoContent: 'chapter_title',
+        font: 'Cinzel Decorative',
+        fontSize: '9pt',
+        showRule: true
+      }
+    }
+  };
+  const css = compiler.compile(testProject);
+  assert(css.includes('"Cinzel Decorative"'), 'Compiled CSS must use custom running header font');
+  assert(css.includes('font-size: 9pt;'), 'Compiled CSS must use custom running header font size');
+});
+
+runTest('StudioUI', 'Supports Small Capitals chapter opening styles (3 and 5 words, regular and bold)', () => {
+  const previewHtml = fs.readFileSync(path.join(rootDir, 'web-preview/index.html'), 'utf8');
+  assert(previewHtml.includes('value="smallcaps_3"'), 'Missing smallcaps_3 option');
+  assert(previewHtml.includes('value="smallcaps_5"'), 'Missing smallcaps_5 option');
+  assert(previewHtml.includes('value="smallcaps_bold_3"'), 'Missing smallcaps_bold_3 option');
+  assert(previewHtml.includes('value="smallcaps_bold_5"'), 'Missing smallcaps_bold_5 option');
+  assert(previewHtml.includes('Small Capitals (3 words)'), 'Missing Small Capitals (3 words) label');
+  assert(previewHtml.includes('Small Capitals (5 words)'), 'Missing Small Capitals (5 words) label');
+  assert(previewHtml.includes('Small Capitals Bold (3 words)'), 'Missing Small Capitals Bold (3 words) label');
+  assert(previewHtml.includes('Small Capitals Bold (5 words)'), 'Missing Small Capitals Bold (5 words) label');
+  assert(previewHtml.includes('dropcap-smallcaps'), 'web-preview/index.html missing dropcap-smallcaps class handling');
+  assert(previewHtml.includes('wrapLeadInWordsInHtml'), 'web-preview/index.html missing wrapLeadInWordsInHtml function');
+});
+
+runTest('EpubBuilder', 'Formats chapter lead-in words for small capitals styles in EPUB chapters', () => {
+  const builder = new EpubBuilder();
+  const projectSmallCaps = {
+    ...sampleProjectJson,
+    theme: {
+      ...sampleProjectJson.theme,
+      dropCaps: { enabled: true, style: 'smallcaps_bold_5', lines: 3 }
+    },
+    sections: [
+      {
+        id: 'sec-ch1',
+        title: 'Chapter 1',
+        type: 'body',
+        subType: 'chapter',
+        content: 'It was the best of times, it was the worst of times in the kingdom.',
+        htmlContent: '<p>It was the best of times, it was the worst of times in the kingdom.</p>'
+      }
+    ]
+  };
+  const result = builder.build(projectSmallCaps);
+  const sectionKey = Object.keys(result.fileEntries).find(k => k.startsWith('OEBPS/sections/'));
+  assert(sectionKey, 'EPUB missing section entry in fileEntries');
+  const ch1 = result.fileEntries[sectionKey];
+  assert(ch1.includes('<span class="chapter-lead-in-words lead-in-bold">It was the best of</span> times,'),
+    'EPUB must wrap first 5 words in chapter-lead-in-words lead-in-bold span');
+});
+
+runTest('EpubBuilder', 'Skips epigraph blockquotes and balances inline HTML tags across small-caps lead-in boundary', () => {
+  const builder = new EpubBuilder();
+  const projectEpigraph = {
+    ...sampleProjectJson,
+    theme: {
+      ...sampleProjectJson.theme,
+      dropCaps: { enabled: true, style: 'smallcaps_3', lines: 3 }
+    },
+    sections: [
+      {
+        id: 'sec-ch1',
+        title: 'Chapter 1',
+        type: 'body',
+        subType: 'chapter',
+        content: '> Epigraph quote here\n\n*When the storm finally* broke over the ridge.',
+        htmlContent: '<blockquote><p>Epigraph quote here</p></blockquote>\n<p><em>When the storm finally</em> broke over the ridge.</p>'
+      }
+    ]
+  };
+  const result = builder.build(projectEpigraph);
+  const sectionKey = Object.keys(result.fileEntries).find(k => k.startsWith('OEBPS/sections/'));
+  const ch1 = result.fileEntries[sectionKey];
+
+  // Epigraph blockquote paragraph must NOT get chapter-lead-in-words
+  assert(ch1.includes('<blockquote><p>Epigraph quote here</p></blockquote>'), 'Epigraph blockquote should not be modified by lead-in words');
+  // Body paragraph with <em> spanning across the 3-word boundary must close </em> before </span> and reopen <em> after
+  assert(
+    ch1.includes('<p><span class="chapter-lead-in-words"><em>When the storm</em></span><em> finally</em> broke over the ridge.</p>'),
+    `Expected balanced XHTML tags across 3-word boundary, got: ${ch1}`
+  );
+});
+
+runTest('SchemaValidator', 'Normalizes UI theme property aliases and prevents title_page metadata header injection', () => {
+  const rawProj = {
+    ...sampleProjectJson,
+    theme: {
+      ...sampleProjectJson.theme,
+      typography: {
+        ...sampleProjectJson.theme.typography,
+        baseLineHeight: undefined,
+        lineHeight: 1.7,
+        textIndent: undefined,
+        paragraphIndent: '0'
+      },
+      sceneBreak: undefined,
+      sceneBreakSymbol: '❖'
+    },
+    sections: [
+      {
+        id: 'sec-tp',
+        title: 'Title Page',
+        type: 'frontmatter',
+        subType: 'title_page',
+        content: '[center-middle]\nCustom Markdown Title\n[/center-middle]'
+      }
+    ]
+  };
+  const { project: normalized } = validateAndNormalizeBookProject(rawProj);
+  assert(normalized.theme.typography.baseLineHeight === 1.7, 'lineHeight alias should normalize to baseLineHeight');
+  assert(normalized.theme.typography.textIndent === '0', 'paragraphIndent alias should normalize to textIndent');
+  assert(normalized.theme.sceneBreak.symbol === '❖', 'sceneBreakSymbol alias should normalize to sceneBreak.symbol');
+  assert(normalized.sections[0].showTitleInPrint === false, 'title_page should default to showTitleInPrint: false');
+
+  const generator = new PagedMediaHtmlGenerator();
+  const html = generator.generate(normalized);
+  assert(!html.includes('class="title-page-block"'), 'PagedMediaHtmlGenerator should not auto-inject metadata title-page-block onto title_page');
+});
+
+runTest('StudioUI', 'Preserves inline HTML across page splits and isolates custom font styles', () => {
+  const previewHtml = fs.readFileSync(path.join(rootDir, 'web-preview/index.html'), 'utf8');
+  assert(previewHtml.includes('function splitParagraphHtmlAtWord('), 'Missing HTML-preserving paragraph splitter');
+  assert(previewHtml.includes('function updateCustomFontStylesheet('), 'Missing isolated custom font stylesheet updater');
+  assert(previewHtml.includes('folio-first-section-page'), 'Missing folio-first-section-page class for opening paragraph indent suppression');
+});
+
+runTest('AssetResolution', 'DesktopBridge resolves asset:// with spaces/underscores tolerance and enriches project assets', () => {
+  const bridge = new DesktopBridge(rootDir);
+  const tempDir = path.join(rootDir, 'output', 'test-assets-temp');
+  if (!fs.existsSync(tempDir)) fs.mkdirSync(tempDir, { recursive: true });
+
+  const testImgPath = path.join(tempDir, 'The Arbiter - TITLE PAGE.png');
+  // Write a minimal valid 1x1 transparent PNG buffer
+  const minPng = Buffer.from('89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000a49444154789c63000100000500010d0a2db40000000049454e44ae426082', 'hex');
+  fs.writeFileSync(testImgPath, minPng);
+
+  const res = bridge.resolveAsset('asset://The_Arbiter_-_TITLE_PAGE.png', tempDir);
+  assert(res.success === true, `Expected resolveAsset to succeed, error: ${res.error}`);
+  assert(res.dataUrl && res.dataUrl.startsWith('data:image/png;base64,'), 'Missing valid dataUrl');
+  assert(res.filePath === testImgPath, `Expected filePath ${testImgPath}, got ${res.filePath}`);
+
+  // Test enrichProjectAssets
+  const projectWithAsset = {
+    ...sampleProjectJson,
+    sections: [
+      {
+        id: 'sec-tp',
+        title: 'Title Page',
+        type: 'frontmatter',
+        subType: 'title_page',
+        markdownContent: '![The Arbiter   TITLE PAGE|100%|center](asset://The_Arbiter_-_TITLE_PAGE.png)',
+        htmlContent: '<figure class="folio-figure align-center"><img class="folio-image" src="asset://The_Arbiter_-_TITLE_PAGE.png" alt="The Arbiter   TITLE PAGE" style="width: 100%;" /></figure>'
+      }
+    ]
+  };
+
+  bridge.enrichProjectAssets(projectWithAsset, tempDir, tempDir);
+  assert(projectWithAsset.assets && projectWithAsset.assets['The_Arbiter_-_TITLE_PAGE.png'], 'project.assets missing resolved asset');
+  assert(projectWithAsset.sections[0].htmlContent.includes('data:image/png;base64,'), 'htmlContent should have asset:// replaced with dataUrl');
+
+  // Verify center-25% alignment override in CSS
+  const previewHtml = fs.readFileSync(path.join(rootDir, 'web-preview/index.html'), 'utf8');
+  assert(previewHtml.includes('.folio-section-copyright .folio-page-body .align-center'), 'Missing high-specificity copyright align-center rule');
+  assert(previewHtml.includes('.vpos-block.align-center'), 'Missing vpos-block.align-center CSS rule');
+
+  // Cleanup temp dir
+  if (fs.existsSync(testImgPath)) fs.unlinkSync(testImgPath);
+  if (fs.existsSync(tempDir)) fs.rmdirSync(tempDir);
 });
 
 console.log('\n====================================================');

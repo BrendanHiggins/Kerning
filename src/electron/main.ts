@@ -6,12 +6,26 @@
  * EPUB 3 compilation, and native Chromium print-to-PDF export.
  */
 
-import { app, BrowserWindow, Menu, ipcMain, dialog, shell } from 'electron';
+import { app, BrowserWindow, Menu, ipcMain, dialog, shell, protocol, net } from 'electron';
 import * as path from 'path';
 import * as fs from 'fs';
-import { fileURLToPath } from 'url';
+import { fileURLToPath, pathToFileURL } from 'url';
 import { DesktopBridge } from './desktop-bridge.js';
 import type { BookProject } from '../types/book.js';
+
+// Register custom asset protocol scheme as privileged for local illustrations and book art
+protocol.registerSchemesAsPrivileged([
+  {
+    scheme: 'asset',
+    privileges: {
+      standard: true,
+      secure: true,
+      supportFetchAPI: true,
+      corsEnabled: true,
+      bypassCSP: true
+    }
+  }
+]);
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -27,6 +41,7 @@ const rootDir = fs.existsSync(path.join(__dirname, '../../../web-preview/index.h
 
 const desktopBridge = new DesktopBridge(rootDir);
 let mainWindow: BrowserWindow | null = null;
+let lastOpenedFilePath: string | null = null;
 
 function resolvePreloadScript(): string {
   const candidates = [
@@ -305,6 +320,8 @@ async function loadProjectWithRelocation(win: BrowserWindow | undefined, filePat
     }
     if (!fixed) stillMissing.push(font.name);
   }
+
+  lastOpenedFilePath = filePath;
 
   return {
     canceled: false,
@@ -687,6 +704,11 @@ ipcMain.handle('folioforge:reveal-item', async (_event, filePath: string) => {
   }
 });
 
+ipcMain.handle('folioforge:resolve-asset', async (_event, payload: { assetName: string; contextPath?: string }) => {
+  const ctx = payload.contextPath || lastOpenedFilePath || undefined;
+  return desktopBridge.resolveAsset(payload.assetName, ctx);
+});
+
 ipcMain.handle('folioforge:open-external', async (_event, url: string) => {
   if (url) {
     shell.openExternal(url);
@@ -698,6 +720,24 @@ ipcMain.handle('folioforge:open-external', async (_event, url: string) => {
 // -------------------------------------------------------------------------
 
 app.whenReady().then(() => {
+  // Protocol handler for asset:// custom scheme
+  protocol.handle('asset', async (request) => {
+    try {
+      const raw = request.url.replace(/^asset:\/\/+/i, '');
+      const assetKey = decodeURIComponent(raw);
+      const res = desktopBridge.resolveAsset(assetKey, lastOpenedFilePath || undefined);
+      if (res && res.filePath && fs.existsSync(res.filePath)) {
+        return net.fetch(pathToFileURL(res.filePath).toString());
+      }
+      if (res && res.dataUrl) {
+        return net.fetch(res.dataUrl);
+      }
+    } catch (e) {
+      console.warn('Could not handle asset protocol request:', e);
+    }
+    return new Response(null, { status: 404, statusText: 'Not Found' });
+  });
+
   Menu.setApplicationMenu(null);
   mainWindow = createMainWindow();
 

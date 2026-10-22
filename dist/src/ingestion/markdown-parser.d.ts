@@ -36,8 +36,9 @@ export declare class MarkdownParser {
      * Converts markdown text into clean semantic HTML without heavy external libraries.
      */
     markdownToSemanticHtml(md: string, subType?: SectionSubType): string;
+    private renderMarkdownImage;
     /**
-     * Formats inline markdown: bold, italic, code, quotes, and visible trailing backslash line breaks.
+     * Formats inline markdown: bold, italic, code, quotes, custom bracket tags, and visible trailing backslash line breaks.
      */
     private inlineMarkdown;
 }

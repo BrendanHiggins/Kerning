@@ -186,8 +186,16 @@ export class MarkdownParser {
      * Converts markdown text into clean semantic HTML without heavy external libraries.
      */
     markdownToSemanticHtml(md, subType) {
+        // Keep multi-paragraph content inside paired alignment or vertical-position blocks together
+        let preMd = md.replace(/(\[(?:top|middle|bottom|pos:\d+%?|center-(?:top|0%?|25%?|middle|50%?|75%?|bottom|100%?)|left|center|right|justify)\])([\s\S]*?)(\[\/(?:top|middle|bottom|pos(?::\d+%?)?|center(?:-(?:top|0%?|25%?|middle|50%?|75%?|bottom|100%?))?|left|center|right|justify)\])/gi, (_m, open, inner, close) => {
+            const joined = inner.trim().replace(/\r?\n\r?\n/g, '<br /><br />\n');
+            return `${open}${joined}${close}`;
+        });
         // Allow standalone \ or <br> on its own line to always act as a 1-line spacer even without blank lines around it
-        const normalizedMd = md.replace(/^[ \t]*(?:\\|<br\s*\/?>)[ \t]*$/gim, '\n\n\\\n\n');
+        // Also isolate standalone [pagebreak], [page-break], or === lines as explicit page breaks
+        const normalizedMd = preMd
+            .replace(/^[ \t]*(?:\\|<br\s*\/?>)[ \t]*$/gim, '\n\n\\\n\n')
+            .replace(/^[ \t]*(?:\[pagebreak\]|\[page-break\]|===+)[ \t]*$/gim, '\n\n[pagebreak]\n\n');
         const paragraphs = normalizedMd.split(/(?:\r?\n){2,}/);
         const htmlBlocks = [];
         const preserveSingleNewlines = ['copyright', 'title_page', 'dedication', 'epigraph', 'half_title', 'part_banner'].includes(subType || '');
@@ -198,6 +206,46 @@ export class MarkdownParser {
             // Check for standalone 1-line blank spacer (\)
             if (para === '\\') {
                 htmlBlocks.push('<p class="paragraph-spacer"><br /></p>');
+                continue;
+            }
+            // Check for forced page break ([pagebreak], [page-break], or ===)
+            if (/^(?:\[pagebreak\]|\[page-break\]|===+)$/i.test(para)) {
+                htmlBlocks.push('<div class="page-break" data-page-break="true"></div>');
+                continue;
+            }
+            // Check for standalone markdown image: ![alt|width|align](src)
+            const imgMatch = para.match(/^!\[([^\]]*)\]\(([^)]+)\)$/);
+            if (imgMatch) {
+                htmlBlocks.push(this.renderMarkdownImage(imgMatch[1], imgMatch[2]));
+                continue;
+            }
+            // Check for vertical positioning block wrapper ([top], [pos:25%], [middle]/[pos:50%], [pos:75%], [bottom]/[pos:100%], or [center-middle] etc.)
+            const vposMatch = para.match(/^\[(top|middle|bottom|pos:(?:0|25|50|75|100)%?|center-(?:top|0%?|25%?|middle|50%?|75%?|bottom|100%?))\]([\s\S]*)\[\/(?:top|middle|bottom|pos(?::(?:0|25|50|75|100)%?)?|center(?:-(?:top|0%?|25%?|middle|50%?|75%?|bottom|100%?))?)\]$/i);
+            if (vposMatch) {
+                const tag = vposMatch[1].toLowerCase();
+                const inner = vposMatch[2].trim();
+                let vClass = 'vpos-0';
+                if (tag.includes('25'))
+                    vClass = 'vpos-25';
+                else if (tag.includes('middle') || tag.includes('50'))
+                    vClass = 'vpos-50';
+                else if (tag.includes('75'))
+                    vClass = 'vpos-75';
+                else if (tag.includes('bottom') || tag.includes('100'))
+                    vClass = 'vpos-100';
+                const alignClass = tag.startsWith('center-') ? ' align-center' : '';
+                const formattedInner = this.inlineMarkdown(inner, true);
+                const innerContent = formattedInner.includes('<figure')
+                    ? formattedInner.split(/(<figure[\s\S]*?<\/figure>)/gi).map(part => {
+                        const p = part.trim();
+                        if (!p)
+                            return '';
+                        if (p.startsWith('<figure'))
+                            return p;
+                        return `<p>${p}</p>`;
+                    }).filter(Boolean).join('\n')
+                    : `<p>${formattedInner}</p>`;
+                htmlBlocks.push(`<div class="vpos-block ${vClass}${alignClass}">${innerContent}</div>`);
                 continue;
             }
             // Check for sub-headings (## or ###)
@@ -230,16 +278,36 @@ export class MarkdownParser {
                 continue;
             }
             // Standard prose paragraph
-            htmlBlocks.push(`<p>${this.inlineMarkdown(para, preserveSingleNewlines)}</p>`);
+            const hasAlignBlock = /\[(?:left|center|right|justify)\]/i.test(para);
+            htmlBlocks.push(`<p>${this.inlineMarkdown(para, preserveSingleNewlines || hasAlignBlock)}</p>`);
         }
         const rawResult = htmlBlocks.join('\n');
         return this.normalizer.normalize(rawResult);
     }
+    renderMarkdownImage(rawMeta, rawSrc) {
+        const parts = rawMeta.split('|').map(s => s.trim());
+        const alt = (parts[0] || '').replace(/"/g, '&quot;');
+        let width = '100%';
+        let align = 'center';
+        for (let i = 1; i < parts.length; i++) {
+            const p = parts[i].toLowerCase();
+            if (p === 'left' || p === 'center' || p === 'right') {
+                align = p;
+            }
+            else if (/^\d+(?:\.\d+)?(?:%|px|in|em|rem|cm|mm)?$/.test(p)) {
+                width = /^\d+$/.test(p) ? `${p}%` : p;
+            }
+        }
+        const src = rawSrc.trim().replace(/"/g, '&quot;');
+        return `<figure class="folio-figure align-${align}"><img class="folio-image" src="${src}" alt="${alt}" style="width: ${width}; max-width: 100%;" /></figure>`;
+    }
     /**
-     * Formats inline markdown: bold, italic, code, quotes, and visible trailing backslash line breaks.
+     * Formats inline markdown: bold, italic, code, quotes, custom bracket tags, and visible trailing backslash line breaks.
      */
     inlineMarkdown(text, preserveSingleNewlines = false) {
         let t = text;
+        // Inline images inside a paragraph
+        t = t.replace(/!\[([^\]]*)\]\(([^)]+)\)/g, (_m, meta, src) => this.renderMarkdownImage(meta, src));
         // Explicit HTML <br> tags typed in markdown
         t = t.replace(/<br\s*\/?>/gi, '<br />');
         // Visible 1-line linebreak: trailing backslash at end of line becomes <br />
@@ -248,6 +316,18 @@ export class MarkdownParser {
         if (preserveSingleNewlines) {
             t = t.replace(/(?<!<br \/>)\r?\n/g, '<br />\n');
         }
+        // Custom bracket alignment tags: [left], [center], [right], [justify]
+        t = t.replace(/\[left\](?:<br \/>\s*)?([\s\S]*?)(?:<br \/>\s*)?\[\/left\]/gi, '<span class="align-block align-left">$1</span>');
+        t = t.replace(/\[center\](?:<br \/>\s*)?([\s\S]*?)(?:<br \/>\s*)?\[\/center\]/gi, '<span class="align-block align-center">$1</span>');
+        t = t.replace(/\[right\](?:<br \/>\s*)?([\s\S]*?)(?:<br \/>\s*)?\[\/right\]/gi, '<span class="align-block align-right">$1</span>');
+        t = t.replace(/\[justify\](?:<br \/>\s*)?([\s\S]*?)(?:<br \/>\s*)?\[\/justify\]/gi, '<span class="align-block align-justify">$1</span>');
+        // Custom bracket casing & decoration tags: [caps]/[upper]/[uppercase], [smallcaps]/[sc], [u]/[underline], [s]/[strike], [inset]
+        t = t.replace(/\[(?:caps|upper|uppercase)\]([\s\S]*?)\[\/(?:caps|upper|uppercase)\]/gi, '<span class="text-uppercase">$1</span>');
+        t = t.replace(/\[(?:smallcaps|sc)\]([\s\S]*?)\[\/(?:smallcaps|sc)\]/gi, '<span class="text-smallcaps">$1</span>');
+        t = t.replace(/\[(?:u|underline)\]([\s\S]*?)\[\/(?:u|underline)\]/gi, '<span class="text-underline">$1</span>');
+        t = t.replace(/\[(?:s|strike)\]([\s\S]*?)\[\/(?:s|strike)\]/gi, '<del>$1</del>');
+        t = t.replace(/~~([\s\S]*?)~~/g, '<del>$1</del>');
+        t = t.replace(/\[inset\]([\s\S]*?)\[\/inset\]/gi, '<span class="inset-text">$1</span>');
         // Bold + Italic: ***text***
         t = t.replace(/\*\*\*(.*?)\*\*\*/g, '<strong><em>$1</em></strong>');
         // Bold: **text** or __text__

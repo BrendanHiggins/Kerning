@@ -9,7 +9,7 @@ export class ThemeEngine {
      * Generates base responsive typography CSS suitable for both Web/EPUB and Print.
      */
     generateBaseStyles(theme) {
-        const { typography, dropCaps, sceneBreak } = theme;
+        const { typography, dropCaps, sceneBreak, runningHeaders } = theme;
         let fontFaceCss = '';
         if (Array.isArray(typography.customFonts)) {
             for (const font of typography.customFonts) {
@@ -36,9 +36,16 @@ ${fontFaceCss}
   --body-font: ${typography.bodyFont};
   --heading-font: ${typography.headingFont};
   --inset-font: ${typography.insetFont || '"Courier Prime", "JetBrains Mono", monospace'};
+  --header-font: ${runningHeaders?.font || 'var(--heading-font)'};
   --base-font-size: ${typography.baseFontSize};
+  --heading-font-size: ${typography.headingFontSize || '18pt'};
+  --inset-font-size: ${typography.insetFontSize || '9.5pt'};
+  --header-font-size: ${runningHeaders?.fontSize || '8.5pt'};
   --base-line-height: ${typography.baseLineHeight};
-  --text-indent: ${typography.textIndent};
+  --text-indent: ${typography.paragraphStyle === 'block' ? '0em' : typography.textIndent};
+  --para-spacing: ${typography.paragraphStyle === 'block' ? (typography.paragraphSpacing || '0.7em') : (typography.paragraphSpacing || '0em')};
+  --chapter-top-drop: ${typography.chapterTopDrop || '0.5in'};
+  --chapter-title-align: ${typography.chapterTitleAlign || 'center'};
   --drop-cap-color: ${dropCaps.color || '#111827'};
 }
 
@@ -68,18 +75,25 @@ h1, h2, h3, h4 {
   page-break-after: avoid;
 }
 
+.section-header {
+  padding-top: var(--chapter-top-drop, 0.5in);
+  text-align: var(--chapter-title-align, center);
+}
+
 h1.chapter-title {
-  font-size: 1.85em;
-  margin-top: 2.5em;
+  font-size: var(--heading-font-size, 18pt);
+  margin-top: 0.2em;
   margin-bottom: 0.8em;
+  text-align: var(--chapter-title-align, center);
   letter-spacing: 0.05em;
   text-transform: uppercase;
 }
 
 h2.chapter-subtitle {
-  font-size: 1.15em;
+  font-size: calc(var(--heading-font-size, 18pt) * 0.65);
   font-style: italic;
   font-weight: normal;
+  text-align: var(--chapter-title-align, center);
   margin-top: -0.4em;
   margin-bottom: 2em;
   color: #4b5563;
@@ -94,7 +108,7 @@ h3 {
 /* Standard Paragraphs & Indentation Rules */
 p {
   margin-top: 0;
-  margin-bottom: 0;
+  margin-bottom: var(--para-spacing, 0);
   text-indent: var(--text-indent);
 }
 
@@ -129,10 +143,20 @@ ${dropCaps.enabled ? (dropCaps.style === 'inline_bold' ? `
   font-weight: 800 !important;
   color: var(--drop-cap-color, inherit);
 }
+` : (dropCaps.style?.startsWith('smallcaps') ? `
+/* Small Capitals Lead-in Words */
+.has-drop-cap .section-content > p:first-of-type::first-letter,
+.has-drop-cap .chapter-opening > p:first-of-type::first-letter {
+  float: none !important;
+  font-size: inherit !important;
+  line-height: inherit !important;
+  font-family: inherit !important;
+  padding: 0 !important;
+}
 ` : `
 /* Classic Drop Cap (2–3 lines tall) */
-.has-drop-cap:not(.dropcap-inline) .section-content > p:first-of-type::first-letter,
-.has-drop-cap:not(.dropcap-inline) .chapter-opening > p:first-of-type::first-letter,
+.has-drop-cap:not(.dropcap-inline):not(.dropcap-smallcaps) .section-content > p:first-of-type::first-letter,
+.has-drop-cap:not(.dropcap-inline):not(.dropcap-smallcaps) .chapter-opening > p:first-of-type::first-letter,
 .has-drop-cap-classic .section-content > p:first-of-type::first-letter,
 .has-drop-cap-classic .chapter-opening > p:first-of-type::first-letter {
   float: left;
@@ -145,7 +169,7 @@ ${dropCaps.enabled ? (dropCaps.style === 'inline_bold' ? `
   color: var(--drop-cap-color);
   font-weight: bold;
 }
-`) : `
+`)) : `
 .has-drop-cap .section-content > p:first-of-type::first-letter,
 .has-drop-cap .chapter-opening > p:first-of-type::first-letter {
   float: none !important;
@@ -156,11 +180,29 @@ ${dropCaps.enabled ? (dropCaps.style === 'inline_bold' ? `
 }
 `}
 
-/* Blockquotes, Inset text, Pre, and Code must NEVER be dropcapped */
+/* Small Capitals Lead-in Words */
+.chapter-lead-in-words {
+  font-variant: small-caps;
+  font-feature-settings: "smcp", "c2sc";
+  letter-spacing: 0.06em;
+}
+
+.chapter-lead-in-words.lead-in-bold {
+  font-weight: 700;
+}
+
+/* Blockquotes, Inset text, Alignment blocks, Vertical Position blocks, Pre, and Code must NEVER be dropcapped */
 blockquote p::first-letter,
 blockquote::first-letter,
 .inset-text p::first-letter,
 .inset-text::first-letter,
+.align-block p::first-letter,
+.align-block::first-letter,
+p:has(> .align-block)::first-letter,
+p:has(> .inset-text)::first-letter,
+.vpos-block p::first-letter,
+.vpos-block::first-letter,
+p.paragraph-spacer::first-letter,
 pre p::first-letter,
 pre::first-letter,
 code p::first-letter,
@@ -199,6 +241,7 @@ hr.scene-break::before {
 /* Blockquotes & Inset Reading Sections */
 blockquote, .inset-text, pre, code {
   font-family: var(--inset-font);
+  font-size: var(--inset-font-size, 9.5pt);
 }
 
 blockquote {
@@ -223,6 +266,69 @@ p.paragraph-spacer {
   height: 1.2em;
   min-height: 1.2em;
   line-height: 1.2em;
+}
+
+/* Custom Markdown Alignment, Vertical Placement, Casing & Images */
+.align-block {
+  display: block;
+  width: 100%;
+  text-indent: 0 !important;
+}
+.align-left, .align-left p { text-align: left !important; text-indent: 0 !important; }
+.align-center,
+.align-center p,
+.align-center div,
+.align-center h1,
+.align-center h2,
+.align-center h3,
+[class*="align-center"] p,
+.vpos-block.align-center,
+.vpos-block.align-center p,
+.vpos-block.align-center div {
+  text-align: center !important;
+  text-indent: 0 !important;
+}
+.align-right, .align-right p { text-align: right !important; text-indent: 0 !important; }
+.align-justify, .align-justify p { text-align: justify !important; }
+
+.vpos-block {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+}
+.vpos-block p {
+  text-indent: 0 !important;
+}
+.vpos-0 { margin-top: 0 !important; }
+.vpos-25 { margin-top: 18vh !important; }
+.vpos-50 { margin-top: 36vh !important; }
+.vpos-75 { margin-top: 54vh !important; }
+.vpos-100 { margin-top: 68vh !important; }
+
+.text-uppercase { text-transform: uppercase; letter-spacing: 0.04em; }
+.text-smallcaps { font-variant: small-caps; font-feature-settings: "smcp"; letter-spacing: 0.03em; }
+.text-underline { text-decoration: underline; text-underline-offset: 2px; }
+
+.page-break {
+  break-after: page;
+  page-break-after: always;
+  height: 0;
+  margin: 0;
+  border: none;
+}
+
+figure.folio-figure {
+  margin: 1.2em auto;
+  text-align: center;
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+figure.folio-figure.align-left { text-align: left; margin-left: 0; }
+figure.folio-figure.align-right { text-align: right; margin-right: 0; }
+figure.folio-figure img.folio-image {
+  max-width: 100%;
+  height: auto;
+  display: inline-block;
 }
 
 /* Part Banner / Section Breakers (Isolated Centered Page) */
@@ -383,8 +489,8 @@ p.paragraph-spacer {
   font-size: 1em;
 }
 
-.section-copyright p,
-.folio-section-copyright p {
+.section-copyright p:not(.align-center):not([class*="align-center"]),
+.folio-section-copyright p:not(.align-center):not([class*="align-center"]) {
   text-indent: 0 !important;
   margin-bottom: 0.8em;
   text-align: left;

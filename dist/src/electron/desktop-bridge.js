@@ -165,6 +165,24 @@ export class DesktopBridge {
             if (val.project.manuscript) {
                 serializable.sections = [];
             }
+            // Save image assets into images/ folder alongside project
+            if (val.project.assets && typeof val.project.assets === 'object') {
+                const imagesDir = path.join(targetDir, 'images');
+                for (const [assetName, dataUrl] of Object.entries(val.project.assets)) {
+                    if (dataUrl && typeof dataUrl === 'string' && dataUrl.startsWith('data:image/')) {
+                        if (!fs.existsSync(imagesDir))
+                            fs.mkdirSync(imagesDir, { recursive: true });
+                        const cleanFileName = assetName.replace(/[^a-zA-Z0-9._-]/g, '_');
+                        const destPath = path.join(imagesDir, cleanFileName);
+                        if (!fs.existsSync(destPath)) {
+                            const base64Data = dataUrl.split(',')[1];
+                            if (base64Data) {
+                                fs.writeFileSync(destPath, Buffer.from(base64Data, 'base64'));
+                            }
+                        }
+                    }
+                }
+            }
             fs.writeFileSync(targetPath, JSON.stringify(serializable, null, 2), 'utf8');
             return { success: true, filePath: targetPath };
         }
@@ -358,6 +376,9 @@ export class DesktopBridge {
                         missingManuscript = { path: ms.path, absolutePath: ms.absolutePath };
                     }
                 }
+                // Auto-discover and enrich local image assets referenced via asset://
+                const manuscriptFolder = ms?.absolutePath ? path.dirname(ms.absolutePath) : projectDir;
+                this.enrichProjectAssets(val.project, projectDir, manuscriptFolder);
                 // Verify and resolve custom fonts relative to project file
                 const missingFonts = [];
                 const missingFontDetails = [];
@@ -399,6 +420,8 @@ export class DesktopBridge {
                     const issues = val.issues.map(i => `${i.field}: ${i.message}`).join(', ');
                     return { success: false, error: `Invalid markdown manuscript: ${issues}` };
                 }
+                const fileDir = path.dirname(filePath);
+                this.enrichProjectAssets(val.project, fileDir, fileDir);
                 return { success: true, project: val.project };
             }
             else {
@@ -458,6 +481,144 @@ export class DesktopBridge {
         }
         const val = validateAndNormalizeBookProject(project);
         return val.project;
+    }
+    /**
+     * Resolves an asset file from disk given an asset name and an optional context path.
+     * Tolerates spaces vs underscores, URL-encoding, and case-insensitivity.
+     */
+    resolveAsset(assetName, contextFilePath) {
+        try {
+            const cleanName = assetName.replace(/^asset:\/\/+/i, '').trim();
+            const decoded = decodeURIComponent(cleanName);
+            const candidates = new Set([
+                cleanName,
+                decoded,
+                cleanName.replace(/_/g, ' '),
+                cleanName.replace(/_-_/g, ' - ').replace(/_/g, ' '),
+                decoded.replace(/_/g, ' '),
+                decoded.replace(/_-_/g, ' - ').replace(/_/g, ' ')
+            ]);
+            const dirsToSearch = new Set();
+            if (contextFilePath) {
+                let baseDir = contextFilePath;
+                try {
+                    if (fs.existsSync(contextFilePath)) {
+                        baseDir = fs.statSync(contextFilePath).isDirectory() ? contextFilePath : path.dirname(contextFilePath);
+                    }
+                    else {
+                        baseDir = path.dirname(contextFilePath);
+                    }
+                }
+                catch (_) {
+                    baseDir = path.dirname(contextFilePath);
+                }
+                dirsToSearch.add(baseDir);
+                dirsToSearch.add(path.join(baseDir, 'images'));
+                dirsToSearch.add(path.join(baseDir, 'assets'));
+            }
+            dirsToSearch.add(path.join(this.rootDir, 'output'));
+            dirsToSearch.add(path.join(this.rootDir, 'output', 'images'));
+            dirsToSearch.add(process.cwd());
+            for (const dir of dirsToSearch) {
+                if (!fs.existsSync(dir))
+                    continue;
+                // Direct candidate file existence check
+                for (const candidate of candidates) {
+                    const direct = path.join(dir, candidate);
+                    if (fs.existsSync(direct) && fs.statSync(direct).isFile()) {
+                        return this.buildAssetResponse(direct);
+                    }
+                }
+                // Fuzzy case-insensitive and whitespace/underscore-tolerant directory scan
+                try {
+                    const entries = fs.readdirSync(dir);
+                    const normCandidates = Array.from(candidates).map(c => c.toLowerCase().replace(/[-_\s]+/g, '_'));
+                    for (const entry of entries) {
+                        const normEntry = entry.toLowerCase().replace(/[-_\s]+/g, '_');
+                        if (normCandidates.includes(normEntry)) {
+                            const matchedPath = path.join(dir, entry);
+                            if (fs.statSync(matchedPath).isFile()) {
+                                return this.buildAssetResponse(matchedPath);
+                            }
+                        }
+                    }
+                }
+                catch (_) { }
+            }
+            return { success: false, error: `Asset not found: ${assetName}` };
+        }
+        catch (err) {
+            return { success: false, error: err.message };
+        }
+    }
+    buildAssetResponse(filePath) {
+        const ext = path.extname(filePath).toLowerCase();
+        const mimeMap = {
+            '.png': 'image/png',
+            '.jpg': 'image/jpeg',
+            '.jpeg': 'image/jpeg',
+            '.webp': 'image/webp',
+            '.svg': 'image/svg+xml',
+            '.gif': 'image/gif'
+        };
+        const mime = mimeMap[ext] || 'image/png';
+        const buf = fs.readFileSync(filePath);
+        return {
+            success: true,
+            filePath: path.resolve(filePath),
+            dataUrl: `data:${mime};base64,${buf.toString('base64')}`
+        };
+    }
+    /**
+     * Auto-discovers and populates dataUrls for local image assets referenced via asset://
+     */
+    enrichProjectAssets(project, projectDir, manuscriptDir) {
+        project.assets = project.assets || {};
+        const assetRefs = new Set();
+        const collectFromText = (txt) => {
+            if (!txt)
+                return;
+            const matches = txt.matchAll(/asset:\/\/([^\s)"'>]+)/gi);
+            for (const m of matches) {
+                if (m[1])
+                    assetRefs.add(m[1]);
+            }
+        };
+        if (project.rawMarkdown) {
+            collectFromText(project.rawMarkdown);
+        }
+        for (const sec of project.sections || []) {
+            if (sec.markdownContent)
+                collectFromText(sec.markdownContent);
+            if (sec.htmlContent)
+                collectFromText(sec.htmlContent);
+        }
+        const contextPaths = [manuscriptDir, projectDir].filter(Boolean);
+        for (const ref of assetRefs) {
+            for (const ctx of contextPaths) {
+                const res = this.resolveAsset(ref, ctx);
+                if (res.success && res.dataUrl) {
+                    project.assets[ref] = res.dataUrl;
+                    const decoded = decodeURIComponent(ref);
+                    project.assets[decoded] = res.dataUrl;
+                    if (res.filePath) {
+                        project.assets[path.basename(res.filePath)] = res.dataUrl;
+                    }
+                    break;
+                }
+            }
+        }
+        // Replace unresolved asset:// in section htmlContent if dataUrl was discovered
+        for (const sec of project.sections || []) {
+            if (sec.htmlContent && sec.htmlContent.includes('asset://')) {
+                for (const [key, dataUrl] of Object.entries(project.assets)) {
+                    const target = `asset://${key}`;
+                    if (sec.htmlContent.includes(target)) {
+                        sec.htmlContent = sec.htmlContent.split(target).join(dataUrl);
+                    }
+                }
+            }
+        }
     }
 }
 //# sourceMappingURL=desktop-bridge.js.map

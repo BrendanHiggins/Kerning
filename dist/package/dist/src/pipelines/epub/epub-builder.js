@@ -216,7 +216,16 @@ export class EpubBuilder {
     generateSectionXhtml(section, project) {
         const { metadata } = project;
         const epubType = this.resolveEpubType(section.subType);
-        const dropCapClass = (section.dropCap ?? (section.type === 'body')) ? 'has-drop-cap' : '';
+        const dropCapSetting = project.theme?.dropCaps;
+        const isChapter = section.dropCap ?? (section.type === 'body');
+        const isSmallCaps = dropCapSetting?.enabled && isChapter && dropCapSetting.style?.startsWith('smallcaps');
+        const dropCapClass = isChapter ? (isSmallCaps ? 'has-drop-cap dropcap-smallcaps' : (dropCapSetting?.style === 'inline_bold' ? 'has-drop-cap dropcap-inline' : 'has-drop-cap dropcap-classic')) : '';
+        let contentHtml = section.htmlContent;
+        if (isSmallCaps && dropCapSetting) {
+            const count = dropCapSetting.style?.includes('5') ? 5 : 3;
+            const isBold = !!dropCapSetting.style?.includes('bold');
+            contentHtml = this.wrapLeadInWords(contentHtml, count, isBold);
+        }
         return `<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE html>
 <html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops" lang="${metadata.language || 'en'}" xml:lang="${metadata.language || 'en'}">
@@ -229,11 +238,117 @@ export class EpubBuilder {
   <section class="folio-section folio-section-${section.subType} ${dropCapClass}" epub:type="${epubType}">
     ${this.generateSectionHeader(section, project)}
     <div class="section-content">
-      ${section.htmlContent}
+      ${contentHtml}
     </div>
   </section>
 </body>
 </html>`.trim();
+    }
+    wrapLeadInWords(html, wordCount, isBold) {
+        if (!html || !wordCount)
+            return html;
+        const pRegex = /<p\b([^>]*)>([\s\S]*?)<\/p>/gi;
+        let pMatch;
+        while ((pMatch = pRegex.exec(html)) !== null) {
+            const attrs = pMatch[1] || '';
+            const pInner = pMatch[2] || '';
+            // Skip spacers, scene breaks, insets, or aligned paragraphs
+            if (/(?:paragraph-spacer|scene-break|inset-text|blockquote|align-center|align-right|align-block)/i.test(attrs)) {
+                continue;
+            }
+            // Skip if this <p> is inside a blockquote, vpos-block, or align-block container
+            const beforeHtml = html.substring(0, pMatch.index);
+            const bqOpens = (beforeHtml.match(/<blockquote\b/gi) || []).length;
+            const bqCloses = (beforeHtml.match(/<\/blockquote>/gi) || []).length;
+            if (bqOpens > bqCloses)
+                continue;
+            const vposOpens = (beforeHtml.match(/<div\s+class="[^"]*(?:vpos-block|align-block)[^"]*"/gi) || []).length;
+            const divCloses = (beforeHtml.match(/<\/div>/gi) || []).length;
+            if (vposOpens > 0 && vposOpens > divCloses)
+                continue;
+            // Skip if paragraph starts with an alignment span, inset span, figure, or has no text words
+            const trimmedInner = pInner.trim();
+            if (!trimmedInner || /^<(?:span\s+class="[^"]*(?:align-block|inset-text)|figure\b|img\b|br\b)/i.test(trimmedInner)) {
+                continue;
+            }
+            if (pInner.includes('chapter-lead-in-words'))
+                return html;
+            const pStartIndex = pMatch.index + pMatch[0].indexOf('>') + 1;
+            const pEndIndex = pStartIndex + pInner.length;
+            let wordsSeen = 0;
+            let cutIndex = 0;
+            let inTag = false;
+            let inWord = false;
+            let currentTag = '';
+            const openTags = [];
+            for (let i = 0; i < pInner.length; i++) {
+                const ch = pInner[i];
+                if (ch === '<') {
+                    inTag = true;
+                    currentTag = '<';
+                }
+                else if (ch === '>') {
+                    inTag = false;
+                    currentTag += '>';
+                    const closeMatch = currentTag.match(/^<\/([a-zA-Z0-9]+)\s*>$/);
+                    if (closeMatch) {
+                        const cName = closeMatch[1].toLowerCase();
+                        for (let k = openTags.length - 1; k >= 0; k--) {
+                            if (openTags[k].name === cName) {
+                                openTags.splice(k, 1);
+                                break;
+                            }
+                        }
+                    }
+                    else if (!/\/\s*>$/.test(currentTag)) {
+                        const openMatch = currentTag.match(/^<([a-zA-Z0-9]+)\b/);
+                        if (openMatch) {
+                            const oName = openMatch[1].toLowerCase();
+                            if (!['br', 'hr', 'img'].includes(oName)) {
+                                openTags.push({ name: oName, openTag: currentTag });
+                            }
+                        }
+                    }
+                    currentTag = '';
+                }
+                else if (inTag) {
+                    currentTag += ch;
+                }
+                else {
+                    if (/\s/.test(ch)) {
+                        if (inWord) {
+                            inWord = false;
+                            wordsSeen++;
+                            if (wordsSeen === wordCount) {
+                                cutIndex = i;
+                                break;
+                            }
+                        }
+                    }
+                    else {
+                        inWord = true;
+                    }
+                }
+            }
+            if (inWord && wordsSeen < wordCount) {
+                wordsSeen++;
+                if (wordsSeen === wordCount) {
+                    cutIndex = pInner.length;
+                }
+            }
+            if (cutIndex === 0) {
+                cutIndex = pInner.length;
+                openTags.length = 0;
+            }
+            const leadInPart = pInner.substring(0, cutIndex);
+            const remainingPart = pInner.substring(cutIndex);
+            const closingTags = openTags.slice().reverse().map(t => `</${t.name}>`).join('');
+            const reopeningTags = openTags.map(t => t.openTag).join('');
+            const spanClass = isBold ? 'chapter-lead-in-words lead-in-bold' : 'chapter-lead-in-words';
+            const modifiedP = `<span class="${spanClass}">${leadInPart}${closingTags}</span>${reopeningTags}${remainingPart}`;
+            return html.substring(0, pStartIndex) + modifiedP + html.substring(pEndIndex);
+        }
+        return html;
     }
     generateSectionHeader(section, project) {
         if (section.showTitleInPrint === false)

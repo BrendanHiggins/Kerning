@@ -32,6 +32,7 @@ export interface NativeApi {
   exportEpub: (project: BookProject, targetPath?: string) => Promise<{ canceled: boolean; filePath?: string; sizeBytes?: number; warnings?: string[]; error?: string }>;
   exportPdf: (project: BookProject, targetPath?: string) => Promise<{ canceled: boolean; filePath?: string; sizeBytes?: number; error?: string }>;
   importMarkdownText: (content: string) => Promise<{ success: boolean; project?: BookProject; error?: string }>;
+  resolveAsset?: (assetName: string, contextPath?: string) => Promise<{ success: boolean; filePath?: string; dataUrl?: string; error?: string }>;
   revealInFolder: (filePath: string) => Promise<void>;
   openProjectDirectory?: (projectFilePath?: string) => Promise<{ success: boolean; dirPath?: string; error?: string }>;
   openExternal: (url: string) => Promise<void>;
@@ -60,6 +61,7 @@ const api: NativeApi = {
   exportEpub: (project: BookProject, targetPath?: string) => ipcRenderer.invoke('folioforge:export-epub', { project, targetPath }),
   exportPdf: (project: BookProject, targetPath?: string) => ipcRenderer.invoke('folioforge:export-pdf', { project, targetPath }),
   importMarkdownText: (content: string) => ipcRenderer.invoke('folioforge:import-markdown', { content }),
+  resolveAsset: (assetName: string, contextPath?: string) => ipcRenderer.invoke('folioforge:resolve-asset', { assetName, contextPath }),
   revealInFolder: (filePath: string) => ipcRenderer.invoke('folioforge:reveal-item', filePath),
   openProjectDirectory: (projectFilePath?: string) => ipcRenderer.invoke('folioforge:open-project-directory', projectFilePath),
   openExternal: (url: string) => ipcRenderer.invoke('folioforge:open-external', url),
