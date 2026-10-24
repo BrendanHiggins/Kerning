@@ -3,12 +3,19 @@
  * 
  * Exposes a secure, context-isolated bridge between the Electron main process
  * and the browser-based FolioForge Studio renderer.
+ * 
+ * Note: Electron preload scripts (.js) execute inside a CommonJS wrapper even when
+ * package.json sets "type": "module". Using require('electron') without top-level
+ * ESM import/export ensures compatibility across both tsc and Bun bundler builds.
  */
 
-import { contextBridge, ipcRenderer } from 'electron';
-import type { BookProject, CustomFontDefinition } from '../types/book.js';
+// eslint-disable-next-line @typescript-eslint/no-var-requires
+const { contextBridge, ipcRenderer } = require('electron') as typeof import('electron');
 
-export interface NativeApi {
+type BookProject = import('../types/book.js').BookProject;
+type CustomFontDefinition = import('../types/book.js').CustomFontDefinition;
+
+interface NativeApi {
   isElectron: boolean;
   platform: string;
   getEnvironmentInfo: () => Promise<{
@@ -26,7 +33,7 @@ export interface NativeApi {
   openMarkdownFile?: (defaultDir?: string) => Promise<{ canceled: boolean; filePath?: string; content?: string; error?: string }>;
   readMarkdownFile?: (filePath: string) => Promise<{ success: boolean; filePath?: string; content?: string; error?: string; notFound?: boolean }>;
   confirmUnsavedChanges?: (action?: string) => Promise<'save' | 'discard' | 'cancel'>;
-  saveProjectFile: (project: BookProject, filePath?: string, defaultDir?: string) => Promise<{ canceled: boolean; filePath?: string; error?: string }>;
+  saveProjectFile: (project: BookProject, filePath?: string, defaultDir?: string) => Promise<{ canceled: boolean; filePath?: string; manuscript?: { path: string; absolutePath?: string }; error?: string }>;
   saveMarkdownFile?: (content: string, filePath?: string, title?: string, defaultDir?: string, projectFilePath?: string) => Promise<{ canceled: boolean; filePath?: string; error?: string }>;
   importCustomFont?: (arg?: string | { role?: 'body' | 'heading' | 'inset'; projectFilePath?: string | null }) => Promise<{ canceled: boolean; font?: CustomFontDefinition; error?: string }>;
   exportEpub: (project: BookProject, targetPath?: string) => Promise<{ canceled: boolean; filePath?: string; sizeBytes?: number; warnings?: string[]; error?: string }>;

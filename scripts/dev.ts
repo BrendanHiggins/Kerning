@@ -112,6 +112,11 @@ async function main() {
       }
     }
     await new Promise(r => setTimeout(r, 600));
+    try {
+      await runBunBuild();
+    } catch (err: any) {
+      console.error('[Dev] Rebuild after stop error:', err?.message || err);
+    }
     isRestarting = false;
     spawnDesktopApp();
   }

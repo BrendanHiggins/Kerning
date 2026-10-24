@@ -324,7 +324,7 @@ ${sectionsHtml}
     while ((pMatch = pRegex.exec(html)) !== null) {
       const attrs = pMatch[1] || '';
       const pInner = pMatch[2] || '';
-      if (/(?:paragraph-spacer|scene-break|inset-text|blockquote|align-center|align-right|align-block)/i.test(attrs)) {
+      if (/(?:paragraph-spacer|scene-break|inset-text|blockquote|align-center|align-right|align-block|no-indent)/i.test(attrs)) {
         continue;
       }
       const beforeHtml = html.substring(0, pMatch.index);
@@ -332,12 +332,16 @@ ${sectionsHtml}
       const bqCloses = (beforeHtml.match(/<\/blockquote>/gi) || []).length;
       if (bqOpens > bqCloses) continue;
 
-      const vposOpens = (beforeHtml.match(/<div\s+class="[^"]*(?:vpos-block|align-block)[^"]*"/gi) || []).length;
+      const vposOpens = (beforeHtml.match(/<div\s+class="[^"]*(?:vpos-block|align-block|no-indent-block)[^"]*"/gi) || []).length;
       const divCloses = (beforeHtml.match(/<\/div>/gi) || []).length;
       if (vposOpens > 0 && vposOpens > divCloses) continue;
 
+      const listOpens = (beforeHtml.match(/<(?:ul|ol|li)\b/gi) || []).length;
+      const listCloses = (beforeHtml.match(/<\/(?:ul|ol|li)>/gi) || []).length;
+      if (listOpens > listCloses) continue;
+
       const trimmedInner = pInner.trim();
-      if (!trimmedInner || /^<(?:span\s+class="[^"]*(?:align-block|inset-text)|figure\b|img\b|br\b)/i.test(trimmedInner)) {
+      if (!trimmedInner || /^<(?:span\s+class="[^"]*(?:align-block|inset-text|no-indent-block)|figure\b|img\b|br\b)/i.test(trimmedInner)) {
         continue;
       }
       if (pInner.includes('chapter-lead-in-words')) return html;
@@ -430,7 +434,8 @@ ${sectionsHtml}
     }
 
     return `
-      <header class="section-header">
+      <header class="section-header${section.headerArt ? ' has-header-art' : ''}">
+        ${section.headerArt ? `<div class="chapter-header-art">${section.headerArt}</div>` : ''}
         <h1 class="chapter-title">${this.escapeHtml(section.title)}</h1>
         ${section.subtitle ? `<h2 class="chapter-subtitle">${this.escapeHtml(section.subtitle)}</h2>` : ''}
       </header>`;

@@ -116,6 +116,7 @@ dist
 node_modules/
 dist/
 build/
+release/
 out/
 *.exe
 *.dmg

@@ -50,7 +50,26 @@ function resolvePreloadScript(): string {
     path.join(rootDir, 'dist/src/electron/preload.js'),
     path.join(__dirname, '../electron/preload.js')
   ];
-  return candidates.find(p => fs.existsSync(p)) || path.join(__dirname, 'preload.js');
+  const found = candidates.find(p => fs.existsSync(p)) || path.join(__dirname, 'preload.js');
+  for (const candidate of candidates) {
+    try {
+      if (fs.existsSync(candidate)) {
+        const raw = fs.readFileSync(candidate, 'utf8');
+        if (/^\s*import\s+/m.test(raw) || /\bexport\s*\{/.test(raw)) {
+          const cjs = raw
+            .replace(/^\s*import\s+\{\s*createRequire\s*\}\s+from\s+["']node:module["'];?\s*$/gm, '')
+            .replace(/^\s*(?:var|const|let)\s+__require\s*=.*createRequire.*$/gm, '')
+            .replace(/__require\(["']electron["']\)/g, 'require("electron")')
+            .replace(/^\s*import\s+\{\s*contextBridge\s*,\s*ipcRenderer\s*\}\s+from\s+["']electron["'];?\s*$/gm, 'const { contextBridge, ipcRenderer } = require("electron");')
+            .replace(/^\s*export\s*\{\s*\};?\s*$/gm, '');
+          fs.writeFileSync(candidate, cjs, 'utf8');
+        }
+      }
+    } catch {
+      // Ignore if read-only
+    }
+  }
+  return found;
 }
 
 function resolveStudioHtml(): string {
@@ -362,10 +381,63 @@ ipcMain.handle('folioforge:open-project-dialog', async (event) => {
 
 ipcMain.handle('folioforge:open-project-path', async (event, filePath: string) => {
   try {
-    if (!filePath || !fs.existsSync(filePath)) {
+    let resolvedPath = filePath;
+    if (resolvedPath && !fs.existsSync(resolvedPath)) {
+      const baseName = path.basename(resolvedPath);
+      const searchRoots = [
+        app.getPath('documents'),
+        app.getPath('desktop'),
+        app.getPath('downloads'),
+        rootDir,
+        path.join(rootDir, 'output')
+      ];
+      let foundCandidate: string | undefined;
+      for (const dir of searchRoots) {
+        if (!dir || !fs.existsSync(dir)) continue;
+        const direct = path.join(dir, baseName);
+        if (fs.existsSync(direct) && fs.statSync(direct).isFile()) {
+          foundCandidate = direct;
+          break;
+        }
+        try {
+          const entries = fs.readdirSync(dir, { withFileTypes: true });
+          for (const entry of entries) {
+            if (entry.isDirectory() && !entry.name.startsWith('.') && entry.name !== 'node_modules') {
+              const subCandidate = path.join(dir, entry.name, baseName);
+              if (fs.existsSync(subCandidate) && fs.statSync(subCandidate).isFile()) {
+                foundCandidate = subCandidate;
+                break;
+              }
+            }
+          }
+          if (foundCandidate) break;
+        } catch {}
+      }
+      if (foundCandidate) {
+        resolvedPath = foundCandidate;
+      } else if (!path.isAbsolute(filePath)) {
+        // Legacy relative entry in recent projects: prompt user to locate once
+        const win = getDialogWindow(event.sender);
+        const dialogOpts = {
+          title: `Locate Project (${baseName})`,
+          defaultPath: app.getPath('documents'),
+          properties: ['openFile' as const],
+          filters: [
+            { name: 'Kerning Project (*.kerning)', extensions: ['kerning'] },
+            { name: 'Legacy Project JSON (*.json)', extensions: ['json'] }
+          ]
+        };
+        const res = win ? await dialog.showOpenDialog(win, dialogOpts) : await dialog.showOpenDialog(dialogOpts);
+        if (res.canceled || res.filePaths.length === 0) {
+          return { canceled: true };
+        }
+        resolvedPath = res.filePaths[0];
+      }
+    }
+    if (!resolvedPath || !fs.existsSync(resolvedPath)) {
       return { canceled: false, filePath, error: 'File not found', notFound: true };
     }
-    return await loadProjectWithRelocation(getDialogWindow(event.sender), filePath);
+    return await loadProjectWithRelocation(getDialogWindow(event.sender), resolvedPath);
   } catch (err: any) {
     return { canceled: false, filePath, error: err.message };
   }
@@ -556,6 +628,7 @@ ipcMain.handle('folioforge:save-project', async (event, payload: { project: Book
     return {
       canceled: false,
       filePath: saveRes.filePath,
+      manuscript: saveRes.manuscript,
       error: saveRes.error
     };
   } catch (err: any) {

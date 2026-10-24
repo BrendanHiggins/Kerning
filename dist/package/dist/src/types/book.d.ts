@@ -88,6 +88,8 @@ export interface DropCapSettings {
 export interface SceneBreakSettings {
     type: 'symbol' | 'image' | 'space';
     symbol?: string;
+    glyph?: string;
+    count?: number;
     imageUrl?: string;
     verticalSpace?: string;
 }
@@ -98,6 +100,8 @@ export interface RunningHeadersSettings {
     versoContent: 'book_title' | 'author_name' | 'chapter_title' | 'custom' | 'none';
     versoCustomText?: string;
     showRule: boolean;
+    ruleAbove?: boolean;
+    rulePosition?: 'above' | 'below' | 'both' | 'none';
     font?: string;
     fontSize?: string;
     letterSpacing?: string;
@@ -108,6 +112,7 @@ export interface PageNumberSettings {
     bodyFormat: 'arabic';
     startOnFirstChapter: boolean;
     suppressOnFirstPageOfSection: boolean;
+    showRule?: boolean;
 }
 export interface TocSettings {
     enabled: boolean;
@@ -132,6 +137,7 @@ export interface BookSection {
     subType: SectionSubType;
     title: string;
     subtitle?: string;
+    headerArt?: string;
     slug?: string;
     number?: number;
     htmlContent: string;

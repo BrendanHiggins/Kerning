@@ -1650,6 +1650,348 @@ runTest('AssetResolution', 'DesktopBridge resolves asset:// with spaces/undersco
   if (fs.existsSync(tempDir)) fs.rmdirSync(tempDir);
 });
 
+runTest('ChapterHeaderArt', 'Supports [above-header] and pipe modifier tags to place spot images into margin above chapter title', () => {
+  const parser = new MarkdownParser();
+
+  // Test 1: Tag wrapper syntax [above-header]...[/above-header]
+  const mdWithWrapper = `
+# Chapter 1: The Invasion
+
+[above-header]
+![ufo test|60%|center](asset://ufo_test.jpg)
+[/above-header]
+
+The ship hovered silently above the treetops.
+`;
+
+  const proj1 = parser.parse(mdWithWrapper);
+  const ch1 = proj1.sections.find(s => s.subType === 'chapter');
+  assert(ch1, 'Chapter 1 must exist');
+  assert(ch1.headerArt, 'Chapter 1 must have headerArt defined');
+  assert(ch1.headerArt.includes('chapter-header-art'), 'headerArt must have .chapter-header-art container');
+  assert(ch1.headerArt.includes('align-center'), 'headerArt must have align-center class');
+  assert(ch1.headerArt.includes('width: 60%'), 'headerArt must have width: 60%');
+  assert(ch1.headerArt.includes('src="asset://ufo_test.jpg"'), 'headerArt must preserve asset src');
+  assert(ch1.headerArt.includes('alt="ufo test"'), 'headerArt must preserve alt text');
+  assert(!ch1.htmlContent.includes('[above-header]'), 'htmlContent must not leak [above-header] tag');
+  assert(!ch1.htmlContent.includes('ufo_test.jpg'), 'htmlContent must not duplicate image in prose body');
+  assert(ch1.htmlContent.includes('The ship hovered silently'), 'htmlContent must contain chapter prose');
+
+  // Test 2: In-pipe syntax ![alt|width|align|above-header](src)
+  const mdWithPipe = `
+# Chapter 2: The Return
+
+![crest emblem|40%|center|above-header](asset://crest.png)
+
+Night fell upon the valley.
+`;
+
+  const proj2 = parser.parse(mdWithPipe);
+  const ch2 = proj2.sections.find(s => s.subType === 'chapter');
+  assert(ch2, 'Chapter 2 must exist');
+  assert(ch2.headerArt, 'Chapter 2 must have headerArt defined from pipe syntax');
+  assert(ch2.headerArt.includes('width: 40%'), 'headerArt must have width: 40%');
+  assert(ch2.headerArt.includes('src="asset://crest.png"'), 'headerArt must preserve crest asset src');
+  assert(!ch2.htmlContent.includes('above-header'), 'htmlContent must not contain above-header modifier');
+  assert(!ch2.htmlContent.includes('crest.png'), 'htmlContent must not duplicate crest in prose body');
+
+  // Test 3: EPUB output renders header art above chapter title
+  const epubBuilder = new EpubBuilder();
+  const epubResult = epubBuilder.build(proj1);
+  assert(epubResult && epubResult.buffer && epubResult.buffer.length > 0, 'EpubBuilder should successfully build with header art');
+  const chKey = Object.keys(epubResult.fileEntries).find(k => k.startsWith('OEBPS/sections/'));
+  assert(chKey && epubResult.fileEntries[chKey].includes('chapter-header-art'), 'EPUB chapter must contain chapter-header-art in section header');
+
+  // Test 4: Web preview Studio UI verification
+  const previewHtml = fs.readFileSync(path.join(rootDir, 'web-preview/index.html'), 'utf8');
+  assert(previewHtml.includes('.section-header.has-header-art'), 'Missing .section-header.has-header-art CSS rule');
+  assert(previewHtml.includes('.chapter-header-art'), 'Missing .chapter-header-art CSS rule');
+  assert(previewHtml.includes('handleInsertMarkdownHeaderImage'), 'Missing handleInsertMarkdownHeaderImage toolbar action');
+  assert(previewHtml.includes('renderChapterHeaderArt'), 'Missing renderChapterHeaderArt parser helper');
+});
+
+runTest('StudioUI', 'Expands manuscript editor and toolbar permanently to wide mode without dead space', () => {
+  const previewHtml = fs.readFileSync(path.join(rootDir, 'web-preview/index.html'), 'utf8');
+
+  // Verify editor expands permanently beyond narrow 960px constraint
+  assert(!previewHtml.includes('max-width: 960px;'), 'Editor wrapper must not be constrained to 960px');
+  assert(previewHtml.includes('.markdown-editor-wrapper {') && previewHtml.includes('max-width: 1720px;'), 'Editor wrapper must default permanently to wide mode (1720px max-width)');
+  assert(!previewHtml.includes('id="md-width-toggle-btn"'), 'Width toggle button should be removed per user request (wide is permanent default)');
+  assert(!previewHtml.includes('toggleMarkdownEditorWidth'), 'toggleMarkdownEditorWidth function should be removed');
+
+  // Verify viewport padding in markdown mode eliminates 100px bottom dead space and double scrollbars
+  assert(previewHtml.includes('body.view-mode-markdown #viewport'), 'Missing body.view-mode-markdown #viewport padding override');
+  assert(previewHtml.includes('padding: 12px 20px 16px 20px;'), 'Missing compact framing padding in markdown editor view');
+  assert(previewHtml.includes('.markdown-format-bar'), 'Missing .markdown-format-bar CSS class');
+});
+
+runTest('MarkdownExtensions', 'Supports [no-indent] tag and aliases to suppress paragraph indentation', () => {
+  const parser = new MarkdownParser();
+
+  // Test 1: Single paragraph with [no-indent]
+  const mdSingle = `
+# Chapter 1
+
+[no-indent]
+This first paragraph should not have any text indentation.
+[/no-indent]
+
+This second paragraph should have normal body indentation.
+`;
+  const projSingle = parser.parse(mdSingle);
+  const ch1 = projSingle.sections.find(s => s.subType === 'chapter');
+  assert(ch1, 'Chapter 1 must exist');
+  assert(ch1.htmlContent.includes('no-indent'), 'Single paragraph in [no-indent] must have no-indent class');
+  assert(ch1.htmlContent.includes('This first paragraph should not have any text indentation'), 'Must contain first paragraph text');
+  assert(ch1.htmlContent.includes('This second paragraph should have normal body indentation'), 'Must contain second paragraph text');
+
+  // Test 2: Multi-paragraph block in [no-indent]
+  const mdMulti = `
+# Chapter 2
+
+[no-indent]
+Line 1: System initiated.
+
+Line 2: Diagnostics verified.
+
+Line 3: Protocol complete.
+[/no-indent]
+
+A standard concluding paragraph.
+`;
+  const projMulti = parser.parse(mdMulti);
+  const ch2 = projMulti.sections.find(s => s.subType === 'chapter');
+  assert(ch2, 'Chapter 2 must exist');
+  assert(ch2.htmlContent.includes('no-indent-block'), 'Multi-paragraph [no-indent] must be wrapped in no-indent-block');
+  assert(ch2.htmlContent.includes('System initiated'), 'Must contain line 1');
+  assert(ch2.htmlContent.includes('Diagnostics verified'), 'Must contain line 2');
+  assert(ch2.htmlContent.includes('Protocol complete'), 'Must contain line 3');
+
+  // Test 3: Aliases ([noindent] and [flush])
+  const mdAliases = `
+# Chapter 3
+
+[noindent]
+Flush paragraph using noindent alias.
+[/noindent]
+
+[flush]
+Flush paragraph using flush alias.
+[/flush]
+`;
+  const projAliases = parser.parse(mdAliases);
+  const ch3 = projAliases.sections.find(s => s.subType === 'chapter');
+  assert(ch3, 'Chapter 3 must exist');
+  assert(ch3.htmlContent.includes('no-indent'), 'Aliases [noindent] and [flush] must produce no-indent styling');
+
+  // Test 4: CSS Theme Engine generates text-indent: 0 !important for .no-indent
+  const themeEngine = new ThemeEngine();
+  const baseCss = themeEngine.generateBaseStyles(projSingle.theme);
+  assert(baseCss.includes('.no-indent') && baseCss.includes('text-indent: 0 !important;'), 'Theme engine CSS must set text-indent: 0 !important on .no-indent');
+  assert(baseCss.includes('.no-indent-block') && baseCss.includes('text-indent: 0 !important;'), 'Theme engine CSS must set text-indent: 0 !important on .no-indent-block');
+
+  // Test 5: Studio UI toolbar contains [No Indent] button
+  const previewHtml = fs.readFileSync(path.join(rootDir, 'web-preview/index.html'), 'utf8');
+  assert(previewHtml.includes('format_indent_decrease'), 'web-preview/index.html must have format_indent_decrease icon');
+  assert(previewHtml.includes('No Indent'), 'web-preview/index.html must have No Indent toolbar button');
+  assert(previewHtml.includes('[no-indent]'), 'web-preview/index.html must include [no-indent] status bar tag');
+});
+
+runTest('ThemeEngine', 'Ensures bullet points and numbered lists match body text color, size, and typography', () => {
+  const themeEngine = new ThemeEngine();
+  const baseCss = themeEngine.generateBaseStyles(sampleProjectJson.theme);
+
+  // Verify list typography rules in ThemeEngine
+  assert(baseCss.includes('ul:not(.toc-list)') && baseCss.includes('color: #1a1a1a;'), 'ThemeEngine must set body text color #1a1a1a for ul');
+  assert(baseCss.includes('li:not(.toc-entry)') && baseCss.includes('color: #1a1a1a;'), 'ThemeEngine must set body text color #1a1a1a for li');
+  assert(baseCss.includes('li:not(.toc-entry)::marker') && baseCss.includes('color: #1a1a1a;'), 'ThemeEngine must set bullet marker color #1a1a1a');
+  assert(baseCss.includes('list-style-type: disc;'), 'ThemeEngine must set disc bullet list style');
+  assert(baseCss.includes('ul li::first-letter'), 'ThemeEngine must include list items in drop-cap immunity list');
+
+  // Verify list typography rules in web-preview/index.html
+  const previewHtml = fs.readFileSync(path.join(rootDir, 'web-preview/index.html'), 'utf8');
+  assert(previewHtml.includes('.folio-page ul:not(.toc-list)') && previewHtml.includes('color: #1a1a1a !important;'), 'web-preview must set #1a1a1a for .folio-page ul');
+  assert(previewHtml.includes('.folio-page li:not(.toc-entry)') && previewHtml.includes('color: #1a1a1a !important;'), 'web-preview must set #1a1a1a for .folio-page li');
+  assert(previewHtml.includes('.folio-page li:not(.toc-entry)::marker') && previewHtml.includes('color: #1a1a1a !important;'), 'web-preview must set #1a1a1a for li::marker');
+  assert(previewHtml.includes('.kindle-reading-area ul:not(.toc-list)'), 'web-preview must style lists in Kindle view mode');
+});
+
+runTest('SceneBreakRendering', 'Ensures scene break ornaments render with visible height, display block, and support all markdown formats', () => {
+  const themeEngine = new ThemeEngine();
+  const baseCss = themeEngine.generateBaseStyles(sampleProjectJson.theme);
+
+  // Verify ThemeEngine CSS for scene breaks
+  assert(baseCss.includes('hr.scene-break'), 'ThemeEngine must style hr.scene-break');
+  assert(baseCss.includes('overflow: visible !important;'), 'ThemeEngine hr.scene-break must have overflow: visible !important');
+  assert(baseCss.includes('display: block !important;'), 'ThemeEngine hr.scene-break must have display: block !important');
+  assert(baseCss.includes('min-height: 1.6em !important;'), 'ThemeEngine hr.scene-break must have min-height');
+  assert(baseCss.includes('--scene-break-symbol:'), 'ThemeEngine :root must define --scene-break-symbol');
+
+  // Verify web-preview/index.html CSS and variables
+  const previewHtml = fs.readFileSync(path.join(rootDir, 'web-preview/index.html'), 'utf8');
+  assert(previewHtml.includes('--scene-break-symbol: "* * *";'), 'web-preview :root must have default --scene-break-symbol "* * *"');
+  assert(!previewHtml.includes('value="❦"'), 'web-preview must remove ❦ (flueron/apple) from scene break choices');
+  assert(previewHtml.includes('id="scenebreak-glyph-select"'), 'web-preview must include separate icon dropdown');
+  assert(previewHtml.includes('id="scenebreak-count-stepper"'), 'web-preview must include separate count stepper/box');
+  assert(previewHtml.includes('function stepSceneBreakCount('), 'web-preview must define stepSceneBreakCount');
+  assert(previewHtml.includes('function updateSceneBreakGlyph('), 'web-preview must define updateSceneBreakGlyph');
+  assert(previewHtml.includes('hr.scene-break {') && previewHtml.includes('overflow: visible !important;'), 'web-preview hr.scene-break must have overflow: visible');
+  assert(previewHtml.includes('.kindle-reading-area hr.scene-break {'), 'web-preview must style hr.scene-break inside Kindle reading area');
+
+  // Verify MarkdownParser parses various scene break formats
+  const parser = new MarkdownParser();
+  const breakVariants = ['* * *', '***', '---', '- - -', '___', '_ _ _', '❦', '✦ ✦ ✦', '[scenebreak]', '[scene-break]'];
+  for (const variant of breakVariants) {
+    const md = `# Chapter 1\n\nParagraph before break.\n\n${variant}\n\nParagraph after break.`;
+    const proj = parser.parse(md, 'test.md');
+    const ch = proj.sections.find(s => s.type === 'body');
+    assert(ch && ch.htmlContent.includes('<hr class="scene-break" />'), `MarkdownParser failed to parse scene break variant "${variant}" into <hr class="scene-break" />`);
+  }
+
+  // Verify SemanticNormalizer detects and normalizes scene break patterns
+  const normalizer = new SemanticNormalizer({ detectSceneBreaks: true });
+  for (const variant of breakVariants) {
+    const htmlIn = `<p>${variant}</p>`;
+    const normalized = normalizer.normalize(htmlIn);
+    assert(normalized.includes('<hr class="scene-break" />'), `SemanticNormalizer failed to normalize "${variant}" to <hr class="scene-break" />`);
+  }
+});
+
+runTest('HorizontalRulesAndHeaderFooterDividers', 'Supports simple <hr> in text and dividing lines above running headers and page numbers', () => {
+  const themeEngine = new ThemeEngine();
+  const baseCss = themeEngine.generateBaseStyles(sampleProjectJson.theme);
+
+  // 1. Verify ThemeEngine CSS for simple horizontal rules
+  assert(baseCss.includes('hr.plain-rule') && baseCss.includes('border-top: 0.75pt solid #d1d5db'), 'ThemeEngine must style hr.plain-rule with clean border-top');
+  assert(baseCss.includes('hr.plain-rule::before') && baseCss.includes('display: none !important;'), 'ThemeEngine hr.plain-rule must suppress pseudo-elements');
+  assert(baseCss.includes('hr.plain-rule + p') && baseCss.includes('text-indent: 0 !important;'), 'ThemeEngine must suppress text indent after hr.plain-rule');
+
+  // 2. Verify MarkdownParser parses [rule], [rule:50%], [hr], [divider] into <hr class="plain-rule" />
+  const parser = new MarkdownParser();
+  const ruleVariants = [
+    { md: '[rule]', expected: '<hr class="plain-rule" />' },
+    { md: '[rule:50%]', expected: '<hr class="plain-rule" style="width: 50%;" />' },
+    { md: '[hr]', expected: '<hr class="plain-rule" />' },
+    { md: '[divider]', expected: '<hr class="plain-rule" />' },
+    { md: '[line]', expected: '<hr class="plain-rule" />' },
+    { md: '<hr class="plain-rule" />', expected: '<hr class="plain-rule" />' }
+  ];
+
+  for (const item of ruleVariants) {
+    const md = `# Chapter 1\n\nIntro paragraph.\n\n${item.md}\n\nContinuing paragraph.`;
+    const proj = parser.parse(md, 'test.md');
+    const ch = proj.sections.find(s => s.type === 'body');
+    assert(ch && ch.htmlContent.includes(item.expected), `MarkdownParser failed to parse "${item.md}" into "${item.expected}"`);
+    assert(ch && !ch.htmlContent.includes('class="scene-break"'), `MarkdownParser should not categorize "${item.md}" as an ornamental scene break`);
+  }
+
+  // 3. Verify YAML frontmatter for header and footer dividing lines
+  const mdWithFrontmatter = `---
+title: Rule Test Book
+author: Author Name
+headerRule: above
+footerRule: true
+---
+
+# Chapter 1
+
+Body text here.`;
+  const projWithRules = parser.parse(mdWithFrontmatter, 'rules.md');
+  assert(projWithRules.theme.runningHeaders.ruleAbove === true, 'headerRule: above should set runningHeaders.ruleAbove to true');
+  assert(projWithRules.theme.pageNumbers.showRule === true, 'footerRule: true should set pageNumbers.showRule to true');
+
+  // 4. Verify CssPagedMediaCompiler header & footer rules
+  const pagedCompiler = new CssPagedMediaCompiler();
+  const pagedCss = pagedCompiler.compile(projWithRules);
+  assert(pagedCss.includes('.pagedjs_margin-top-center') && pagedCss.includes('border-top: 0.5pt solid #d1d5db'), 'Paged.js CSS must include border-top on margin-top when ruleAbove is true');
+  assert(pagedCss.includes('.pagedjs_margin-bottom-center') && pagedCss.includes('border-top: 0.5pt solid #d1d5db'), 'Paged.js CSS must include border-top on margin-bottom when pageNumbers.showRule is true');
+
+  // 5. Verify SemanticNormalizer preserves plain-rule
+  const normalizer = new SemanticNormalizer({ detectSceneBreaks: true });
+  const normalizedRule = normalizer.normalize('<p>[rule]</p>');
+  assert(normalizedRule.includes('<hr class="plain-rule" />'), 'SemanticNormalizer must convert [rule] to <hr class="plain-rule" />');
+  const normalizedHtml = normalizer.normalize('<hr class="plain-rule" />');
+  assert(normalizedHtml.includes('class="plain-rule"'), 'SemanticNormalizer must preserve class="plain-rule" and not overwrite to scene-break');
+
+  // 6. Verify web-preview/index.html UI components and functions
+  const previewHtml = fs.readFileSync(path.join(rootDir, 'web-preview/index.html'), 'utf8');
+  assert(previewHtml.includes('id="header-rule-above-check"'), 'web-preview must have #header-rule-above-check');
+  assert(previewHtml.includes('id="footer-rule-check"'), 'web-preview must have #footer-rule-check');
+  assert(previewHtml.includes('function toggleHeaderRuleAbove('), 'web-preview must define toggleHeaderRuleAbove');
+  assert(previewHtml.includes('function toggleFooterRule('), 'web-preview must define toggleFooterRule');
+  assert(previewHtml.includes('function handleInsertMarkdownRule('), 'web-preview must define handleInsertMarkdownRule');
+  assert(previewHtml.includes('folio-header-rule-above'), 'web-preview must define folio-header-rule-above CSS');
+  assert(previewHtml.includes('folio-footer-rule-above'), 'web-preview must define folio-footer-rule-above CSS');
+  assert(previewHtml.includes('hr.plain-rule'), 'web-preview must define hr.plain-rule CSS');
+});
+
+// =========================================================================
+// 22. Linked Manuscript Refresh on Load & External Edit Preservation
+// =========================================================================
+
+runTest('Electron', 'Kerning project refreshes external .md edits on load, protects external .md on theme save, and slims legacy .kerning files', () => {
+  const bridge = new DesktopBridge(rootDir);
+  const sample = bridge.loadSampleProject();
+  const initialMd = `# Chapter 1: Initial Draft\n\nOriginal first paragraph.\n`;
+  sample.rawMarkdown = initialMd;
+  sample.metadata.title = 'Sync Verification Book';
+
+  const testKerningPath = path.join(rootDir, 'output', 'sync-verification-book.kerning');
+  const testMdPath = path.join(rootDir, 'output', 'sync-verification-book.md');
+
+  if (fs.existsSync(testKerningPath)) fs.unlinkSync(testKerningPath);
+  if (fs.existsSync(testMdPath)) fs.unlinkSync(testMdPath);
+
+  // 1. Save initial project
+  const saveRes = bridge.saveProject(sample, testKerningPath);
+  assert(saveRes.success === true, 'Initial project save must succeed');
+  assert(saveRes.manuscript && saveRes.manuscript.path === 'sync-verification-book.md', 'Save result must return linked manuscript info');
+
+  // 2. Externally edit the linked .md file on disk
+  const externallyEditedMd = `# Chapter 1: Revised Draft\n\nExternally edited paragraph in Markdown.\n\n# Chapter 2: New External Chapter\n\nBrand new second chapter added outside Kerning.\n`;
+  fs.writeFileSync(testMdPath, externallyEditedMd, 'utf8');
+
+  // 3. Simulate saving theme/layout settings in Kerning when manuscript was NOT edited in-app (_saveManuscriptToDisk: false)
+  const inMemoryStaleProject = JSON.parse(JSON.stringify(sample));
+  inMemoryStaleProject.manuscript = saveRes.manuscript;
+  inMemoryStaleProject.rawMarkdown = initialMd; // stale in-memory text
+  inMemoryStaleProject._saveManuscriptToDisk = false;
+  inMemoryStaleProject.theme.sceneBreak = { type: 'symbol', symbol: '✦ ✦ ✦', glyph: '✦', count: 3, verticalSpace: '1.5em' };
+
+  const themeSaveRes = bridge.saveProject(inMemoryStaleProject, testKerningPath);
+  assert(themeSaveRes.success === true, 'Theme save must succeed');
+  assert(fs.readFileSync(testMdPath, 'utf8') === externallyEditedMd, 'Saving .kerning layout settings with _saveManuscriptToDisk: false must NEVER overwrite external .md edits on disk');
+
+  // 4. Freshly load the .kerning project and verify external .md edits appear immediately on load
+  const loadRes = bridge.loadProjectFromFile(testKerningPath);
+  assert(loadRes.success === true, 'Loading .kerning project must succeed');
+  assert(loadRes.project.rawMarkdown === externallyEditedMd, 'Loaded project must immediately contain fresh external .md content');
+  assert(loadRes.project.sections.length === 2, `Loaded project must have 2 chapters from external .md, got ${loadRes.project.sections.length}`);
+  assert(loadRes.project.sections[1].title.includes('New External Chapter'), 'Loaded project must include new chapter from external .md');
+  assert(loadRes.project.theme.sceneBreak.glyph === '✦', 'Loaded project must retain saved .kerning theme settings');
+
+  // 5. Simulate a legacy/bloated .kerning file (e.g. saved with embedded rawMarkdown & sections) and verify loadProjectFromFile slims it on disk
+  const bloatedKerning = JSON.parse(fs.readFileSync(testKerningPath, 'utf8'));
+  bloatedKerning.rawMarkdown = initialMd;
+  bloatedKerning.sections = [{ id: 'sec-1', type: 'body', subType: 'chapter', title: 'Stale Chapter', htmlContent: '<p>Stale</p>' }];
+  fs.writeFileSync(testKerningPath, JSON.stringify(bloatedKerning, null, 2), 'utf8');
+
+  const reloadBloated = bridge.loadProjectFromFile(testKerningPath);
+  assert(reloadBloated.success === true, 'Loading bloated .kerning must succeed');
+  assert(reloadBloated.project.rawMarkdown === externallyEditedMd, 'Bloated .kerning must still defer to external .md on load');
+  const cleanedDiskKerning = JSON.parse(fs.readFileSync(testKerningPath, 'utf8'));
+  assert(cleanedDiskKerning.rawMarkdown === undefined, 'Bloated .kerning on disk must be automatically stripped of rawMarkdown on load');
+  assert(Array.isArray(cleanedDiskKerning.sections) && cleanedDiskKerning.sections.length === 0, 'Bloated .kerning on disk must have sections cleared to [] on load');
+
+  // 6. Verify preload.js is pure CommonJS (no ESM import/export statements that break Electron preload context)
+  const preloadDist = fs.readFileSync(path.join(rootDir, 'dist/electron/preload.js'), 'utf8');
+  assert(!/^\s*import\s+/m.test(preloadDist), 'dist/electron/preload.js must not contain top-level ESM import statements');
+  assert(preloadDist.includes('require('), 'dist/electron/preload.js must use CommonJS require()');
+
+  fs.unlinkSync(testKerningPath);
+  fs.unlinkSync(testMdPath);
+});
+
 console.log('\n====================================================');
 console.log(` Test Summary: ${passedCount} Passed, ${failedCount} Failed`);
 console.log('====================================================\n');

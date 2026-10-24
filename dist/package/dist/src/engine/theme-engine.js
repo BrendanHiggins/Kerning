@@ -47,6 +47,7 @@ ${fontFaceCss}
   --chapter-top-drop: ${typography.chapterTopDrop || '0.5in'};
   --chapter-title-align: ${typography.chapterTitleAlign || 'center'};
   --drop-cap-color: ${dropCaps.color || '#111827'};
+  --scene-break-symbol: "${sceneBreak.type === 'symbol' ? (sceneBreak.symbol || '* * *') : '***'}";
 }
 
 body {
@@ -80,6 +81,40 @@ h1, h2, h3, h4 {
   text-align: var(--chapter-title-align, center);
 }
 
+.section-header.has-header-art {
+  padding-top: calc(var(--chapter-top-drop, 0.5in) * 0.4);
+}
+
+.chapter-header-art {
+  display: flex;
+  margin-bottom: 0.75em;
+  width: 100%;
+  max-width: 100%;
+}
+
+.chapter-header-art.align-center {
+  justify-content: center;
+  text-align: center;
+}
+
+.chapter-header-art.align-left {
+  justify-content: flex-start;
+  text-align: left;
+}
+
+.chapter-header-art.align-right {
+  justify-content: flex-end;
+  text-align: right;
+}
+
+.chapter-header-art img,
+.chapter-header-art .folio-image {
+  display: inline-block;
+  object-fit: contain;
+  max-width: 100%;
+  height: auto;
+}
+
 h1.chapter-title {
   font-size: var(--heading-font-size, 18pt);
   margin-top: 0.2em;
@@ -110,6 +145,41 @@ p {
   margin-top: 0;
   margin-bottom: var(--para-spacing, 0);
   text-indent: var(--text-indent);
+}
+
+/* Unordered & Ordered Lists */
+ul:not(.toc-list),
+ol:not(.toc-list) {
+  color: #1a1a1a;
+  font-family: var(--body-font);
+  font-size: var(--base-font-size);
+  line-height: var(--base-line-height);
+  margin-top: 0.5em;
+  margin-bottom: 0.8em;
+  padding-left: 1.6em;
+}
+
+ul:not(.toc-list) {
+  list-style-type: disc;
+}
+
+ol:not(.toc-list) {
+  list-style-type: decimal;
+}
+
+li:not(.toc-entry) {
+  color: #1a1a1a;
+  font-family: inherit;
+  font-size: 1em;
+  line-height: inherit;
+  margin-top: 0.2em;
+  margin-bottom: 0.25em;
+  text-indent: 0 !important;
+}
+
+li:not(.toc-entry)::marker {
+  color: #1a1a1a;
+  font-size: 1em;
 }
 
 /* The first paragraph of any chapter or after a heading, spacer, or scene break has NO indent */
@@ -200,13 +270,20 @@ blockquote::first-letter,
 .align-block::first-letter,
 p:has(> .align-block)::first-letter,
 p:has(> .inset-text)::first-letter,
+.no-indent-block p::first-letter,
+.no-indent-block::first-letter,
+p.no-indent::first-letter,
+p:has(> .no-indent-block)::first-letter,
 .vpos-block p::first-letter,
 .vpos-block::first-letter,
 p.paragraph-spacer::first-letter,
 pre p::first-letter,
 pre::first-letter,
 code p::first-letter,
-code::first-letter {
+code::first-letter,
+ul li::first-letter,
+ol li::first-letter,
+li::first-letter {
   float: none !important;
   display: inline !important;
   font-size: inherit !important;
@@ -220,22 +297,66 @@ code::first-letter {
 
 /* Ornamental Scene Breaks */
 hr.scene-break {
-  border: none;
-  text-align: center;
-  margin: ${sceneBreak.verticalSpace || '1.5em'} auto;
-  height: auto;
-  overflow: visible;
+  display: block !important;
+  border: none !important;
+  text-align: center !important;
+  margin: ${sceneBreak.verticalSpace || '1.5em'} auto !important;
+  height: auto !important;
+  min-height: 1.6em !important;
+  line-height: 1.6em !important;
+  overflow: visible !important;
+  color: #4b5563 !important;
+  clear: both !important;
+  background: transparent !important;
+  box-sizing: content-box !important;
   break-inside: avoid;
   page-break-inside: avoid;
 }
 
 hr.scene-break::before {
-  content: "${sceneBreak.type === 'symbol' ? (sceneBreak.symbol || '❦') : '***'}";
-  display: inline-block;
-  font-family: var(--heading-font);
-  font-size: 1.1em;
-  color: #6b7280;
-  letter-spacing: 0.4em;
+  content: "${sceneBreak.type === 'symbol' ? (sceneBreak.symbol || '* * *') : '***'}" !important;
+  display: block !important;
+  text-align: center !important;
+  font-family: var(--heading-font, inherit) !important;
+  font-size: 1.15em !important;
+  line-height: 1.2 !important;
+  color: #4b5563 !important;
+  letter-spacing: 0.35em !important;
+  padding-left: 0.35em !important;
+}
+
+/* Simple Horizontal Rules / Divider Lines */
+hr.plain-rule,
+hr.rule,
+hr.divider,
+hr:not(.scene-break) {
+  display: block !important;
+  border: none !important;
+  border-top: 0.75pt solid #d1d5db !important;
+  height: 0 !important;
+  min-height: 0 !important;
+  line-height: 0 !important;
+  margin: 1.5em auto !important;
+  width: 100% !important;
+  clear: both !important;
+  box-sizing: content-box !important;
+  overflow: visible !important;
+  background: transparent !important;
+}
+
+hr.plain-rule::before,
+hr.rule::before,
+hr.divider::before,
+hr:not(.scene-break)::before {
+  content: none !important;
+  display: none !important;
+}
+
+hr.plain-rule + p,
+hr.rule + p,
+hr.divider + p,
+hr:not(.scene-break) + p {
+  text-indent: 0 !important;
 }
 
 /* Blockquotes & Inset Reading Sections */
@@ -269,6 +390,18 @@ p.paragraph-spacer {
 }
 
 /* Custom Markdown Alignment, Vertical Placement, Casing & Images */
+.no-indent,
+p.no-indent,
+.no-indent-block,
+.no-indent-block p,
+p:has(> .no-indent-block) {
+  text-indent: 0 !important;
+}
+.no-indent-block {
+  display: block;
+  width: 100%;
+}
+
 .align-block {
   display: block;
   width: 100%;

@@ -71,7 +71,9 @@
     },
     "sceneBreak": {
       "type": "symbol",
-      "symbol": "❦",
+      "symbol": "* * *",
+      "glyph": "*",
+      "count": 3,
       "verticalSpace": "1.5em"
     },
     "runningHeaders": {

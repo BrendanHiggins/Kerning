@@ -129,7 +129,9 @@ export interface DropCapSettings {
 
 export interface SceneBreakSettings {
   type: 'symbol' | 'image' | 'space';
-  symbol?: string;        // e.g., "❦", "* * *", "✦ ✦ ✦"
+  symbol?: string;        // e.g., "* * *", "✦ ✦ ✦", "❖ ❖ ❖"
+  glyph?: string;         // Single icon/glyph: "*", "—", "-", "~", ".", "✦", "⁂", "X", "❖", "blank"
+  count?: number;         // Repetition count (1 to 12)
   imageUrl?: string;      // Optional SVG / PNG ornament URL
   verticalSpace?: string; // Space above and below break, e.g. "1.5em"
 }
@@ -141,6 +143,8 @@ export interface RunningHeadersSettings {
   versoContent: 'book_title' | 'author_name' | 'chapter_title' | 'custom' | 'none';
   versoCustomText?: string;
   showRule: boolean;      // Subtle horizontal rule under header
+  ruleAbove?: boolean;    // Subtle horizontal rule above running header
+  rulePosition?: 'above' | 'below' | 'both' | 'none';
   font?: string;
   fontSize?: string;      // e.g. '8.5pt'
   letterSpacing?: string; // e.g. '0.12em' (uppercase small caps style)
@@ -152,6 +156,7 @@ export interface PageNumberSettings {
   bodyFormat: 'arabic';                          // Arabic numerals (1, 2, 3)
   startOnFirstChapter: boolean;                  // Reset to page 1 at chapter 1
   suppressOnFirstPageOfSection: boolean;         // Hide on chapter title pages
+  showRule?: boolean;                            // Subtle horizontal rule above page number in footer
 }
 
 export interface TocSettings {
@@ -179,6 +184,7 @@ export interface BookSection {
   subType: SectionSubType;         // Specific semantic role
   title: string;                   // Display title
   subtitle?: string;               // Optional chapter subtitle / epigraph
+  headerArt?: string;              // Optional HTML/image rendered above chapter title in top margin
   slug?: string;                   // URL / filename safe identifier
   number?: number;                 // Numeric index for chapters (e.g. 1)
   htmlContent: string;             // Clean semantic HTML

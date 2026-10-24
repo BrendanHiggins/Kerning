@@ -64,6 +64,7 @@ export async function packageElectronApp() {
     version: rootPkg.version || "0.1.0",
     description: "Kerning Desktop Studio — The Easy Book Formatter: Long-form Book Layout & Multi-Format Publishing",
     main: "dist/electron/main.js",
+    type: "module",
     icon: "icons/pencil-ruler.png",
     author: rootPkg.author || "Kerning Core Architecture Team",
     license: rootPkg.license || "MIT",

@@ -64,7 +64,9 @@ export function createDefaultTheme(preset: TrimPreset = 'us_trade_6x9'): BookThe
     },
     sceneBreak: {
       type: 'symbol',
-      symbol: '❦',
+      symbol: '* * *',
+      glyph: '*',
+      count: 3,
       verticalSpace: '1.5em'
     },
     runningHeaders: {
@@ -244,6 +246,7 @@ export function validateAndNormalizeBookProject(input: Partial<BookProject>): Va
       subtitle: sec.subtitle,
       slug,
       number: assignedNumber,
+      headerArt: sec.headerArt,
       htmlContent: sec.htmlContent || (sec.markdownContent ? `<p>${sec.markdownContent}</p>` : '<p></p>'),
       markdownContent: sec.markdownContent,
       pageBreakBefore: sec.pageBreakBefore || (type === 'body' ? 'right' : 'always'),

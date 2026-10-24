@@ -37,6 +37,7 @@ export declare class MarkdownParser {
      */
     markdownToSemanticHtml(md: string, subType?: SectionSubType): string;
     private renderMarkdownImage;
+    private renderChapterHeaderArt;
     /**
      * Formats inline markdown: bold, italic, code, quotes, custom bracket tags, and visible trailing backslash line breaks.
      */

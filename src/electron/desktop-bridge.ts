@@ -98,7 +98,7 @@ export class DesktopBridge {
   /**
    * Validates and saves a BookProject JSON to disk
    */
-  public saveProject(project: BookProject, targetPath: string): { success: boolean; filePath: string; error?: string } {
+  public saveProject(project: BookProject, targetPath: string): { success: boolean; filePath: string; manuscript?: { path: string; absolutePath?: string }; error?: string } {
     try {
       const val = validateAndNormalizeBookProject(project);
       if (!val.valid || !val.project) {
@@ -118,6 +118,10 @@ export class DesktopBridge {
       // Store linked manuscript relative to the project file so the folder stays portable
       let manuscriptRel = project.manuscript?.path;
       let manuscriptAbs = project.manuscript?.absolutePath;
+
+      if (manuscriptAbs && !path.isAbsolute(manuscriptAbs)) {
+        manuscriptAbs = path.resolve(path.dirname(targetPath), manuscriptAbs);
+      }
 
       if (!manuscriptRel && !manuscriptAbs && (project as any).rawMarkdown) {
         // If rawMarkdown is provided but manuscript is not set, default to <slug>.md
@@ -139,12 +143,15 @@ export class DesktopBridge {
           absolutePath: manuscriptAbs
         };
         if ((project as any).rawMarkdown) {
-          try {
-            const mDir = path.dirname(manuscriptAbs);
-            if (!fs.existsSync(mDir)) fs.mkdirSync(mDir, { recursive: true });
-            fs.writeFileSync(manuscriptAbs, (project as any).rawMarkdown, 'utf8');
-          } catch (err) {
-            console.warn('Could not update linked manuscript file:', err);
+          const shouldWriteMd = (project as any)._saveManuscriptToDisk !== false || !fs.existsSync(manuscriptAbs);
+          if (shouldWriteMd) {
+            try {
+              const mDir = path.dirname(manuscriptAbs);
+              if (!fs.existsSync(mDir)) fs.mkdirSync(mDir, { recursive: true });
+              fs.writeFileSync(manuscriptAbs, (project as any).rawMarkdown, 'utf8');
+            } catch (err) {
+              console.warn('Could not update linked manuscript file:', err);
+            }
           }
         }
       } else {
@@ -175,8 +182,10 @@ export class DesktopBridge {
         if (font.path) delete font.dataUrl;
       }
 
-      // DO NOT embed rawMarkdown in the .kerning file - .kerning strictly references external files
+      // DO NOT embed rawMarkdown or transient flags in the .kerning file - .kerning strictly references external files
       delete (serializable as any).rawMarkdown;
+      delete (serializable as any)._saveManuscriptToDisk;
+      delete (serializable as any)._hasCustomEdits;
 
       // When manuscript is externally linked, chapters and text reside in the .md file,
       // keeping .kerning tiny (< 2KB)
@@ -203,7 +212,7 @@ export class DesktopBridge {
       }
 
       fs.writeFileSync(targetPath, JSON.stringify(serializable, null, 2), 'utf8');
-      return { success: true, filePath: targetPath };
+      return { success: true, filePath: targetPath, manuscript: val.project.manuscript };
     } catch (err: any) {
       return { success: false, filePath: targetPath, error: err.message };
     }
@@ -363,55 +372,93 @@ export class DesktopBridge {
         }
 
         const projectDir = path.dirname(filePath);
+        const kerningBase = path.basename(filePath, path.extname(filePath));
+        const titleSlug = this.slugify(val.project.metadata.title || kerningBase || 'manuscript');
 
-        // Resolve linked external manuscript (relative path first, then last known absolute path)
+        // Resolve linked external manuscript (relative path first, then last known absolute path, then sibling .md discovery)
         let missingManuscript: { path: string; absolutePath?: string } | undefined;
         const ms = val.project.manuscript;
+        let found: string | undefined;
+
         if (ms && (ms.path || ms.absolutePath)) {
           const candidates = [
             ms.path ? path.resolve(projectDir, ms.path) : undefined,
             ms.absolutePath
+              ? (path.isAbsolute(ms.absolutePath) ? ms.absolutePath : path.resolve(projectDir, ms.absolutePath))
+              : undefined,
+            ms.path ? path.join(projectDir, path.basename(ms.path)) : undefined,
+            ms.absolutePath ? path.join(projectDir, path.basename(ms.absolutePath)) : undefined
           ].filter((p): p is string => Boolean(p));
-          const found = candidates.find(p => fs.existsSync(p) && fs.statSync(p).isFile());
-          if (found) {
-            const rawContent = fs.readFileSync(found, 'utf8');
-            (val.project as any).rawMarkdown = rawContent;
-            val.project.manuscript = {
-              path: ms.path || path.relative(projectDir, found).split(path.sep).join('/'),
-              absolutePath: path.resolve(found)
-            };
-
-            // Dynamically populate/refresh sections and metadata from the linked Markdown file
-            try {
-              const parsedBook = this.markdownParser.parseToProject(rawContent);
-              if (parsedBook.sections && parsedBook.sections.length > 0) {
-                // If .kerning had custom display toggles (showInToc, dropCap, etc.), preserve them
-                const existingMap = new Map((val.project.sections || []).map((s: any) => [s.id || s.slug || s.title, s]));
-                val.project.sections = parsedBook.sections.map((sec, idx) => {
-                  const key = sec.id || sec.slug || sec.title;
-                  const existing = existingMap.get(key) || (val.project.sections ? val.project.sections[idx] : undefined);
-                  if (existing) {
-                    return {
-                      ...sec,
-                      showInToc: existing.showInToc ?? sec.showInToc,
-                      showTitleInPrint: existing.showTitleInPrint ?? sec.showTitleInPrint,
-                      dropCap: existing.dropCap ?? sec.dropCap,
-                      pageBreakBefore: existing.pageBreakBefore ?? sec.pageBreakBefore
-                    };
-                  }
-                  return sec;
-                });
-              }
-            } catch (err) {
-              console.warn('Could not parse sections from linked markdown manuscript:', err);
-            }
-          } else {
+          found = candidates.find(p => fs.existsSync(p) && fs.statSync(p).isFile());
+          if (!found) {
             missingManuscript = { path: ms.path, absolutePath: ms.absolutePath };
+          }
+        } else if (ext === '.kerning') {
+          const autoCandidates = [
+            path.join(projectDir, `${kerningBase}.md`),
+            path.join(projectDir, `${kerningBase}-kerning.md`),
+            path.join(projectDir, `${titleSlug}.md`),
+            path.join(projectDir, 'manuscript.md')
+          ];
+          found = autoCandidates.find(p => fs.existsSync(p) && fs.statSync(p).isFile());
+        }
+
+        if (found) {
+          const rawContent = fs.readFileSync(found, 'utf8');
+          (val.project as any).rawMarkdown = rawContent;
+          const relPath = path.relative(projectDir, found).split(path.sep).join('/');
+          val.project.manuscript = {
+            path: relPath || path.basename(found),
+            absolutePath: path.resolve(found)
+          };
+
+          // Dynamically populate/refresh sections and metadata from the linked Markdown file
+          try {
+            const parsedBook = this.markdownParser.parseToProject(rawContent);
+            if (parsedBook.sections && parsedBook.sections.length > 0) {
+              // If .kerning had custom display toggles (showInToc, dropCap, etc.), preserve them by matching section identity
+              const existingByTitle = new Map(
+                (val.project.sections || []).map((s: any) => [`${s.subType || ''}:${s.title || ''}`, s])
+              );
+              val.project.sections = parsedBook.sections.map((sec) => {
+                const existing = existingByTitle.get(`${sec.subType || ''}:${sec.title || ''}`);
+                if (existing) {
+                  return {
+                    ...sec,
+                    showInToc: existing.showInToc ?? sec.showInToc,
+                    showTitleInPrint: existing.showTitleInPrint ?? sec.showTitleInPrint,
+                    dropCap: existing.dropCap ?? sec.dropCap,
+                    pageBreakBefore: existing.pageBreakBefore ?? sec.pageBreakBefore
+                  };
+                }
+                return sec;
+              });
+            }
+          } catch (err) {
+            console.warn('Could not parse sections from linked markdown manuscript:', err);
+          }
+
+          // If the .kerning file on disk still had legacy embedded rawMarkdown or sections,
+          // automatically slim it on disk so it strictly defers to the linked .md file.
+          if (ext === '.kerning' && (parsed.rawMarkdown !== undefined || (Array.isArray(parsed.sections) && parsed.sections.length > 0) || !parsed.manuscript?.path)) {
+            try {
+              const slim = JSON.parse(JSON.stringify(val.project));
+              delete slim.rawMarkdown;
+              delete slim._saveManuscriptToDisk;
+              delete slim._hasCustomEdits;
+              slim.sections = [];
+              for (const font of slim.theme?.typography?.customFonts || []) {
+                if (font.path) delete font.dataUrl;
+              }
+              fs.writeFileSync(filePath, JSON.stringify(slim, null, 2), 'utf8');
+            } catch {
+              // Non-fatal if read-only
+            }
           }
         }
 
         // Auto-discover and enrich local image assets referenced via asset://
-        const manuscriptFolder = ms?.absolutePath ? path.dirname(ms.absolutePath) : projectDir;
+        const manuscriptFolder = val.project.manuscript?.absolutePath ? path.dirname(val.project.manuscript.absolutePath) : projectDir;
         this.enrichProjectAssets(val.project, projectDir, manuscriptFolder);
 
         // Verify and resolve custom fonts relative to project file
@@ -454,6 +501,11 @@ export class DesktopBridge {
           const issues = val.issues.map(i => `${i.field}: ${i.message}`).join(', ');
           return { success: false, error: `Invalid markdown manuscript: ${issues}` };
         }
+        (val.project as any).rawMarkdown = content;
+        val.project.manuscript = {
+          path: path.basename(filePath),
+          absolutePath: path.resolve(filePath)
+        };
         const fileDir = path.dirname(filePath);
         this.enrichProjectAssets(val.project, fileDir, fileDir);
         return { success: true, project: val.project };

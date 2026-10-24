@@ -294,11 +294,28 @@ section.folio-section-part_banner {
 }
 
 /* Paged.js Header Rule Accent */
-${runningHeaders.showRule ? `
+${runningHeaders.ruleAbove || runningHeaders.rulePosition === 'above' ? `
+.pagedjs_margin-top-center,
+.pagedjs_margin-top-left,
+.pagedjs_margin-top-right {
+  border-top: 0.5pt solid #d1d5db;
+  padding-top: 4pt;
+}
+` : (runningHeaders.showRule ? `
 .pagedjs_margin-top-center-corner,
 .pagedjs_margin-top-center {
   border-bottom: 0.5pt solid #d1d5db;
   padding-bottom: 4pt;
+}
+` : '')}
+
+/* Paged.js Footer Rule Accent (above page numbers) */
+${(theme as any)?.pageNumbers?.showRule ? `
+.pagedjs_margin-bottom-center,
+.pagedjs_margin-bottom-left,
+.pagedjs_margin-bottom-right {
+  border-top: 0.5pt solid #d1d5db;
+  padding-top: 4pt;
 }
 ` : ''}
 `;

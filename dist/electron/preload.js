@@ -1,5 +1,5 @@
 // src/electron/preload.ts
-import { contextBridge, ipcRenderer } from "electron";
+var { contextBridge, ipcRenderer } = require("electron");
 var api = {
   isElectron: true,
   platform: process.platform,

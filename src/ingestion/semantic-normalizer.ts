@@ -42,11 +42,17 @@ export class SemanticNormalizer {
     // 2. Remove Google Docs / Microsoft Word metadata tags like <o:p>, <xml>, etc.
     html = html.replace(/<\/?\w+:[^>]*>/gi, '');
 
+    // Simple divider rules ([rule], [hr], [divider], [line])
+    html = html.replace(/<p[^>]*>\s*\[(?:rule|hr|line|divider|separator)(?::(\d+%?)|\|(\d+%?))?\]\s*<\/p>/gi, (m, w1, w2) => {
+      const w = w1 || w2;
+      return w ? `<hr class="plain-rule" style="width: ${w.endsWith('%') ? w : w + '%'};" />` : '<hr class="plain-rule" />';
+    });
+
     // 3. Normalize scene break patterns (e.g. paragraphs with "* * *" or "---" or "###")
     if (this.options.detectSceneBreaks) {
-      html = html.replace(/<p[^>]*>\s*(\*[\s*]*\*|---|❦|✦[\s✦]*✦|###)\s*<\/p>/gi, '<hr class="scene-break" />');
-      // Also standalone horizontal rules
-      html = html.replace(/<hr\b[^>]*>/gi, '<hr class="scene-break" />');
+      html = html.replace(/<p[^>]*>\s*(?:(?:\*[\s*]*\*)|(?:-[\s-]*-[-\s]*)|(?:_[\s_]*_[_\s]*)|(?:❦[\s❦]*)|(?:✦[\s✦]*)|###|\[scene[-_]?break\])\s*<\/p>/gi, '<hr class="scene-break" />');
+      // Also standalone horizontal rules (unless already a plain-rule)
+      html = html.replace(/<hr(?![^>]*\bclass="(?:plain-rule|rule|divider)")\b[^>]*>/gi, '<hr class="scene-break" />');
     }
 
     // 4. Normalize headings preserving semantic hierarchy (h1, h2, h3, etc.)
@@ -95,8 +101,8 @@ export class SemanticNormalizer {
       return result;
     });
 
-    // Protect intentional Kerning semantic spans (uppercase, smallcaps, underline, alignment, inset) from innermost to outermost
-    const kerningSpanRegex = /<span(\s+class="(?:text-uppercase|text-smallcaps|text-underline|align-block[^"]*|inset-text)")>((?:(?!<span\b)[\s\S])*?)<\/span>/gi;
+    // Protect intentional Kerning semantic spans (uppercase, smallcaps, underline, alignment, inset, no-indent) from innermost to outermost
+    const kerningSpanRegex = /<span(\s+class="(?:text-uppercase|text-smallcaps|text-underline|align-block[^"]*|inset-text|no-indent-block)")>((?:(?!<span\b)[\s\S])*?)<\/span>/gi;
     while (kerningSpanRegex.test(html)) {
       html = html.replace(kerningSpanRegex, '<kerning-span$1>$2</kerning-span>');
     }
@@ -107,8 +113,8 @@ export class SemanticNormalizer {
     // Restore protected Kerning semantic spans
     html = html.replace(/<(\/?)kerning-span\b/gi, '<$1span');
 
-    // Strip style attributes from elements except intentional folio-image sizing
-    html = html.replace(/<(?!img\b)([a-z0-9]+)\b([^>]*?)\s+style=(?:"[^"]*"|'[^']*')([^>]*)>/gi, '<$1$2$3>');
+    // Strip style attributes from elements except intentional folio-image and hr sizing
+    html = html.replace(/<(?!img\b|hr\b)([a-z0-9]+)\b([^>]*?)\s+style=(?:"[^"]*"|'[^']*')([^>]*)>/gi, '<$1$2$3>');
 
     return html;
   }
@@ -128,7 +134,7 @@ export class SemanticNormalizer {
    */
   private normalizeParagraphs(html: string): string {
     // Convert generic <div> blocks to <p> if they don't carry semantic Kerning classes
-    html = html.replace(/<div(?![^>]*\bclass="(?:vpos-block|align-block|page-break|title-page-container|part-banner-container|section-copyright|section-dedication))[^>]*>(.*?)<\/div>/gis, '$1');
+    html = html.replace(/<div(?![^>]*\bclass="(?:vpos-block|align-block|no-indent-block|page-break|title-page-container|part-banner-container|section-copyright|section-dedication))[^>]*>(.*?)<\/div>/gis, '$1');
 
     // Ensure non-empty lines outside block tags are wrapped in <p>
     const lines = html.split('\n');

@@ -61,7 +61,9 @@ function createDefaultTheme(preset = "us_trade_6x9") {
     },
     sceneBreak: {
       type: "symbol",
-      symbol: "❦",
+      symbol: "* * *",
+      glyph: "*",
+      count: 3,
       verticalSpace: "1.5em"
     },
     runningHeaders: {
@@ -212,6 +214,7 @@ function validateAndNormalizeBookProject(input) {
       subtitle: sec.subtitle,
       slug,
       number: assignedNumber,
+      headerArt: sec.headerArt,
       htmlContent: sec.htmlContent || (sec.markdownContent ? `<p>${sec.markdownContent}</p>` : "<p></p>"),
       markdownContent: sec.markdownContent,
       pageBreakBefore: sec.pageBreakBefore || (type === "body" ? "right" : "always"),
@@ -266,9 +269,13 @@ class SemanticNormalizer {
     html = html.replace(/<style\b[^<]*(?:(?!<\/style>)<[^<]*)*<\/style>/gi, "");
     html = html.replace(/<!--[\s\S]*?-->/g, "");
     html = html.replace(/<\/?\w+:[^>]*>/gi, "");
+    html = html.replace(/<p[^>]*>\s*\[(?:rule|hr|line|divider|separator)(?::(\d+%?)|\|(\d+%?))?\]\s*<\/p>/gi, (m, w1, w2) => {
+      const w = w1 || w2;
+      return w ? `<hr class="plain-rule" style="width: ${w.endsWith("%") ? w : w + "%"};" />` : '<hr class="plain-rule" />';
+    });
     if (this.options.detectSceneBreaks) {
-      html = html.replace(/<p[^>]*>\s*(\*[\s*]*\*|---|❦|✦[\s✦]*✦|###)\s*<\/p>/gi, '<hr class="scene-break" />');
-      html = html.replace(/<hr\b[^>]*>/gi, '<hr class="scene-break" />');
+      html = html.replace(/<p[^>]*>\s*(?:(?:\*[\s*]*\*)|(?:-[\s-]*-[-\s]*)|(?:_[\s_]*_[_\s]*)|(?:❦[\s❦]*)|(?:✦[\s✦]*)|###|\[scene[-_]?break\])\s*<\/p>/gi, '<hr class="scene-break" />');
+      html = html.replace(/<hr(?![^>]*\bclass="(?:plain-rule|rule|divider)")\b[^>]*>/gi, '<hr class="scene-break" />');
     }
     html = html.replace(/<h([1-6])[^>]*>(.*?)<\/h\1>/gi, (match, level, content) => {
       const cleanContent = this.cleanInlineElements(content).trim();
@@ -297,20 +304,20 @@ class SemanticNormalizer {
       }
       return result;
     });
-    const kerningSpanRegex = /<span(\s+class="(?:text-uppercase|text-smallcaps|text-underline|align-block[^"]*|inset-text)")>((?:(?!<span\b)[\s\S])*?)<\/span>/gi;
+    const kerningSpanRegex = /<span(\s+class="(?:text-uppercase|text-smallcaps|text-underline|align-block[^"]*|inset-text|no-indent-block)")>((?:(?!<span\b)[\s\S])*?)<\/span>/gi;
     while (kerningSpanRegex.test(html)) {
       html = html.replace(kerningSpanRegex, "<kerning-span$1>$2</kerning-span>");
     }
     html = html.replace(/<\/?span[^>]*>/gi, "");
     html = html.replace(/<(\/?)kerning-span\b/gi, "<$1span");
-    html = html.replace(/<(?!img\b)([a-z0-9]+)\b([^>]*?)\s+style=(?:"[^"]*"|'[^']*')([^>]*)>/gi, "<$1$2$3>");
+    html = html.replace(/<(?!img\b|hr\b)([a-z0-9]+)\b([^>]*?)\s+style=(?:"[^"]*"|'[^']*')([^>]*)>/gi, "<$1$2$3>");
     return html;
   }
   cleanInlineElements(text) {
     return text.replace(/<span[^>]*>(.*?)<\/span>/gi, "$1").replace(/&nbsp;/g, " ");
   }
   normalizeParagraphs(html) {
-    html = html.replace(/<div(?![^>]*\bclass="(?:vpos-block|align-block|page-break|title-page-container|part-banner-container|section-copyright|section-dedication))[^>]*>(.*?)<\/div>/gis, "$1");
+    html = html.replace(/<div(?![^>]*\bclass="(?:vpos-block|align-block|no-indent-block|page-break|title-page-container|part-banner-container|section-copyright|section-dedication))[^>]*>(.*?)<\/div>/gis, "$1");
     const lines = html.split(`
 `);
     const resultLines = [];
@@ -390,9 +397,17 @@ class MarkdownParser {
     if (parsedMeta.description)
       metadata.description = parsedMeta.description;
     const sections = this.segmentSections(bodyText);
+    const theme = createDefaultTheme();
+    if (parsedMeta.headerRule === "above" || parsedMeta.headerRule === "true" || parsedMeta.headerRule === true || parsedMeta["header-rule"] === "above" || parsedMeta["header-rule"] === "true" || parsedMeta["header-rule"] === true) {
+      theme.runningHeaders.ruleAbove = true;
+    }
+    if (parsedMeta.footerRule === "true" || parsedMeta.footerRule === true || parsedMeta["footer-rule"] === "true" || parsedMeta["footer-rule"] === true) {
+      theme.pageNumbers = theme.pageNumbers || { position: "footer_center", frontmatterFormat: "roman", bodyFormat: "arabic", startOnFirstChapter: true, suppressOnFirstPageOfSection: true };
+      theme.pageNumbers.showRule = true;
+    }
     return validateAndNormalizeBookProject({
       metadata,
-      theme: createDefaultTheme(),
+      theme,
       sections
     }).project;
   }
@@ -424,6 +439,11 @@ class MarkdownParser {
     for (const line of lines) {
       const headingMatch = line.match(/^#\s+(.+)$/);
       if (headingMatch) {
+        const isHeaderArtOnly = currentHeading === "" && currentLines.length > 0 && currentLines.every((l) => !l.trim() || /\[\/?(above[-_]header|header[-_]image|header[-_]art|chapter[-_]header|chapter[-_]art|crest|vignette)\]/i.test(l) || /!\[[^\]]*\]\([^)]+\)/i.test(l));
+        if (isHeaderArtOnly) {
+          currentHeading = headingMatch[1].trim();
+          continue;
+        }
         if (currentHeading !== "" || currentLines.some((l) => l.trim() !== "")) {
           rawSections.push({ heading: currentHeading, lines: currentLines });
         }
@@ -440,13 +460,27 @@ class MarkdownParser {
     let chapterIndex = 1;
     for (let i = 0;i < rawSections.length; i++) {
       const raw = rawSections[i];
-      const rawContent = raw.lines.join(`
+      let rawContent = raw.lines.join(`
 `).trim();
       const rawHeading = raw.heading.trim();
       const { type, subType } = this.categorizeSection(rawHeading, i, rawSections.length);
       const isChapter = subType === "chapter";
       const sectionTitle = rawHeading || (isChapter ? `Chapter ${chapterIndex}` : "Section");
       const number = isChapter ? chapterIndex++ : undefined;
+      let headerArt;
+      const wrapperRegex = /\[(above[-_]header|header[-_]image|header[-_]art|chapter[-_]header|chapter[-_]art|crest|vignette)\]\s*(!\[([^\]]*)\]\(([^)]+)\))\s*(?:\[\/\1\])?/i;
+      const pipeImgRegex = /!\[([^\]]*\|(?:above[-_]header|header|header[-_]art|header[-_]image|chapter[-_]header|chapter[-_]art|crest|vignette)[^\]]*)\]\(([^)]+)\)/i;
+      let artMatch = rawContent.match(wrapperRegex);
+      if (artMatch) {
+        headerArt = this.renderChapterHeaderArt(artMatch[3], artMatch[4]);
+        rawContent = rawContent.replace(artMatch[0], "").trim();
+      } else {
+        artMatch = rawContent.match(pipeImgRegex);
+        if (artMatch) {
+          headerArt = this.renderChapterHeaderArt(artMatch[1], artMatch[2]);
+          rawContent = rawContent.replace(artMatch[0], "").trim();
+        }
+      }
       let htmlContent = this.markdownToSemanticHtml(rawContent, subType);
       if (subType === "part_banner") {
         htmlContent = `<div class="part-banner-container"><h1 class="part-banner-title">${this.inlineMarkdown(sectionTitle)}</h1>${htmlContent ? `<div class="part-banner-subtitle">${htmlContent}</div>` : ""}</div>`;
@@ -466,6 +500,7 @@ class MarkdownParser {
         subType,
         title: sectionTitle,
         number,
+        headerArt,
         htmlContent,
         markdownContent: rawContent,
         pageBreakBefore: type === "body" ? "right" : "always",
@@ -517,7 +552,7 @@ class MarkdownParser {
     return { type: "body", subType: "chapter" };
   }
   markdownToSemanticHtml(md, subType) {
-    let preMd = md.replace(/(\[(?:top|middle|bottom|pos:\d+%?|center-(?:top|0%?|25%?|middle|50%?|75%?|bottom|100%?)|left|center|right|justify)\])([\s\S]*?)(\[\/(?:top|middle|bottom|pos(?::\d+%?)?|center(?:-(?:top|0%?|25%?|middle|50%?|75%?|bottom|100%?))?|left|center|right|justify)\])/gi, (_m, open, inner, close) => {
+    let preMd = md.replace(/(\[(?:top|middle|bottom|pos:\d+%?|center-(?:top|0%?|25%?|middle|50%?|75%?|bottom|100%?)|left|center|right|justify|no[-_]?indent|flush(?:-left)?)\])([\s\S]*?)(\[\/(?:top|middle|bottom|pos(?::\d+%?)?|center(?:-(?:top|0%?|25%?|middle|50%?|75%?|bottom|100%?))?|left|center|right|justify|no[-_]?indent|flush(?:-left)?)\])/gi, (_m, open, inner, close) => {
       const joined = inner.trim().replace(/\r?\n\r?\n/g, `<br /><br />
 `);
       return `${open}${joined}${close}`;
@@ -586,7 +621,17 @@ class MarkdownParser {
         htmlBlocks.push(`<h2>${this.inlineMarkdown(para.slice(3))}</h2>`);
         continue;
       }
-      if (/^(\*[\s*]*\*|---|❦|✦[\s✦]*✦|###)$/.test(para)) {
+      const plainRuleMatch = para.match(/^\[(?:rule|hr|line|divider|separator)(?::(\d+%?)|\|(\d+%?))?\]$/i);
+      if (plainRuleMatch) {
+        const w = plainRuleMatch[1] || plainRuleMatch[2];
+        htmlBlocks.push(w ? `<hr class="plain-rule" style="width: ${w.endsWith("%") ? w : w + "%"};" />` : '<hr class="plain-rule" />');
+        continue;
+      }
+      if (/^<hr(?:\s+class="(?:plain-rule|rule|divider)")?\s*\/?>$/i.test(para)) {
+        htmlBlocks.push('<hr class="plain-rule" />');
+        continue;
+      }
+      if (/^(?:(?:\*[\s*]*\*)|(?:-[\s-]*-[-\s]*)|(?:_[\s_]*_[_\s]*)|(?:❦[\s❦]*)|(?:✦[\s✦]*)|###|\[scene[-_]?break\])$/i.test(para)) {
         htmlBlocks.push('<hr class="scene-break" />');
         continue;
       }
@@ -597,6 +642,20 @@ class MarkdownParser {
         htmlBlocks.push(`<blockquote><p>${this.inlineMarkdown(quoteContent, true)}</p></blockquote>`);
         continue;
       }
+      const noIndentMatch = para.match(/^\[(no[-_]?indent|flush(?:-left)?)\]([\s\S]*)\[\/\1\]$/i);
+      if (noIndentMatch) {
+        const inner = noIndentMatch[2].trim();
+        const parts = inner.split(/(?:<br \/><br \/>|\r?\n\r?\n)/);
+        const innerHtml = parts.map((p) => {
+          const pt = p.trim();
+          if (!pt)
+            return "";
+          return `<p class="no-indent">${this.inlineMarkdown(pt, preserveSingleNewlines)}</p>`;
+        }).filter(Boolean).join(`
+`);
+        htmlBlocks.push(`<div class="no-indent-block">${innerHtml}</div>`);
+        continue;
+      }
       if (para.startsWith("- ") || para.startsWith("* ")) {
         const items = para.split(/\r?\n/).map((l) => l.replace(/^[-*]\s+/, "").trim());
         const listHtml = `<ul>${items.map((item) => `<li>${this.inlineMarkdown(item)}</li>`).join("")}</ul>`;
@@ -604,7 +663,9 @@ class MarkdownParser {
         continue;
       }
       const hasAlignBlock = /\[(?:left|center|right|justify)\]/i.test(para);
-      htmlBlocks.push(`<p>${this.inlineMarkdown(para, preserveSingleNewlines || hasAlignBlock)}</p>`);
+      const hasNoIndent = /\[(?:no[-_]?indent|flush(?:-left)?)\]/i.test(para);
+      const pClass = hasNoIndent ? ' class="no-indent"' : "";
+      htmlBlocks.push(`<p${pClass}>${this.inlineMarkdown(para, preserveSingleNewlines || hasAlignBlock || hasNoIndent)}</p>`);
     }
     const rawResult = htmlBlocks.join(`
 `);
@@ -626,6 +687,25 @@ class MarkdownParser {
     const src = rawSrc.trim().replace(/"/g, "&quot;");
     return `<figure class="folio-figure align-${align}"><img class="folio-image" src="${src}" alt="${alt}" style="width: ${width}; max-width: 100%;" /></figure>`;
   }
+  renderChapterHeaderArt(rawMeta, rawSrc) {
+    const parts = rawMeta.split("|").map((s) => s.trim());
+    const alt = (parts[0] || "").replace(/"/g, "&quot;");
+    let width = "50%";
+    let align = "center";
+    for (let i = 1;i < parts.length; i++) {
+      const p = parts[i].toLowerCase();
+      if (/^(above[-_]header|header|header[-_]art|header[-_]image|chapter[-_]header|chapter[-_]art|crest|vignette)$/i.test(p)) {
+        continue;
+      }
+      if (p === "left" || p === "center" || p === "right") {
+        align = p;
+      } else if (/^\d+(?:\.\d+)?(?:%|px|in|em|rem|cm|mm|pt)?$/.test(p)) {
+        width = /^\d+$/.test(p) ? `${p}%` : p;
+      }
+    }
+    const src = rawSrc.trim().replace(/"/g, "&quot;");
+    return `<div class="chapter-header-art align-${align}"><img class="folio-image chapter-header-img" src="${src}" alt="${alt}" style="width: ${width}; max-width: 100%;" /></div>`;
+  }
   inlineMarkdown(text, preserveSingleNewlines = false) {
     let t = text;
     t = t.replace(/!\[([^\]]*)\]\(([^)]+)\)/g, (_m, meta, src) => this.renderMarkdownImage(meta, src));
@@ -640,6 +720,7 @@ class MarkdownParser {
     t = t.replace(/\[center\](?:<br \/>\s*)?([\s\S]*?)(?:<br \/>\s*)?\[\/center\]/gi, '<span class="align-block align-center">$1</span>');
     t = t.replace(/\[right\](?:<br \/>\s*)?([\s\S]*?)(?:<br \/>\s*)?\[\/right\]/gi, '<span class="align-block align-right">$1</span>');
     t = t.replace(/\[justify\](?:<br \/>\s*)?([\s\S]*?)(?:<br \/>\s*)?\[\/justify\]/gi, '<span class="align-block align-justify">$1</span>');
+    t = t.replace(/\[(?:no[-_]?indent|flush(?:-left)?)\](?:<br \/>\s*)?([\s\S]*?)(?:<br \/>\s*)?\[\/(?:no[-_]?indent|flush(?:-left)?)\]/gi, '<span class="no-indent-block">$1</span>');
     t = t.replace(/\[(?:caps|upper|uppercase)\]([\s\S]*?)\[\/(?:caps|upper|uppercase)\]/gi, '<span class="text-uppercase">$1</span>');
     t = t.replace(/\[(?:smallcaps|sc)\]([\s\S]*?)\[\/(?:smallcaps|sc)\]/gi, '<span class="text-smallcaps">$1</span>');
     t = t.replace(/\[(?:u|underline)\]([\s\S]*?)\[\/(?:u|underline)\]/gi, '<span class="text-underline">$1</span>');
@@ -697,6 +778,7 @@ ${fontFaceCss}
   --chapter-top-drop: ${typography.chapterTopDrop || "0.5in"};
   --chapter-title-align: ${typography.chapterTitleAlign || "center"};
   --drop-cap-color: ${dropCaps.color || "#111827"};
+  --scene-break-symbol: "${sceneBreak.type === "symbol" ? sceneBreak.symbol || "* * *" : "***"}";
 }
 
 body {
@@ -730,6 +812,40 @@ h1, h2, h3, h4 {
   text-align: var(--chapter-title-align, center);
 }
 
+.section-header.has-header-art {
+  padding-top: calc(var(--chapter-top-drop, 0.5in) * 0.4);
+}
+
+.chapter-header-art {
+  display: flex;
+  margin-bottom: 0.75em;
+  width: 100%;
+  max-width: 100%;
+}
+
+.chapter-header-art.align-center {
+  justify-content: center;
+  text-align: center;
+}
+
+.chapter-header-art.align-left {
+  justify-content: flex-start;
+  text-align: left;
+}
+
+.chapter-header-art.align-right {
+  justify-content: flex-end;
+  text-align: right;
+}
+
+.chapter-header-art img,
+.chapter-header-art .folio-image {
+  display: inline-block;
+  object-fit: contain;
+  max-width: 100%;
+  height: auto;
+}
+
 h1.chapter-title {
   font-size: var(--heading-font-size, 18pt);
   margin-top: 0.2em;
@@ -760,6 +876,41 @@ p {
   margin-top: 0;
   margin-bottom: var(--para-spacing, 0);
   text-indent: var(--text-indent);
+}
+
+/* Unordered & Ordered Lists */
+ul:not(.toc-list),
+ol:not(.toc-list) {
+  color: #1a1a1a;
+  font-family: var(--body-font);
+  font-size: var(--base-font-size);
+  line-height: var(--base-line-height);
+  margin-top: 0.5em;
+  margin-bottom: 0.8em;
+  padding-left: 1.6em;
+}
+
+ul:not(.toc-list) {
+  list-style-type: disc;
+}
+
+ol:not(.toc-list) {
+  list-style-type: decimal;
+}
+
+li:not(.toc-entry) {
+  color: #1a1a1a;
+  font-family: inherit;
+  font-size: 1em;
+  line-height: inherit;
+  margin-top: 0.2em;
+  margin-bottom: 0.25em;
+  text-indent: 0 !important;
+}
+
+li:not(.toc-entry)::marker {
+  color: #1a1a1a;
+  font-size: 1em;
 }
 
 /* The first paragraph of any chapter or after a heading, spacer, or scene break has NO indent */
@@ -850,13 +1001,20 @@ blockquote::first-letter,
 .align-block::first-letter,
 p:has(> .align-block)::first-letter,
 p:has(> .inset-text)::first-letter,
+.no-indent-block p::first-letter,
+.no-indent-block::first-letter,
+p.no-indent::first-letter,
+p:has(> .no-indent-block)::first-letter,
 .vpos-block p::first-letter,
 .vpos-block::first-letter,
 p.paragraph-spacer::first-letter,
 pre p::first-letter,
 pre::first-letter,
 code p::first-letter,
-code::first-letter {
+code::first-letter,
+ul li::first-letter,
+ol li::first-letter,
+li::first-letter {
   float: none !important;
   display: inline !important;
   font-size: inherit !important;
@@ -870,22 +1028,66 @@ code::first-letter {
 
 /* Ornamental Scene Breaks */
 hr.scene-break {
-  border: none;
-  text-align: center;
-  margin: ${sceneBreak.verticalSpace || "1.5em"} auto;
-  height: auto;
-  overflow: visible;
+  display: block !important;
+  border: none !important;
+  text-align: center !important;
+  margin: ${sceneBreak.verticalSpace || "1.5em"} auto !important;
+  height: auto !important;
+  min-height: 1.6em !important;
+  line-height: 1.6em !important;
+  overflow: visible !important;
+  color: #4b5563 !important;
+  clear: both !important;
+  background: transparent !important;
+  box-sizing: content-box !important;
   break-inside: avoid;
   page-break-inside: avoid;
 }
 
 hr.scene-break::before {
-  content: "${sceneBreak.type === "symbol" ? sceneBreak.symbol || "❦" : "***"}";
-  display: inline-block;
-  font-family: var(--heading-font);
-  font-size: 1.1em;
-  color: #6b7280;
-  letter-spacing: 0.4em;
+  content: "${sceneBreak.type === "symbol" ? sceneBreak.symbol || "* * *" : "***"}" !important;
+  display: block !important;
+  text-align: center !important;
+  font-family: var(--heading-font, inherit) !important;
+  font-size: 1.15em !important;
+  line-height: 1.2 !important;
+  color: #4b5563 !important;
+  letter-spacing: 0.35em !important;
+  padding-left: 0.35em !important;
+}
+
+/* Simple Horizontal Rules / Divider Lines */
+hr.plain-rule,
+hr.rule,
+hr.divider,
+hr:not(.scene-break) {
+  display: block !important;
+  border: none !important;
+  border-top: 0.75pt solid #d1d5db !important;
+  height: 0 !important;
+  min-height: 0 !important;
+  line-height: 0 !important;
+  margin: 1.5em auto !important;
+  width: 100% !important;
+  clear: both !important;
+  box-sizing: content-box !important;
+  overflow: visible !important;
+  background: transparent !important;
+}
+
+hr.plain-rule::before,
+hr.rule::before,
+hr.divider::before,
+hr:not(.scene-break)::before {
+  content: none !important;
+  display: none !important;
+}
+
+hr.plain-rule + p,
+hr.rule + p,
+hr.divider + p,
+hr:not(.scene-break) + p {
+  text-indent: 0 !important;
 }
 
 /* Blockquotes & Inset Reading Sections */
@@ -919,6 +1121,18 @@ p.paragraph-spacer {
 }
 
 /* Custom Markdown Alignment, Vertical Placement, Casing & Images */
+.no-indent,
+p.no-indent,
+.no-indent-block,
+.no-indent-block p,
+p:has(> .no-indent-block) {
+  text-indent: 0 !important;
+}
+.no-indent-block {
+  display: block;
+  width: 100%;
+}
+
 .align-block {
   display: block;
   width: 100%;
@@ -1543,7 +1757,7 @@ class EpubBuilder {
     while ((pMatch = pRegex.exec(html)) !== null) {
       const attrs = pMatch[1] || "";
       const pInner = pMatch[2] || "";
-      if (/(?:paragraph-spacer|scene-break|inset-text|blockquote|align-center|align-right|align-block)/i.test(attrs)) {
+      if (/(?:paragraph-spacer|scene-break|inset-text|blockquote|align-center|align-right|align-block|no-indent)/i.test(attrs)) {
         continue;
       }
       const beforeHtml = html.substring(0, pMatch.index);
@@ -1551,12 +1765,16 @@ class EpubBuilder {
       const bqCloses = (beforeHtml.match(/<\/blockquote>/gi) || []).length;
       if (bqOpens > bqCloses)
         continue;
-      const vposOpens = (beforeHtml.match(/<div\s+class="[^"]*(?:vpos-block|align-block)[^"]*"/gi) || []).length;
+      const vposOpens = (beforeHtml.match(/<div\s+class="[^"]*(?:vpos-block|align-block|no-indent-block)[^"]*"/gi) || []).length;
       const divCloses = (beforeHtml.match(/<\/div>/gi) || []).length;
       if (vposOpens > 0 && vposOpens > divCloses)
         continue;
+      const listOpens = (beforeHtml.match(/<(?:ul|ol|li)\b/gi) || []).length;
+      const listCloses = (beforeHtml.match(/<\/(?:ul|ol|li)>/gi) || []).length;
+      if (listOpens > listCloses)
+        continue;
       const trimmedInner = pInner.trim();
-      if (!trimmedInner || /^<(?:span\s+class="[^"]*(?:align-block|inset-text)|figure\b|img\b|br\b)/i.test(trimmedInner)) {
+      if (!trimmedInner || /^<(?:span\s+class="[^"]*(?:align-block|inset-text|no-indent-block)|figure\b|img\b|br\b)/i.test(trimmedInner)) {
         continue;
       }
       if (pInner.includes("chapter-lead-in-words"))
@@ -1640,7 +1858,8 @@ class EpubBuilder {
       return "";
     }
     return `
-      <header class="section-header">
+      <header class="section-header${section.headerArt ? " has-header-art" : ""}">
+        ${section.headerArt ? `<div class="chapter-header-art">${section.headerArt}</div>` : ""}
         <h1 class="chapter-title">${this.escapeXml(section.title)}</h1>
         ${section.subtitle ? `<h2 class="chapter-subtitle">${this.escapeXml(section.subtitle)}</h2>` : ""}
       </header>`;
@@ -1947,11 +2166,28 @@ section.folio-section-part_banner {
 }
 
 /* Paged.js Header Rule Accent */
-${runningHeaders.showRule ? `
+${runningHeaders.ruleAbove || runningHeaders.rulePosition === "above" ? `
+.pagedjs_margin-top-center,
+.pagedjs_margin-top-left,
+.pagedjs_margin-top-right {
+  border-top: 0.5pt solid #d1d5db;
+  padding-top: 4pt;
+}
+` : runningHeaders.showRule ? `
 .pagedjs_margin-top-center-corner,
 .pagedjs_margin-top-center {
   border-bottom: 0.5pt solid #d1d5db;
   padding-bottom: 4pt;
+}
+` : ""}
+
+/* Paged.js Footer Rule Accent (above page numbers) */
+${theme?.pageNumbers?.showRule ? `
+.pagedjs_margin-bottom-center,
+.pagedjs_margin-bottom-left,
+.pagedjs_margin-bottom-right {
+  border-top: 0.5pt solid #d1d5db;
+  padding-top: 4pt;
 }
 ` : ""}
 `;
@@ -2251,7 +2487,7 @@ ${sectionsHtml}
     while ((pMatch = pRegex.exec(html)) !== null) {
       const attrs = pMatch[1] || "";
       const pInner = pMatch[2] || "";
-      if (/(?:paragraph-spacer|scene-break|inset-text|blockquote|align-center|align-right|align-block)/i.test(attrs)) {
+      if (/(?:paragraph-spacer|scene-break|inset-text|blockquote|align-center|align-right|align-block|no-indent)/i.test(attrs)) {
         continue;
       }
       const beforeHtml = html.substring(0, pMatch.index);
@@ -2259,12 +2495,16 @@ ${sectionsHtml}
       const bqCloses = (beforeHtml.match(/<\/blockquote>/gi) || []).length;
       if (bqOpens > bqCloses)
         continue;
-      const vposOpens = (beforeHtml.match(/<div\s+class="[^"]*(?:vpos-block|align-block)[^"]*"/gi) || []).length;
+      const vposOpens = (beforeHtml.match(/<div\s+class="[^"]*(?:vpos-block|align-block|no-indent-block)[^"]*"/gi) || []).length;
       const divCloses = (beforeHtml.match(/<\/div>/gi) || []).length;
       if (vposOpens > 0 && vposOpens > divCloses)
         continue;
+      const listOpens = (beforeHtml.match(/<(?:ul|ol|li)\b/gi) || []).length;
+      const listCloses = (beforeHtml.match(/<\/(?:ul|ol|li)>/gi) || []).length;
+      if (listOpens > listCloses)
+        continue;
       const trimmedInner = pInner.trim();
-      if (!trimmedInner || /^<(?:span\s+class="[^"]*(?:align-block|inset-text)|figure\b|img\b|br\b)/i.test(trimmedInner)) {
+      if (!trimmedInner || /^<(?:span\s+class="[^"]*(?:align-block|inset-text|no-indent-block)|figure\b|img\b|br\b)/i.test(trimmedInner)) {
         continue;
       }
       if (pInner.includes("chapter-lead-in-words"))
@@ -2348,7 +2588,8 @@ ${sectionsHtml}
       return "";
     }
     return `
-      <header class="section-header">
+      <header class="section-header${section.headerArt ? " has-header-art" : ""}">
+        ${section.headerArt ? `<div class="chapter-header-art">${section.headerArt}</div>` : ""}
         <h1 class="chapter-title">${this.escapeHtml(section.title)}</h1>
         ${section.subtitle ? `<h2 class="chapter-subtitle">${this.escapeHtml(section.subtitle)}</h2>` : ""}
       </header>`;

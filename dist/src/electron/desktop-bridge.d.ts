@@ -36,6 +36,10 @@ export declare class DesktopBridge {
     saveProject(project: BookProject, targetPath: string): {
         success: boolean;
         filePath: string;
+        manuscript?: {
+            path: string;
+            absolutePath?: string;
+        };
         error?: string;
     };
     /**

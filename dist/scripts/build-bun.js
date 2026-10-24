@@ -94,13 +94,25 @@ export async function runBunBuild() {
             outdir: path.join(rootDir, 'dist/electron'),
             naming: 'preload.js',
             target: 'node',
-            format: 'esm',
+            format: 'cjs',
             external: ['electron']
         });
         if (!preloadBuild.success) {
             console.error('Electron preload build failed:', preloadBuild.logs);
             throw new Error('Bun.build Electron preload failure');
         }
+        const preloadOutPath = path.join(rootDir, 'dist/electron/preload.js');
+        if (fs.existsSync(preloadOutPath)) {
+            const rawPreload = fs.readFileSync(preloadOutPath, 'utf8');
+            const cjsPreload = rawPreload
+                .replace(/^\s*import\s+\{\s*createRequire\s*\}\s+from\s+["']node:module["'];?\s*$/gm, '')
+                .replace(/^\s*(?:var|const|let)\s+__require\s*=.*createRequire.*$/gm, '')
+                .replace(/__require\(["']electron["']\)/g, 'require("electron")')
+                .replace(/^\s*import\s+\{\s*contextBridge\s*,\s*ipcRenderer\s*\}\s+from\s+["']electron["'];?\s*$/gm, 'const { contextBridge, ipcRenderer } = require("electron");')
+                .replace(/^\s*export\s*\{\s*\};?\s*$/gm, '');
+            fs.writeFileSync(preloadOutPath, cjsPreload, 'utf8');
+        }
+        fs.copyFileSync(preloadOutPath, path.join(rootDir, 'dist/src/electron/preload.js'));
         // Ensure forwarding stubs in dist/electron/
         fs.writeFileSync(path.join(rootDir, 'dist/electron/main.js'), "export * from '../src/electron/main.js';\nimport '../src/electron/main.js';\n", 'utf8');
         fs.writeFileSync(path.join(rootDir, 'dist/electron/desktop-bridge.js'), "export * from '../src/electron/desktop-bridge.js';\n", 'utf8');
@@ -124,7 +136,15 @@ export async function runBunBuild() {
         const preloadSrc = path.join(rootDir, 'dist/src/electron/preload.js');
         const bridgeSrc = path.join(rootDir, 'dist/src/electron/desktop-bridge.js');
         if (fs.existsSync(preloadSrc)) {
-            fs.copyFileSync(preloadSrc, path.join(rootDir, 'dist/electron/preload.js'));
+            const rawPreload = fs.readFileSync(preloadSrc, 'utf8');
+            const cjsPreload = rawPreload
+                .replace(/^\s*import\s+\{\s*createRequire\s*\}\s+from\s+["']node:module["'];?\s*$/gm, '')
+                .replace(/^\s*(?:var|const|let)\s+__require\s*=.*createRequire.*$/gm, '')
+                .replace(/__require\(["']electron["']\)/g, 'require("electron")')
+                .replace(/^\s*import\s+\{\s*contextBridge\s*,\s*ipcRenderer\s*\}\s+from\s+["']electron["'];?\s*$/gm, 'const { contextBridge, ipcRenderer } = require("electron");')
+                .replace(/^\s*export\s*\{\s*\};?\s*$/gm, '');
+            fs.writeFileSync(preloadSrc, cjsPreload, 'utf8');
+            fs.writeFileSync(path.join(rootDir, 'dist/electron/preload.js'), cjsPreload, 'utf8');
         }
         if (fs.existsSync(bridgeSrc)) {
             fs.writeFileSync(path.join(rootDir, 'dist/electron/desktop-bridge.js'), "export * from '../src/electron/desktop-bridge.js';\n", 'utf8');

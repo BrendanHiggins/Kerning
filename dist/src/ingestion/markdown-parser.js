@@ -36,9 +36,17 @@ export class MarkdownParser {
         if (parsedMeta.description)
             metadata.description = parsedMeta.description;
         const sections = this.segmentSections(bodyText);
+        const theme = createDefaultTheme();
+        if (parsedMeta.headerRule === 'above' || parsedMeta.headerRule === 'true' || parsedMeta.headerRule === true || parsedMeta['header-rule'] === 'above' || parsedMeta['header-rule'] === 'true' || parsedMeta['header-rule'] === true) {
+            theme.runningHeaders.ruleAbove = true;
+        }
+        if (parsedMeta.footerRule === 'true' || parsedMeta.footerRule === true || parsedMeta['footer-rule'] === 'true' || parsedMeta['footer-rule'] === true) {
+            theme.pageNumbers = theme.pageNumbers || { position: 'footer_center', frontmatterFormat: 'roman', bodyFormat: 'arabic', startOnFirstChapter: true, suppressOnFirstPageOfSection: true };
+            theme.pageNumbers.showRule = true;
+        }
         return validateAndNormalizeBookProject({
             metadata,
-            theme: createDefaultTheme(),
+            theme,
             sections
         }).project;
     }
@@ -77,6 +85,12 @@ export class MarkdownParser {
         for (const line of lines) {
             const headingMatch = line.match(/^#\s+(.+)$/);
             if (headingMatch) {
+                // If preceding lines are solely a header art tag for this heading, carry it forward
+                const isHeaderArtOnly = currentHeading === '' && currentLines.length > 0 && currentLines.every(l => !l.trim() || /\[\/?(above[-_]header|header[-_]image|header[-_]art|chapter[-_]header|chapter[-_]art|crest|vignette)\]/i.test(l) || /!\[[^\]]*\]\([^)]+\)/i.test(l));
+                if (isHeaderArtOnly) {
+                    currentHeading = headingMatch[1].trim();
+                    continue;
+                }
                 // Only push preceding section if it has an actual heading or non-empty content
                 if (currentHeading !== '' || currentLines.some(l => l.trim() !== '')) {
                     rawSections.push({ heading: currentHeading, lines: currentLines });
@@ -95,12 +109,28 @@ export class MarkdownParser {
         let chapterIndex = 1;
         for (let i = 0; i < rawSections.length; i++) {
             const raw = rawSections[i];
-            const rawContent = raw.lines.join('\n').trim();
+            let rawContent = raw.lines.join('\n').trim();
             const rawHeading = raw.heading.trim();
             const { type, subType } = this.categorizeSection(rawHeading, i, rawSections.length);
             const isChapter = subType === 'chapter';
             const sectionTitle = rawHeading || (isChapter ? `Chapter ${chapterIndex}` : 'Section');
             const number = isChapter ? chapterIndex++ : undefined;
+            // Detect and extract header art / above-header image
+            let headerArt;
+            const wrapperRegex = /\[(above[-_]header|header[-_]image|header[-_]art|chapter[-_]header|chapter[-_]art|crest|vignette)\]\s*(!\[([^\]]*)\]\(([^)]+)\))\s*(?:\[\/\1\])?/i;
+            const pipeImgRegex = /!\[([^\]]*\|(?:above[-_]header|header|header[-_]art|header[-_]image|chapter[-_]header|chapter[-_]art|crest|vignette)[^\]]*)\]\(([^)]+)\)/i;
+            let artMatch = rawContent.match(wrapperRegex);
+            if (artMatch) {
+                headerArt = this.renderChapterHeaderArt(artMatch[3], artMatch[4]);
+                rawContent = rawContent.replace(artMatch[0], '').trim();
+            }
+            else {
+                artMatch = rawContent.match(pipeImgRegex);
+                if (artMatch) {
+                    headerArt = this.renderChapterHeaderArt(artMatch[1], artMatch[2]);
+                    rawContent = rawContent.replace(artMatch[0], '').trim();
+                }
+            }
             let htmlContent = this.markdownToSemanticHtml(rawContent, subType);
             if (subType === 'part_banner') {
                 htmlContent = `<div class="part-banner-container"><h1 class="part-banner-title">${this.inlineMarkdown(sectionTitle)}</h1>${htmlContent ? `<div class="part-banner-subtitle">${htmlContent}</div>` : ''}</div>`;
@@ -124,6 +154,7 @@ export class MarkdownParser {
                 subType,
                 title: sectionTitle,
                 number,
+                headerArt,
                 htmlContent,
                 markdownContent: rawContent,
                 pageBreakBefore: type === 'body' ? 'right' : 'always',
@@ -186,8 +217,8 @@ export class MarkdownParser {
      * Converts markdown text into clean semantic HTML without heavy external libraries.
      */
     markdownToSemanticHtml(md, subType) {
-        // Keep multi-paragraph content inside paired alignment or vertical-position blocks together
-        let preMd = md.replace(/(\[(?:top|middle|bottom|pos:\d+%?|center-(?:top|0%?|25%?|middle|50%?|75%?|bottom|100%?)|left|center|right|justify)\])([\s\S]*?)(\[\/(?:top|middle|bottom|pos(?::\d+%?)?|center(?:-(?:top|0%?|25%?|middle|50%?|75%?|bottom|100%?))?|left|center|right|justify)\])/gi, (_m, open, inner, close) => {
+        // Keep multi-paragraph content inside paired alignment, no-indent, or vertical-position blocks together
+        let preMd = md.replace(/(\[(?:top|middle|bottom|pos:\d+%?|center-(?:top|0%?|25%?|middle|50%?|75%?|bottom|100%?)|left|center|right|justify|no[-_]?indent|flush(?:-left)?)\])([\s\S]*?)(\[\/(?:top|middle|bottom|pos(?::\d+%?)?|center(?:-(?:top|0%?|25%?|middle|50%?|75%?|bottom|100%?))?|left|center|right|justify|no[-_]?indent|flush(?:-left)?)\])/gi, (_m, open, inner, close) => {
             const joined = inner.trim().replace(/\r?\n\r?\n/g, '<br /><br />\n');
             return `${open}${joined}${close}`;
         });
@@ -257,8 +288,19 @@ export class MarkdownParser {
                 htmlBlocks.push(`<h2>${this.inlineMarkdown(para.slice(3))}</h2>`);
                 continue;
             }
-            // Check for scene breaks (* * * or --- or ❦)
-            if (/^(\*[\s*]*\*|---|❦|✦[\s✦]*✦|###)$/.test(para)) {
+            // Check for simple horizontal rules / divider lines ([rule], [hr], [divider], [line])
+            const plainRuleMatch = para.match(/^\[(?:rule|hr|line|divider|separator)(?::(\d+%?)|\|(\d+%?))?\]$/i);
+            if (plainRuleMatch) {
+                const w = plainRuleMatch[1] || plainRuleMatch[2];
+                htmlBlocks.push(w ? `<hr class="plain-rule" style="width: ${w.endsWith('%') ? w : w + '%'};" />` : '<hr class="plain-rule" />');
+                continue;
+            }
+            if (/^<hr(?:\s+class="(?:plain-rule|rule|divider)")?\s*\/?>$/i.test(para)) {
+                htmlBlocks.push('<hr class="plain-rule" />');
+                continue;
+            }
+            // Check for scene breaks (* * * or --- or ❦ or [scenebreak])
+            if (/^(?:(?:\*[\s*]*\*)|(?:-[\s-]*-[-\s]*)|(?:_[\s_]*_[_\s]*)|(?:❦[\s❦]*)|(?:✦[\s✦]*)|###|\[scene[-_]?break\])$/i.test(para)) {
                 htmlBlocks.push('<hr class="scene-break" />');
                 continue;
             }
@@ -270,6 +312,20 @@ export class MarkdownParser {
                 htmlBlocks.push(`<blockquote><p>${this.inlineMarkdown(quoteContent, true)}</p></blockquote>`);
                 continue;
             }
+            // Check for no-indent block wrapper ([no-indent], [noindent], [no_indent], [flush], [flush-left])
+            const noIndentMatch = para.match(/^\[(no[-_]?indent|flush(?:-left)?)\]([\s\S]*)\[\/\1\]$/i);
+            if (noIndentMatch) {
+                const inner = noIndentMatch[2].trim();
+                const parts = inner.split(/(?:<br \/><br \/>|\r?\n\r?\n)/);
+                const innerHtml = parts.map(p => {
+                    const pt = p.trim();
+                    if (!pt)
+                        return '';
+                    return `<p class="no-indent">${this.inlineMarkdown(pt, preserveSingleNewlines)}</p>`;
+                }).filter(Boolean).join('\n');
+                htmlBlocks.push(`<div class="no-indent-block">${innerHtml}</div>`);
+                continue;
+            }
             // Check for bullet lists
             if (para.startsWith('- ') || para.startsWith('* ')) {
                 const items = para.split(/\r?\n/).map(l => l.replace(/^[-*]\s+/, '').trim());
@@ -279,7 +335,9 @@ export class MarkdownParser {
             }
             // Standard prose paragraph
             const hasAlignBlock = /\[(?:left|center|right|justify)\]/i.test(para);
-            htmlBlocks.push(`<p>${this.inlineMarkdown(para, preserveSingleNewlines || hasAlignBlock)}</p>`);
+            const hasNoIndent = /\[(?:no[-_]?indent|flush(?:-left)?)\]/i.test(para);
+            const pClass = hasNoIndent ? ' class="no-indent"' : '';
+            htmlBlocks.push(`<p${pClass}>${this.inlineMarkdown(para, preserveSingleNewlines || hasAlignBlock || hasNoIndent)}</p>`);
         }
         const rawResult = htmlBlocks.join('\n');
         return this.normalizer.normalize(rawResult);
@@ -301,6 +359,26 @@ export class MarkdownParser {
         const src = rawSrc.trim().replace(/"/g, '&quot;');
         return `<figure class="folio-figure align-${align}"><img class="folio-image" src="${src}" alt="${alt}" style="width: ${width}; max-width: 100%;" /></figure>`;
     }
+    renderChapterHeaderArt(rawMeta, rawSrc) {
+        const parts = rawMeta.split('|').map(s => s.trim());
+        const alt = (parts[0] || '').replace(/"/g, '&quot;');
+        let width = '50%';
+        let align = 'center';
+        for (let i = 1; i < parts.length; i++) {
+            const p = parts[i].toLowerCase();
+            if (/^(above[-_]header|header|header[-_]art|header[-_]image|chapter[-_]header|chapter[-_]art|crest|vignette)$/i.test(p)) {
+                continue;
+            }
+            if (p === 'left' || p === 'center' || p === 'right') {
+                align = p;
+            }
+            else if (/^\d+(?:\.\d+)?(?:%|px|in|em|rem|cm|mm|pt)?$/.test(p)) {
+                width = /^\d+$/.test(p) ? `${p}%` : p;
+            }
+        }
+        const src = rawSrc.trim().replace(/"/g, '&quot;');
+        return `<div class="chapter-header-art align-${align}"><img class="folio-image chapter-header-img" src="${src}" alt="${alt}" style="width: ${width}; max-width: 100%;" /></div>`;
+    }
     /**
      * Formats inline markdown: bold, italic, code, quotes, custom bracket tags, and visible trailing backslash line breaks.
      */
@@ -321,6 +399,8 @@ export class MarkdownParser {
         t = t.replace(/\[center\](?:<br \/>\s*)?([\s\S]*?)(?:<br \/>\s*)?\[\/center\]/gi, '<span class="align-block align-center">$1</span>');
         t = t.replace(/\[right\](?:<br \/>\s*)?([\s\S]*?)(?:<br \/>\s*)?\[\/right\]/gi, '<span class="align-block align-right">$1</span>');
         t = t.replace(/\[justify\](?:<br \/>\s*)?([\s\S]*?)(?:<br \/>\s*)?\[\/justify\]/gi, '<span class="align-block align-justify">$1</span>');
+        // Custom bracket no-indent tags: [no-indent], [noindent], [no_indent], [flush], [flush-left]
+        t = t.replace(/\[(?:no[-_]?indent|flush(?:-left)?)\](?:<br \/>\s*)?([\s\S]*?)(?:<br \/>\s*)?\[\/(?:no[-_]?indent|flush(?:-left)?)\]/gi, '<span class="no-indent-block">$1</span>');
         // Custom bracket casing & decoration tags: [caps]/[upper]/[uppercase], [smallcaps]/[sc], [u]/[underline], [s]/[strike], [inset]
         t = t.replace(/\[(?:caps|upper|uppercase)\]([\s\S]*?)\[\/(?:caps|upper|uppercase)\]/gi, '<span class="text-uppercase">$1</span>');
         t = t.replace(/\[(?:smallcaps|sc)\]([\s\S]*?)\[\/(?:smallcaps|sc)\]/gi, '<span class="text-smallcaps">$1</span>');
