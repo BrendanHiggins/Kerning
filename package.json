@@ -1,6 +1,7 @@
 {
   "name": "kerning",
   "productName": "Kerning",
+  "desktopName": "kerning.desktop",
   "version": "0.1.0",
   "description": "Kerning — The Easy Book Formatter: Long-form book layout and multi-format publishing studio",
   "main": "dist/electron/main.js",
@@ -62,7 +63,7 @@
     "typography",
     "novel"
   ],
-  "author": "Kerning Core Architecture Team",
+  "author": "Kerning Core Architecture Team <maintainers@kerning.app>",
   "license": "MIT",
   "devDependencies": {
     "@types/node": "^20.11.0",
@@ -136,6 +137,8 @@
     "linux": {
       "icon": "icons/pencil-ruler.png",
       "category": "Office",
+      "maintainer": "Kerning Core Architecture Team <maintainers@kerning.app>",
+      "syncDesktopName": true,
       "artifactName": "${productName}-${version}-${arch}.${ext}",
       "target": [
         {

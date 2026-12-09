@@ -66,6 +66,7 @@ export async function packageElectronApp() {
   const desktopPkg = {
     name: "kerning-desktop",
     productName: "Kerning",
+    desktopName: rootPkg.desktopName || "kerning.desktop",
     version: rootPkg.version || "0.1.0",
     description: "Kerning Desktop Studio — The Easy Book Formatter: Long-form Book Layout & Multi-Format Publishing",
     main: "dist/electron/main.js",
