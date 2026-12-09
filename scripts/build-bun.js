@@ -10,6 +10,19 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const rootDir = path.resolve(__dirname, '..');
 
+function safeWriteFile(dest, content) {
+  const destDir = path.dirname(dest);
+  if (!fs.existsSync(destDir)) fs.mkdirSync(destDir, { recursive: true });
+  try {
+    if (fs.existsSync(dest) && fs.readFileSync(dest, 'utf8') === content) return;
+  } catch {}
+  try {
+    fs.writeFileSync(dest, content, 'utf8');
+  } catch (e) {
+    console.warn(`[Build] Note: Could not overwrite ${path.basename(dest)} (currently held by running process). Continuing.`);
+  }
+}
+
 function safeCopyFile(src, dest) {
   if (!fs.existsSync(src)) return;
   if (path.resolve(src) === path.resolve(dest)) return;
@@ -122,6 +135,7 @@ export async function runBunBuild() {
       throw new Error('Bun.build Electron preload failure');
     }
     const preloadOutPath = path.join(rootDir, 'dist/electron/preload.js');
+    const preloadCjsPath = path.join(rootDir, 'dist/electron/preload.cjs');
     if (fs.existsSync(preloadOutPath)) {
       const rawPreload = fs.readFileSync(preloadOutPath, 'utf8');
       const cjsPreload = rawPreload
@@ -130,11 +144,16 @@ export async function runBunBuild() {
         .replace(/__require\(["']electron["']\)/g, 'require("electron")')
         .replace(/^\s*import\s+\{\s*contextBridge\s*,\s*ipcRenderer\s*\}\s+from\s+["']electron["'];?\s*$/gm, 'const { contextBridge, ipcRenderer } = require("electron");')
         .replace(/^\s*export\s*\{\s*\};?\s*$/gm, '');
-      fs.writeFileSync(preloadOutPath, cjsPreload, 'utf8');
+      safeWriteFile(preloadOutPath, cjsPreload);
+      safeWriteFile(preloadCjsPath, cjsPreload);
     }
     safeCopyFile(
       preloadOutPath,
       path.join(rootDir, 'dist/src/electron/preload.js')
+    );
+    safeCopyFile(
+      preloadCjsPath,
+      path.join(rootDir, 'dist/src/electron/preload.cjs')
     );
 
     fs.writeFileSync(
@@ -175,20 +194,20 @@ export async function runBunBuild() {
         .replace(/__require\(["']electron["']\)/g, 'require("electron")')
         .replace(/^\s*import\s+\{\s*contextBridge\s*,\s*ipcRenderer\s*\}\s+from\s+["']electron["'];?\s*$/gm, 'const { contextBridge, ipcRenderer } = require("electron");')
         .replace(/^\s*export\s*\{\s*\};?\s*$/gm, '');
-      fs.writeFileSync(preloadSrc, cjsPreload, 'utf8');
-      fs.writeFileSync(path.join(rootDir, 'dist/electron/preload.js'), cjsPreload, 'utf8');
+      safeWriteFile(preloadSrc, cjsPreload);
+      safeWriteFile(path.join(rootDir, 'dist/src/electron/preload.cjs'), cjsPreload);
+      safeWriteFile(path.join(rootDir, 'dist/electron/preload.js'), cjsPreload);
+      safeWriteFile(path.join(rootDir, 'dist/electron/preload.cjs'), cjsPreload);
     }
     if (fs.existsSync(bridgeSrc)) {
-      fs.writeFileSync(
+      safeWriteFile(
         path.join(rootDir, 'dist/electron/desktop-bridge.js'),
-        "export * from '../src/electron/desktop-bridge.js';\n",
-        'utf8'
+        "export * from '../src/electron/desktop-bridge.js';\n"
       );
     }
-    fs.writeFileSync(
+    safeWriteFile(
       path.join(rootDir, 'dist/electron/main.js'),
-      "export * from '../src/electron/main.js';\nimport '../src/electron/main.js';\n",
-      'utf8'
+      "export * from '../src/electron/main.js';\nimport '../src/electron/main.js';\n"
     );
   }
 
@@ -211,6 +230,12 @@ export async function runBunBuild() {
     fs.cpSync(cssSrc, cssDest, { recursive: true });
   }
 
+  const fontsSrc = path.join(rootDir, 'web-preview/fonts');
+  const fontsDest = path.join(rootDir, 'dist/web-preview/fonts');
+  if (fs.existsSync(fontsSrc)) {
+    fs.cpSync(fontsSrc, fontsDest, { recursive: true });
+  }
+
   const iconsSrc = path.join(rootDir, 'icons');
   const iconsDest = path.join(rootDir, 'dist/icons');
   if (fs.existsSync(iconsSrc)) {
@@ -228,6 +253,7 @@ export async function runBunBuild() {
     { name: 'Kerning CLI Executable', rel: 'dist/bun/kerning-cli.js' },
     { name: 'Electron Main Process', rel: 'dist/electron/main.js' },
     { name: 'Electron Preload Script', rel: 'dist/electron/preload.js' },
+    { name: 'Electron Preload Script (CJS)', rel: 'dist/electron/preload.cjs' },
     { name: 'Sample Book JSON', rel: 'dist/sample/sample-project.json' },
     { name: 'Studio HTML Preview', rel: 'dist/web-preview/index.html' }
   ];

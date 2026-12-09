@@ -36,8 +36,9 @@ interface NativeApi {
   saveProjectFile: (project: BookProject, filePath?: string, defaultDir?: string) => Promise<{ canceled: boolean; filePath?: string; manuscript?: { path: string; absolutePath?: string }; error?: string }>;
   saveMarkdownFile?: (content: string, filePath?: string, title?: string, defaultDir?: string, projectFilePath?: string) => Promise<{ canceled: boolean; filePath?: string; error?: string }>;
   importCustomFont?: (arg?: string | { role?: 'body' | 'heading' | 'inset'; projectFilePath?: string | null }) => Promise<{ canceled: boolean; font?: CustomFontDefinition; error?: string }>;
-  exportEpub: (project: BookProject, targetPath?: string) => Promise<{ canceled: boolean; filePath?: string; sizeBytes?: number; warnings?: string[]; error?: string }>;
-  exportPdf: (project: BookProject, targetPath?: string) => Promise<{ canceled: boolean; filePath?: string; sizeBytes?: number; error?: string }>;
+  selectCoverImage?: (projectFilePath?: string | null) => Promise<{ canceled: boolean; path?: string; dataUrl?: string; fileName?: string; error?: string }>;
+  exportEpub: (project: BookProject, targetPath?: string, projectFilePath?: string | null) => Promise<{ canceled: boolean; filePath?: string; sizeBytes?: number; warnings?: string[]; error?: string }>;
+  exportPdf: (project: BookProject, targetPath?: string, projectFilePath?: string | null) => Promise<{ canceled: boolean; filePath?: string; sizeBytes?: number; error?: string }>;
   importMarkdownText: (content: string) => Promise<{ success: boolean; project?: BookProject; error?: string }>;
   resolveAsset?: (assetName: string, contextPath?: string) => Promise<{ success: boolean; filePath?: string; dataUrl?: string; error?: string }>;
   revealInFolder: (filePath: string) => Promise<void>;
@@ -65,8 +66,9 @@ const api: NativeApi = {
   saveMarkdownFile: (content: string, filePath?: string, title?: string, defaultDir?: string, projectFilePath?: string) => ipcRenderer.invoke('folioforge:save-markdown', { content, filePath, title, defaultDir, projectFilePath }),
   importCustomFont: (arg?: any) => ipcRenderer.invoke('folioforge:import-custom-font',
     arg && typeof arg === 'object' ? { role: arg.role || 'body', projectFilePath: arg.projectFilePath || undefined } : { role: 'body', projectFilePath: arg }),
-  exportEpub: (project: BookProject, targetPath?: string) => ipcRenderer.invoke('folioforge:export-epub', { project, targetPath }),
-  exportPdf: (project: BookProject, targetPath?: string) => ipcRenderer.invoke('folioforge:export-pdf', { project, targetPath }),
+  selectCoverImage: (projectFilePath?: string | null) => ipcRenderer.invoke('folioforge:select-cover-image', { projectFilePath: projectFilePath || undefined }),
+  exportEpub: (project: BookProject, targetPath?: string, projectFilePath?: string | null) => ipcRenderer.invoke('folioforge:export-epub', { project, targetPath, projectFilePath: projectFilePath || undefined }),
+  exportPdf: (project: BookProject, targetPath?: string, projectFilePath?: string | null) => ipcRenderer.invoke('folioforge:export-pdf', { project, targetPath, projectFilePath: projectFilePath || undefined }),
   importMarkdownText: (content: string) => ipcRenderer.invoke('folioforge:import-markdown', { content }),
   resolveAsset: (assetName: string, contextPath?: string) => ipcRenderer.invoke('folioforge:resolve-asset', { assetName, contextPath }),
   revealInFolder: (filePath: string) => ipcRenderer.invoke('folioforge:reveal-item', filePath),

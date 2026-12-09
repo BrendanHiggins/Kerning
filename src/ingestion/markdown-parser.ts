@@ -161,7 +161,7 @@ export class MarkdownParser {
         }
       }
 
-      let htmlContent = this.markdownToSemanticHtml(rawContent, subType);
+      let htmlContent = this.markdownToSemanticHtml(rawContent, subType, `sec-${i + 1}`);
       if (subType === 'part_banner') {
         htmlContent = `<div class="part-banner-container"><h1 class="part-banner-title">${this.inlineMarkdown(sectionTitle)}</h1>${htmlContent ? `<div class="part-banner-subtitle">${htmlContent}</div>` : ''}</div>`;
       } else if (subType === 'title_page') {
@@ -238,9 +238,46 @@ export class MarkdownParser {
   /**
    * Converts markdown text into clean semantic HTML without heavy external libraries.
    */
-  public markdownToSemanticHtml(md: string, subType?: SectionSubType): string {
+  public markdownToSemanticHtml(md: string, subType?: SectionSubType, sectionKey = 'sec'): string {
+    // Extract per-section footnote definitions ([^id]: text) before block splitting
+    const footnoteDefs = new Map<string, string>();
+    const rawLines = md.split(/\r?\n/);
+    const filteredLines: string[] = [];
+    let activeFootnoteId: string | null = null;
+    for (const line of rawLines) {
+      const defMatch = line.match(/^\[\^([^\]]+)\]:\s*(.*)$/);
+      if (defMatch) {
+        activeFootnoteId = defMatch[1].trim();
+        footnoteDefs.set(activeFootnoteId, defMatch[2].trim());
+        continue;
+      }
+      if (activeFootnoteId && /^(?: {2,}|\t)\S/.test(line)) {
+        footnoteDefs.set(activeFootnoteId, `${footnoteDefs.get(activeFootnoteId) || ''} ${line.trim()}`.trim());
+        continue;
+      }
+      activeFootnoteId = null;
+      filteredLines.push(line);
+    }
+
+    const usedFootnotes: Array<{ id: string; num: number; slug: string; text: string }> = [];
+    const footnoteIndexById = new Map<string, { num: number; slug: string }>();
+
+    let preMd = filteredLines.join('\n').replace(/\[\^([^\]]+)\]/g, (full, rawId) => {
+      const id = rawId.trim();
+      if (!footnoteDefs.has(id)) return full;
+      let info = footnoteIndexById.get(id);
+      if (!info) {
+        const num = usedFootnotes.length + 1;
+        const slug = `${sectionKey}-${id.toLowerCase().replace(/[^a-z0-9_-]/g, '-')}`;
+        info = { num, slug };
+        footnoteIndexById.set(id, info);
+        usedFootnotes.push({ id, num, slug, text: footnoteDefs.get(id) || '' });
+      }
+      return `@@KERNINGFN:${info.num}@@`;
+    });
+
     // Keep multi-paragraph content inside paired alignment, no-indent, or vertical-position blocks together
-    let preMd = md.replace(
+    preMd = preMd.replace(
       /(\[(?:top|middle|bottom|pos:\d+%?|center-(?:top|0%?|25%?|middle|50%?|75%?|bottom|100%?)|left|center|right|justify|no[-_]?indent|flush(?:-left)?)\])([\s\S]*?)(\[\/(?:top|middle|bottom|pos(?::\d+%?)?|center(?:-(?:top|0%?|25%?|middle|50%?|75%?|bottom|100%?))?|left|center|right|justify|no[-_]?indent|flush(?:-left)?)\])/gi,
       (_m, open, inner, close) => {
         const joined = inner.trim().replace(/\r?\n\r?\n/g, '<br /><br />\n');
@@ -355,11 +392,31 @@ export class MarkdownParser {
         continue;
       }
 
+      // Check for ordered lists (1. item)
+      if (/^\d+\.\s+/.test(para)) {
+        const lines = para.split(/\r?\n/);
+        if (lines.every(l => !l.trim() || /^\d+\.\s+/.test(l))) {
+          const firstNumMatch = lines[0].match(/^(\d+)\.\s+/);
+          const startNum = firstNumMatch ? parseInt(firstNumMatch[1], 10) : 1;
+          const items = lines.map(l => l.replace(/^\d+\.\s+/, '').trim()).filter(Boolean);
+          const startAttr = startNum !== 1 ? ` start="${startNum}"` : '';
+          htmlBlocks.push(`<ol${startAttr}>${items.map(item => `<li>${this.inlineMarkdown(item)}</li>`).join('')}</ol>`);
+          continue;
+        }
+      }
+
       // Check for bullet lists
       if (para.startsWith('- ') || para.startsWith('* ')) {
         const items = para.split(/\r?\n/).map(l => l.replace(/^[-*]\s+/, '').trim());
         const listHtml = `<ul>${items.map(item => `<li>${this.inlineMarkdown(item)}</li>`).join('')}</ul>`;
         htmlBlocks.push(listHtml);
+        continue;
+      }
+
+      // Check for Markdown tables (| header | + | --- | separator + rows)
+      const tableHtml = this.tryParseMarkdownTable(para);
+      if (tableHtml) {
+        htmlBlocks.push(tableHtml);
         continue;
       }
 
@@ -370,8 +427,55 @@ export class MarkdownParser {
       htmlBlocks.push(`<p${pClass}>${this.inlineMarkdown(para, preserveSingleNewlines || hasAlignBlock || hasNoIndent)}</p>`);
     }
 
-    const rawResult = htmlBlocks.join('\n');
-    return this.normalizer.normalize(rawResult);
+    if (usedFootnotes.length > 0) {
+      const fnItems = usedFootnotes.map(fn =>
+        `<li id="fn-${fn.slug}"><p>${this.inlineMarkdown(fn.text)} <a href="#fnref-${fn.slug}" class="footnote-backref" aria-label="Back to reference">&#8617;</a></p></li>`
+      ).join('\n');
+      htmlBlocks.push(`<aside class="section-footnotes" epub:type="footnotes">\n<hr class="footnotes-rule" />\n<ol class="footnotes-list">\n${fnItems}\n</ol>\n</aside>`);
+    }
+
+    let rawResult = htmlBlocks.join('\n');
+    rawResult = this.normalizer.normalize(rawResult);
+    if (usedFootnotes.length > 0) {
+      rawResult = rawResult.replace(/@@KERNINGFN:(\d+)@@/g, (_m, nStr) => {
+        const fn = usedFootnotes[Number(nStr) - 1];
+        if (!fn) return '';
+        return `<sup class="footnote-ref"><a href="#fn-${fn.slug}" id="fnref-${fn.slug}">${fn.num}</a></sup>`;
+      });
+    }
+    return rawResult;
+  }
+
+  private tryParseMarkdownTable(block: string): string | null {
+    const lines = block.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+    if (lines.length < 2) return null;
+    if (!lines[0].includes('|')) return null;
+    if (!/^\|?\s*:?-{3,}:?\s*(?:\|\s*:?-{3,}:?\s*)+\|?$/.test(lines[1]) && !/^\|?\s*:?-{3,}:?\s*\|$/.test(lines[1])) {
+      return null;
+    }
+    const splitRow = (rowLine: string): string[] => {
+      let s = rowLine;
+      if (s.startsWith('|')) s = s.slice(1);
+      if (s.endsWith('|')) s = s.slice(0, -1);
+      return s.split('|').map(c => c.trim());
+    };
+    const headers = splitRow(lines[0]);
+    const seps = splitRow(lines[1]);
+    if (headers.length === 0 || seps.length !== headers.length) return null;
+    const aligns = seps.map(cell => {
+      const left = cell.startsWith(':');
+      const right = cell.endsWith(':');
+      if (left && right) return 'center';
+      if (right) return 'right';
+      return 'left';
+    });
+    const thHtml = headers.map((h, idx) => `<th class="align-${aligns[idx]}">${this.inlineMarkdown(h)}</th>`).join('');
+    const bodyRows = lines.slice(2).map(rLine => {
+      const cells = splitRow(rLine);
+      const tds = headers.map((_, idx) => `<td class="align-${aligns[idx]}">${this.inlineMarkdown(cells[idx] ?? '')}</td>`).join('');
+      return `<tr>${tds}</tr>`;
+    }).join('\n');
+    return `<table class="folio-table"><thead><tr>${thHtml}</tr></thead><tbody>\n${bodyRows}\n</tbody></table>`;
   }
 
   private renderMarkdownImage(rawMeta: string, rawSrc: string): string {

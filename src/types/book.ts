@@ -95,6 +95,8 @@ export interface CustomFontDefinition {
   path?: string;       // Relative path alongside project, e.g. "fonts/orbitron.woff2"
   dataUrl?: string;    // Base64 data URL for standalone web preview
   format?: 'woff2' | 'woff' | 'truetype' | 'opentype';
+  weight?: string | number;
+  style?: string;
 }
 
 export interface TypographyTheme {
@@ -193,6 +195,10 @@ export interface BookSection {
   dropCap?: boolean;               // Enable drop cap for this section's opening paragraph
   showInToc?: boolean;             // Whether to display in Table of Contents
   showTitleInPrint?: boolean;      // Whether to render the section title on the page
+  suppressRunningHeaders?: boolean;// Suppress running headers & footers for this section
+  excludeFromToc?: boolean;        // Explicitly exclude section from Table of Contents
+  startArabicNumbering?: boolean;  // Restart Arabic page numbering (Page 1) on this section
+  _subTypeOverridden?: boolean;    // Internal flag tracking user-customized subType
 }
 
 export interface ManuscriptReference {
@@ -209,5 +215,6 @@ export interface BookProject {
   theme: BookTheme;
   sections: BookSection[];
   manuscript?: ManuscriptReference; // External Markdown manuscript linked to this project
+  sectionOverrides?: Record<string, Record<string, any>>; // Compact per-section overrides for slim projects
   assets?: Record<string, string>;  // Embedded image assets keyed by filename
 }

@@ -102,6 +102,7 @@ export async function runBunBuild() {
             throw new Error('Bun.build Electron preload failure');
         }
         const preloadOutPath = path.join(rootDir, 'dist/electron/preload.js');
+        const preloadCjsPath = path.join(rootDir, 'dist/electron/preload.cjs');
         if (fs.existsSync(preloadOutPath)) {
             const rawPreload = fs.readFileSync(preloadOutPath, 'utf8');
             const cjsPreload = rawPreload
@@ -111,8 +112,10 @@ export async function runBunBuild() {
                 .replace(/^\s*import\s+\{\s*contextBridge\s*,\s*ipcRenderer\s*\}\s+from\s+["']electron["'];?\s*$/gm, 'const { contextBridge, ipcRenderer } = require("electron");')
                 .replace(/^\s*export\s*\{\s*\};?\s*$/gm, '');
             fs.writeFileSync(preloadOutPath, cjsPreload, 'utf8');
+            fs.writeFileSync(preloadCjsPath, cjsPreload, 'utf8');
         }
         fs.copyFileSync(preloadOutPath, path.join(rootDir, 'dist/src/electron/preload.js'));
+        fs.copyFileSync(preloadCjsPath, path.join(rootDir, 'dist/src/electron/preload.cjs'));
         // Ensure forwarding stubs in dist/electron/
         fs.writeFileSync(path.join(rootDir, 'dist/electron/main.js'), "export * from '../src/electron/main.js';\nimport '../src/electron/main.js';\n", 'utf8');
         fs.writeFileSync(path.join(rootDir, 'dist/electron/desktop-bridge.js'), "export * from '../src/electron/desktop-bridge.js';\n", 'utf8');
@@ -144,7 +147,9 @@ export async function runBunBuild() {
                 .replace(/^\s*import\s+\{\s*contextBridge\s*,\s*ipcRenderer\s*\}\s+from\s+["']electron["'];?\s*$/gm, 'const { contextBridge, ipcRenderer } = require("electron");')
                 .replace(/^\s*export\s*\{\s*\};?\s*$/gm, '');
             fs.writeFileSync(preloadSrc, cjsPreload, 'utf8');
+            fs.writeFileSync(path.join(rootDir, 'dist/src/electron/preload.cjs'), cjsPreload, 'utf8');
             fs.writeFileSync(path.join(rootDir, 'dist/electron/preload.js'), cjsPreload, 'utf8');
+            fs.writeFileSync(path.join(rootDir, 'dist/electron/preload.cjs'), cjsPreload, 'utf8');
         }
         if (fs.existsSync(bridgeSrc)) {
             fs.writeFileSync(path.join(rootDir, 'dist/electron/desktop-bridge.js'), "export * from '../src/electron/desktop-bridge.js';\n", 'utf8');
@@ -168,12 +173,18 @@ export async function runBunBuild() {
     if (fs.existsSync(cssSrc)) {
         fs.cpSync(cssSrc, cssDest, { recursive: true });
     }
+    const fontsSrc = path.join(rootDir, 'web-preview/fonts');
+    const fontsDest = path.join(rootDir, 'dist/web-preview/fonts');
+    if (fs.existsSync(fontsSrc)) {
+        fs.cpSync(fontsSrc, fontsDest, { recursive: true });
+    }
     // Collect artifact metadata
     const targetFiles = [
         { name: 'Kerning Core Bundle', rel: 'dist/bun/kerning-core.js' },
         { name: 'Kerning CLI Executable', rel: 'dist/bun/kerning-cli.js' },
         { name: 'Electron Main Process', rel: 'dist/electron/main.js' },
         { name: 'Electron Preload Script', rel: 'dist/electron/preload.js' },
+        { name: 'Electron Preload Script (CJS)', rel: 'dist/electron/preload.cjs' },
         { name: 'Sample Book JSON', rel: 'dist/sample/sample-project.json' },
         { name: 'Studio HTML Preview', rel: 'dist/web-preview/index.html' }
     ];

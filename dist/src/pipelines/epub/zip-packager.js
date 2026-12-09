@@ -7,6 +7,7 @@
  * 3. 'mimetype' MUST NOT contain extra field data in its local header.
  * 4. The archive must have valid 32-bit CRC, local headers, and central directory.
  */
+import * as zlib from 'zlib';
 // Precomputed CRC-32 lookup table
 const CRC_TABLE = new Uint32Array(256);
 for (let i = 0; i < 256; i++) {
@@ -76,10 +77,23 @@ export class ZipPackager {
             const pathBytes = stringToUtf8(entry.path);
             const dataBytes = typeof entry.data === 'string' ? stringToUtf8(entry.data) : entry.data;
             const crc = calculateCrc32(dataBytes);
-            // Method 0 = Stored (no compression)
-            // For EPUB mimetype, it must be stored uncompressed.
-            const compressionMethod = 0;
-            const compressedSize = dataBytes.length;
+            // Method 0 = Stored (required for 'mimetype'), Method 8 = DEFLATE
+            let compressionMethod = 0;
+            let payloadBytes = dataBytes;
+            const shouldCompress = entry.path !== 'mimetype' && !entry.uncompressed && dataBytes.length > 0;
+            if (shouldCompress) {
+                try {
+                    const deflated = new Uint8Array(zlib.deflateRawSync(dataBytes, { level: 6 }));
+                    if (deflated.length < dataBytes.length) {
+                        compressionMethod = 8;
+                        payloadBytes = deflated;
+                    }
+                }
+                catch {
+                    // Fallback to stored if deflate is unavailable
+                }
+            }
+            const compressedSize = payloadBytes.length;
             const uncompressedSize = dataBytes.length;
             const recordOffset = currentOffset;
             // Local file header: 30 bytes + filename length
@@ -98,8 +112,8 @@ export class ZipPackager {
             view.setUint16(28, 0, true); // Extra field length
             header.set(pathBytes, 30);
             localChunks.push(header);
-            localChunks.push(dataBytes);
-            currentOffset += header.length + dataBytes.length;
+            localChunks.push(payloadBytes);
+            currentOffset += header.length + payloadBytes.length;
             processed.push({
                 pathBytes,
                 dataBytes,

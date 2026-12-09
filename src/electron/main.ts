@@ -43,33 +43,79 @@ const desktopBridge = new DesktopBridge(rootDir);
 let mainWindow: BrowserWindow | null = null;
 let lastOpenedFilePath: string | null = null;
 
+function sanitizePreloadToCjs(raw: string): string {
+  return raw
+    .replace(/^\s*import\s+\{\s*createRequire\s*\}\s+from\s+["']node:module["'];?\s*$/gm, '')
+    .replace(/^\s*(?:var|const|let)\s+__require\s*=.*createRequire.*$/gm, '')
+    .replace(/__require\(["']electron["']\)/g, 'require("electron")')
+    .replace(/^\s*import\s+\{\s*contextBridge\s*,\s*ipcRenderer\s*\}\s+from\s+["']electron["'];?\s*$/gm, 'const { contextBridge, ipcRenderer } = require("electron");')
+    .replace(/^\s*export\s*\{\s*\};?\s*$/gm, '');
+}
+
 function resolvePreloadScript(): string {
-  const candidates = [
+  const cjsCandidates = [
+    path.join(__dirname, 'preload.cjs'),
+    path.join(rootDir, 'dist/electron/preload.cjs'),
+    path.join(rootDir, 'dist/src/electron/preload.cjs'),
+    path.join(__dirname, '../electron/preload.cjs')
+  ];
+  const jsCandidates = [
     path.join(__dirname, 'preload.js'),
     path.join(rootDir, 'dist/electron/preload.js'),
     path.join(rootDir, 'dist/src/electron/preload.js'),
     path.join(__dirname, '../electron/preload.js')
   ];
-  const found = candidates.find(p => fs.existsSync(p)) || path.join(__dirname, 'preload.js');
-  for (const candidate of candidates) {
+
+  // Ensure any newer/unsynced preload.js also updates a sibling .cjs copy (or userData fallback if read-only)
+  for (let i = 0; i < jsCandidates.length; i++) {
+    const jsPath = jsCandidates[i];
+    const cjsPath = cjsCandidates[i];
     try {
-      if (fs.existsSync(candidate)) {
-        const raw = fs.readFileSync(candidate, 'utf8');
-        if (/^\s*import\s+/m.test(raw) || /\bexport\s*\{/.test(raw)) {
-          const cjs = raw
-            .replace(/^\s*import\s+\{\s*createRequire\s*\}\s+from\s+["']node:module["'];?\s*$/gm, '')
-            .replace(/^\s*(?:var|const|let)\s+__require\s*=.*createRequire.*$/gm, '')
-            .replace(/__require\(["']electron["']\)/g, 'require("electron")')
-            .replace(/^\s*import\s+\{\s*contextBridge\s*,\s*ipcRenderer\s*\}\s+from\s+["']electron["'];?\s*$/gm, 'const { contextBridge, ipcRenderer } = require("electron");')
-            .replace(/^\s*export\s*\{\s*\};?\s*$/gm, '');
-          fs.writeFileSync(candidate, cjs, 'utf8');
+      if (!fs.existsSync(jsPath)) continue;
+      const rawJs = fs.readFileSync(jsPath, 'utf8');
+      const cjs = sanitizePreloadToCjs(rawJs);
+      if (cjs !== rawJs) {
+        try {
+          fs.writeFileSync(jsPath, cjs, 'utf8');
+        } catch {
+          // Ignore if read-only
+        }
+      }
+      const needsCjsUpdate = !fs.existsSync(cjsPath) ||
+        fs.statSync(jsPath).mtimeMs > fs.statSync(cjsPath).mtimeMs;
+      if (needsCjsUpdate) {
+        try {
+          fs.writeFileSync(cjsPath, cjs, 'utf8');
+        } catch {
+          const userDataCjs = path.join(app.getPath('userData'), 'preload.cjs');
+          fs.mkdirSync(path.dirname(userDataCjs), { recursive: true });
+          fs.writeFileSync(userDataCjs, cjs, 'utf8');
+          return userDataCjs;
         }
       }
     } catch {
-      // Ignore if read-only
+      // Ignore if unreadable/read-only
     }
   }
-  return found;
+
+  const foundCjs = cjsCandidates.find(p => fs.existsSync(p));
+  if (foundCjs) return foundCjs;
+
+  for (const jsPath of jsCandidates) {
+    try {
+      if (fs.existsSync(jsPath)) {
+        const cjs = sanitizePreloadToCjs(fs.readFileSync(jsPath, 'utf8'));
+        const userDataCjs = path.join(app.getPath('userData'), 'preload.cjs');
+        fs.mkdirSync(path.dirname(userDataCjs), { recursive: true });
+        fs.writeFileSync(userDataCjs, cjs, 'utf8');
+        return userDataCjs;
+      }
+    } catch {
+      // Ignore
+    }
+  }
+
+  return path.join(__dirname, 'preload.cjs');
 }
 
 function resolveStudioHtml(): string {
@@ -596,6 +642,39 @@ ipcMain.handle('folioforge:import-custom-font', async (event, payload: { role: '
   }
 });
 
+ipcMain.handle('folioforge:select-cover-image', async (event, payload: { projectFilePath?: string }) => {
+  try {
+    const win = getDialogWindow(event.sender);
+    const projectPath = payload?.projectFilePath || lastOpenedFilePath || undefined;
+    const defaultDir = projectPath ? path.dirname(projectPath) : app.getPath('documents');
+    const dialogOpts = {
+      title: 'Select eBook Cover Image (EPUB 3)',
+      defaultPath: defaultDir,
+      properties: ['openFile' as const],
+      filters: [
+        { name: 'Cover Images (*.jpg, *.jpeg, *.png, *.webp)', extensions: ['jpg', 'jpeg', 'png', 'webp'] },
+        { name: 'All Files (*.*)', extensions: ['*'] }
+      ]
+    };
+    const res = win ? await dialog.showOpenDialog(win, dialogOpts) : await dialog.showOpenDialog(dialogOpts);
+    if (res.canceled || res.filePaths.length === 0) {
+      return { canceled: true };
+    }
+    const importRes = desktopBridge.importCoverImage(res.filePaths[0], projectPath);
+    if (!importRes.success) {
+      return { canceled: false, error: importRes.error || 'Failed to import cover image' };
+    }
+    return {
+      canceled: false,
+      path: importRes.path,
+      dataUrl: importRes.dataUrl,
+      fileName: importRes.fileName
+    };
+  } catch (err: any) {
+    return { canceled: false, error: err.message };
+  }
+});
+
 ipcMain.handle('folioforge:save-project', async (event, payload: { project: BookProject; filePath?: string; defaultDir?: string }) => {
   try {
     let targetPath = payload.filePath;
@@ -674,16 +753,21 @@ ipcMain.handle('folioforge:save-markdown', async (event, payload: { content: str
   }
 });
 
-ipcMain.handle('folioforge:export-epub', async (_event, payload: { project: BookProject; targetPath?: string }) => {
+ipcMain.handle('folioforge:export-epub', async (_event, payload: { project: BookProject; targetPath?: string; projectFilePath?: string }) => {
   try {
     let targetPath = payload.targetPath;
+    const activeProjectFilePath = payload.projectFilePath || lastOpenedFilePath || undefined;
 
     if (!targetPath) {
       const win = mainWindow || BrowserWindow.getFocusedWindow() || undefined;
       const defaultName = `${desktopBridge.slugify(payload.project.metadata?.title || 'novel')}.epub`;
+      const defaultDir = activeProjectFilePath ? path.dirname(activeProjectFilePath) : path.join(rootDir, 'output');
+      if (!activeProjectFilePath && !fs.existsSync(defaultDir)) {
+        fs.mkdirSync(defaultDir, { recursive: true });
+      }
       const dialogOpts = {
         title: 'Export EPUB 3 Publication Package',
-        defaultPath: path.join(rootDir, 'output', defaultName),
+        defaultPath: path.join(defaultDir, defaultName),
         filters: [{ name: 'EPUB 3 Publication (*.epub)', extensions: ['epub'] }]
       };
       const res = win
@@ -696,7 +780,7 @@ ipcMain.handle('folioforge:export-epub', async (_event, payload: { project: Book
       targetPath = res.filePath;
     }
 
-    const exportResult = desktopBridge.exportEpub(payload.project, targetPath);
+    const exportResult = desktopBridge.exportEpub(payload.project, targetPath, activeProjectFilePath);
     return {
       canceled: false,
       filePath: exportResult.filePath,
@@ -709,17 +793,22 @@ ipcMain.handle('folioforge:export-epub', async (_event, payload: { project: Book
   }
 });
 
-ipcMain.handle('folioforge:export-pdf', async (_event, payload: { project: BookProject; targetPath?: string }) => {
+ipcMain.handle('folioforge:export-pdf', async (_event, payload: { project: BookProject; targetPath?: string; projectFilePath?: string }) => {
   let targetPath = payload.targetPath;
 
   try {
     const win = mainWindow || BrowserWindow.getFocusedWindow() || undefined;
+    const activeProjectFilePath = payload.projectFilePath || lastOpenedFilePath || undefined;
 
     if (!targetPath) {
       const defaultName = `${desktopBridge.slugify(payload.project.metadata?.title || 'novel')}-press-ready.pdf`;
+      const defaultDir = activeProjectFilePath ? path.dirname(activeProjectFilePath) : path.join(rootDir, 'output');
+      if (!activeProjectFilePath && !fs.existsSync(defaultDir)) {
+        fs.mkdirSync(defaultDir, { recursive: true });
+      }
       const dialogOpts = {
         title: 'Export Press-Ready PDF via CSS Paged Media',
-        defaultPath: path.join(rootDir, 'output', defaultName),
+        defaultPath: path.join(defaultDir, defaultName),
         filters: [{ name: 'PDF Document (*.pdf)', extensions: ['pdf'] }]
       };
       const res = win

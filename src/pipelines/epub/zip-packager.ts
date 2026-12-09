@@ -8,6 +8,8 @@
  * 4. The archive must have valid 32-bit CRC, local headers, and central directory.
  */
 
+import * as zlib from 'zlib';
+
 export interface ZipEntry {
   path: string;
   data: Uint8Array | string;
@@ -98,10 +100,23 @@ export class ZipPackager {
       const dataBytes = typeof entry.data === 'string' ? stringToUtf8(entry.data) : entry.data;
       const crc = calculateCrc32(dataBytes);
 
-      // Method 0 = Stored (no compression)
-      // For EPUB mimetype, it must be stored uncompressed.
-      const compressionMethod = 0;
-      const compressedSize = dataBytes.length;
+      // Method 0 = Stored (required for 'mimetype'), Method 8 = DEFLATE
+      let compressionMethod = 0;
+      let payloadBytes = dataBytes;
+      const shouldCompress = entry.path !== 'mimetype' && !entry.uncompressed && dataBytes.length > 0;
+      if (shouldCompress) {
+        try {
+          const deflated = new Uint8Array(zlib.deflateRawSync(dataBytes, { level: 6 }));
+          if (deflated.length < dataBytes.length) {
+            compressionMethod = 8;
+            payloadBytes = deflated;
+          }
+        } catch {
+          // Fallback to stored if deflate is unavailable
+        }
+      }
+
+      const compressedSize = payloadBytes.length;
       const uncompressedSize = dataBytes.length;
 
       const recordOffset = currentOffset;
@@ -125,9 +140,9 @@ export class ZipPackager {
       header.set(pathBytes, 30);
 
       localChunks.push(header);
-      localChunks.push(dataBytes);
+      localChunks.push(payloadBytes);
 
-      currentOffset += header.length + dataBytes.length;
+      currentOffset += header.length + payloadBytes.length;
 
       processed.push({
         pathBytes,

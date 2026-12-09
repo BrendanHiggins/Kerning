@@ -164,13 +164,67 @@ export class DesktopBridge {
                 if (font.path)
                     delete font.dataUrl;
             }
+            // Persist cover image alongside project file in images/ and store slim relative path in .kerning
+            if (serializable.metadata) {
+                delete serializable.metadata.coverImagePath;
+            }
+            if (val.project.metadata?.coverImage && typeof val.project.metadata.coverImage === 'string' && val.project.metadata.coverImage.startsWith('data:image/')) {
+                const imgMatch = val.project.metadata.coverImage.match(/^data:image\/([a-zA-Z0-9.+-]+);base64,([\s\S]+)$/);
+                if (imgMatch) {
+                    const rawSubtype = imgMatch[1].toLowerCase();
+                    const coverExt = rawSubtype === 'png' ? 'png' : rawSubtype === 'webp' ? 'webp' : rawSubtype === 'gif' ? 'gif' : 'jpg';
+                    const imagesDir = path.join(targetDir, 'images');
+                    if (!fs.existsSync(imagesDir))
+                        fs.mkdirSync(imagesDir, { recursive: true });
+                    const coverFileRel = `images/cover.${coverExt}`;
+                    const coverDest = path.join(targetDir, coverFileRel);
+                    fs.writeFileSync(coverDest, Buffer.from(imgMatch[2].replace(/\s+/g, ''), 'base64'));
+                    serializable.metadata.coverImage = coverFileRel;
+                }
+            }
             // DO NOT embed rawMarkdown or transient flags in the .kerning file - .kerning strictly references external files
             delete serializable.rawMarkdown;
             delete serializable._saveManuscriptToDisk;
             delete serializable._hasCustomEdits;
             // When manuscript is externally linked, chapters and text reside in the .md file,
-            // keeping .kerning tiny (< 2KB)
+            // keeping .kerning tiny (< 2KB) while preserving per-section display/layout overrides
             if (val.project.manuscript) {
+                const existingOverrides = (val.project.sectionOverrides && typeof val.project.sectionOverrides === 'object')
+                    ? val.project.sectionOverrides
+                    : {};
+                const overrides = { ...existingOverrides };
+                for (const sec of val.project.sections || []) {
+                    const ov = {};
+                    const defaultPb = sec.type === 'body' ? 'right' : 'always';
+                    const key = `${sec.subType || ''}:${sec.title || ''}`;
+                    if (sec.pageBreakBefore && (sec.pageBreakBefore !== defaultPb || existingOverrides[key]?.pageBreakBefore)) {
+                        ov.pageBreakBefore = sec.pageBreakBefore;
+                    }
+                    if (sec.suppressRunningHeaders)
+                        ov.suppressRunningHeaders = true;
+                    if (sec.excludeFromToc)
+                        ov.excludeFromToc = true;
+                    if (sec.startArabicNumbering)
+                        ov.startArabicNumbering = true;
+                    if (sec._subTypeOverridden)
+                        ov.subType = sec.subType;
+                    if (sec.subType === 'chapter' && sec.showInToc === false)
+                        ov.showInToc = false;
+                    if (sec.subType === 'chapter' && sec.showTitleInPrint === false)
+                        ov.showTitleInPrint = false;
+                    if (Object.keys(ov).length > 0) {
+                        overrides[key] = ov;
+                    }
+                    else {
+                        delete overrides[key];
+                    }
+                }
+                if (Object.keys(overrides).length > 0) {
+                    serializable.sectionOverrides = overrides;
+                }
+                else {
+                    delete serializable.sectionOverrides;
+                }
                 serializable.sections = [];
             }
             // Save image assets into images/ folder alongside project
@@ -318,6 +372,51 @@ export class DesktopBridge {
         }
     }
     /**
+     * Imports a cover image (.jpg, .jpeg, .png, .webp), copies it into images/ next to the project (if known),
+     * and returns its relative path and base64 dataUrl.
+     */
+    importCoverImage(imageSourcePath, projectFilePath) {
+        try {
+            if (!fs.existsSync(imageSourcePath)) {
+                return { success: false, error: `Cover image not found: ${imageSourcePath}` };
+            }
+            const ext = path.extname(imageSourcePath).toLowerCase();
+            const mimeMap = {
+                '.jpg': { mime: 'image/jpeg', outExt: 'jpg' },
+                '.jpeg': { mime: 'image/jpeg', outExt: 'jpg' },
+                '.png': { mime: 'image/png', outExt: 'png' },
+                '.webp': { mime: 'image/webp', outExt: 'webp' }
+            };
+            const info = mimeMap[ext];
+            if (!info) {
+                return { success: false, error: `Unsupported cover image format: ${ext}. Use .jpg, .jpeg, .png, or .webp` };
+            }
+            const buf = fs.readFileSync(imageSourcePath);
+            const dataUrl = `data:${info.mime};base64,${buf.toString('base64')}`;
+            const relPath = `images/cover.${info.outExt}`;
+            if (projectFilePath) {
+                const projectDir = path.dirname(projectFilePath);
+                const imagesDir = path.join(projectDir, 'images');
+                if (!fs.existsSync(imagesDir)) {
+                    fs.mkdirSync(imagesDir, { recursive: true });
+                }
+                const destPath = path.join(projectDir, relPath);
+                if (path.resolve(imageSourcePath) !== path.resolve(destPath)) {
+                    fs.copyFileSync(imageSourcePath, destPath);
+                }
+            }
+            return {
+                success: true,
+                path: relPath,
+                dataUrl,
+                fileName: path.basename(imageSourcePath)
+            };
+        }
+        catch (err) {
+            return { success: false, error: err.message };
+        }
+    }
+    /**
      * Reads and parses a BookProject JSON or Markdown manuscript from disk
      */
     loadProjectFromFile(filePath) {
@@ -379,17 +478,36 @@ export class DesktopBridge {
                     try {
                         const parsedBook = this.markdownParser.parseToProject(rawContent);
                         if (parsedBook.sections && parsedBook.sections.length > 0) {
-                            // If .kerning had custom display toggles (showInToc, dropCap, etc.), preserve them by matching section identity
+                            // Preserve custom display/layout toggles from legacy sections array or compact sectionOverrides map
                             const existingByTitle = new Map((val.project.sections || []).map((s) => [`${s.subType || ''}:${s.title || ''}`, s]));
+                            const existingByBareTitle = new Map();
+                            if (parsed.sectionOverrides && typeof parsed.sectionOverrides === 'object') {
+                                for (const [key, ov] of Object.entries(parsed.sectionOverrides)) {
+                                    if (ov && typeof ov === 'object') {
+                                        if (!existingByTitle.has(key)) {
+                                            existingByTitle.set(key, ov);
+                                        }
+                                        const colonIdx = key.indexOf(':');
+                                        const bare = colonIdx >= 0 ? key.slice(colonIdx + 1) : key;
+                                        if (bare && !existingByBareTitle.has(bare)) {
+                                            existingByBareTitle.set(bare, ov);
+                                        }
+                                    }
+                                }
+                            }
                             val.project.sections = parsedBook.sections.map((sec) => {
-                                const existing = existingByTitle.get(`${sec.subType || ''}:${sec.title || ''}`);
+                                const existing = existingByTitle.get(`${sec.subType || ''}:${sec.title || ''}`) || existingByBareTitle.get(sec.title || '');
                                 if (existing) {
                                     return {
                                         ...sec,
+                                        ...(existing.subType ? { subType: existing.subType, _subTypeOverridden: true } : {}),
                                         showInToc: existing.showInToc ?? sec.showInToc,
                                         showTitleInPrint: existing.showTitleInPrint ?? sec.showTitleInPrint,
                                         dropCap: existing.dropCap ?? sec.dropCap,
-                                        pageBreakBefore: existing.pageBreakBefore ?? sec.pageBreakBefore
+                                        pageBreakBefore: existing.pageBreakBefore ?? sec.pageBreakBefore,
+                                        ...(existing.suppressRunningHeaders ? { suppressRunningHeaders: true } : {}),
+                                        ...(existing.excludeFromToc ? { excludeFromToc: true } : {}),
+                                        ...(existing.startArabicNumbering ? { startArabicNumbering: true } : {})
                                     };
                                 }
                                 return sec;
@@ -407,6 +525,28 @@ export class DesktopBridge {
                             delete slim.rawMarkdown;
                             delete slim._saveManuscriptToDisk;
                             delete slim._hasCustomEdits;
+                            const overrides = {};
+                            for (const sec of val.project.sections || []) {
+                                const ov = {};
+                                const defaultPb = sec.type === 'body' ? 'right' : 'always';
+                                if (sec.pageBreakBefore && sec.pageBreakBefore !== defaultPb)
+                                    ov.pageBreakBefore = sec.pageBreakBefore;
+                                if (sec.suppressRunningHeaders)
+                                    ov.suppressRunningHeaders = true;
+                                if (sec.excludeFromToc)
+                                    ov.excludeFromToc = true;
+                                if (sec.startArabicNumbering)
+                                    ov.startArabicNumbering = true;
+                                if (sec._subTypeOverridden)
+                                    ov.subType = sec.subType;
+                                if (Object.keys(ov).length > 0) {
+                                    overrides[`${sec.subType || ''}:${sec.title || ''}`] = ov;
+                                }
+                            }
+                            if (Object.keys(overrides).length > 0)
+                                slim.sectionOverrides = overrides;
+                            else
+                                delete slim.sectionOverrides;
                             slim.sections = [];
                             for (const font of slim.theme?.typography?.customFonts || []) {
                                 if (font.path)
@@ -422,6 +562,33 @@ export class DesktopBridge {
                 // Auto-discover and enrich local image assets referenced via asset://
                 const manuscriptFolder = val.project.manuscript?.absolutePath ? path.dirname(val.project.manuscript.absolutePath) : projectDir;
                 this.enrichProjectAssets(val.project, projectDir, manuscriptFolder);
+                // Hydrate coverImage path (if stored as relative/local file path rather than dataUrl)
+                if (val.project.metadata?.coverImage && typeof val.project.metadata.coverImage === 'string' && !val.project.metadata.coverImage.startsWith('data:')) {
+                    const coverRaw = val.project.metadata.coverImage;
+                    val.project.metadata.coverImagePath = coverRaw;
+                    const coverCandidates = [
+                        path.isAbsolute(coverRaw) ? coverRaw : path.resolve(projectDir, coverRaw),
+                        manuscriptFolder ? path.resolve(manuscriptFolder, coverRaw) : ''
+                    ].filter(Boolean);
+                    let hydratedCover;
+                    for (const cp of coverCandidates) {
+                        if (fs.existsSync(cp) && fs.statSync(cp).isFile()) {
+                            const cExt = path.extname(cp).toLowerCase();
+                            const mime = cExt === '.png' ? 'image/png' : cExt === '.webp' ? 'image/webp' : cExt === '.gif' ? 'image/gif' : 'image/jpeg';
+                            hydratedCover = `data:${mime};base64,${fs.readFileSync(cp).toString('base64')}`;
+                            break;
+                        }
+                    }
+                    if (!hydratedCover) {
+                        const resolvedCover = this.resolveAsset(coverRaw, val.project.manuscript?.absolutePath || filePath);
+                        if (resolvedCover.success && resolvedCover.dataUrl) {
+                            hydratedCover = resolvedCover.dataUrl;
+                        }
+                    }
+                    if (hydratedCover) {
+                        val.project.metadata.coverImage = hydratedCover;
+                    }
+                }
                 // Verify and resolve custom fonts relative to project file
                 const missingFonts = [];
                 const missingFontDetails = [];
@@ -483,11 +650,103 @@ export class DesktopBridge {
     /**
      * Exports the project directly to an EPUB 3 package file
      */
-    exportEpub(project, outputPath) {
+    exportEpub(project, outputPath, projectFilePath) {
         try {
             const val = validateAndNormalizeBookProject(project);
             const proj = val.project;
             const slug = this.slugify(proj.metadata.title || 'untitled-book');
+            const projectDir = projectFilePath
+                ? path.dirname(projectFilePath)
+                : (proj.manuscript?.absolutePath ? path.dirname(proj.manuscript.absolutePath) : (outputPath ? path.dirname(outputPath) : this.rootDir));
+            const manuscriptDir = proj.manuscript?.absolutePath ? path.dirname(proj.manuscript.absolutePath) : projectDir;
+            // Hydrate all local asset:// images, cover image, and custom fonts before compiling EPUB 3
+            this.enrichProjectAssets(proj, projectDir, manuscriptDir);
+            if (proj.metadata.coverImage && typeof proj.metadata.coverImage === 'string' && !proj.metadata.coverImage.startsWith('data:')) {
+                const rawCover = proj.metadata.coverImage;
+                const candidates = [
+                    path.isAbsolute(rawCover) ? rawCover : path.resolve(projectDir, rawCover),
+                    manuscriptDir ? path.resolve(manuscriptDir, rawCover) : ''
+                ].filter(Boolean);
+                let hydrated;
+                for (const cp of candidates) {
+                    if (fs.existsSync(cp) && fs.statSync(cp).isFile()) {
+                        const ext = path.extname(cp).toLowerCase();
+                        const mime = ext === '.png' ? 'image/png' : ext === '.webp' ? 'image/webp' : ext === '.gif' ? 'image/gif' : 'image/jpeg';
+                        hydrated = `data:${mime};base64,${fs.readFileSync(cp).toString('base64')}`;
+                        break;
+                    }
+                }
+                if (!hydrated) {
+                    const res = this.resolveAsset(rawCover, proj.manuscript?.absolutePath || projectFilePath);
+                    if (res.success && res.dataUrl)
+                        hydrated = res.dataUrl;
+                }
+                if (hydrated) {
+                    proj.metadata.coverImage = hydrated;
+                }
+            }
+            for (const font of proj.theme?.typography?.customFonts || []) {
+                if (font.path && !font.dataUrl) {
+                    const fontCandidates = [
+                        path.isAbsolute(font.path) ? font.path : path.resolve(projectDir, font.path),
+                        manuscriptDir ? path.resolve(manuscriptDir, font.path) : '',
+                        path.resolve(this.rootDir, font.path)
+                    ].filter(Boolean);
+                    for (const fp of fontCandidates) {
+                        if (fs.existsSync(fp) && fs.statSync(fp).isFile()) {
+                            const fExt = path.extname(fp).toLowerCase();
+                            const mime = fExt === '.woff2' ? 'font/woff2' : fExt === '.woff' ? 'font/woff' : fExt === '.otf' ? 'font/otf' : 'font/ttf';
+                            font.dataUrl = `data:${mime};base64,${fs.readFileSync(fp).toString('base64')}`;
+                            break;
+                        }
+                    }
+                }
+            }
+            // Auto-embed selected built-in bundled fonts (woff2) from web-preview/fonts/font-manifest.json
+            const manifestDirs = [
+                path.join(this.rootDir, 'web-preview/fonts'),
+                path.join(this.rootDir, 'dist/web-preview/fonts'),
+                path.join(__dirname, '../../web-preview/fonts'),
+                path.join(__dirname, '../../../web-preview/fonts')
+            ];
+            const bundledFontsDir = manifestDirs.find(d => fs.existsSync(path.join(d, 'font-manifest.json')));
+            if (bundledFontsDir) {
+                try {
+                    const manifest = JSON.parse(fs.readFileSync(path.join(bundledFontsDir, 'font-manifest.json'), 'utf8'));
+                    const activeFontStacks = [
+                        proj.theme?.typography?.bodyFont || '',
+                        proj.theme?.typography?.headingFont || '',
+                        proj.theme?.typography?.insetFont || '',
+                        proj.theme?.runningHeaders?.font || ''
+                    ].join(' ').toLowerCase();
+                    proj.theme.typography.customFonts = proj.theme.typography.customFonts || [];
+                    const existingFamilies = new Set(proj.theme.typography.customFonts.map(f => (f.name || '').toLowerCase()));
+                    for (const [familyName, variants] of Object.entries(manifest)) {
+                        if (existingFamilies.has(familyName.toLowerCase()))
+                            continue;
+                        if (!activeFontStacks.includes(familyName.toLowerCase()))
+                            continue;
+                        for (const v of variants) {
+                            const fontFilePath = path.join(bundledFontsDir, v.file);
+                            if (fs.existsSync(fontFilePath) && fs.statSync(fontFilePath).isFile()) {
+                                const mime = v.format === 'woff' ? 'font/woff' : 'font/woff2';
+                                proj.theme.typography.customFonts.push({
+                                    name: familyName,
+                                    role: 'all',
+                                    path: `fonts/${v.file}`,
+                                    dataUrl: `data:${mime};base64,${fs.readFileSync(fontFilePath).toString('base64')}`,
+                                    format: v.format || 'woff2',
+                                    weight: v.weight,
+                                    style: v.style
+                                });
+                            }
+                        }
+                    }
+                }
+                catch {
+                    // Non-fatal if font manifest cannot be read
+                }
+            }
             const targetPath = outputPath || path.join(this.rootDir, 'output', `${slug}.epub`);
             const dir = path.dirname(targetPath);
             if (!fs.existsSync(dir)) {

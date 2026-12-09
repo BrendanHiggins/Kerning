@@ -77,6 +77,17 @@ export declare class DesktopBridge {
         error?: string;
     };
     /**
+     * Imports a cover image (.jpg, .jpeg, .png, .webp), copies it into images/ next to the project (if known),
+     * and returns its relative path and base64 dataUrl.
+     */
+    importCoverImage(imageSourcePath: string, projectFilePath?: string): {
+        success: boolean;
+        path?: string;
+        dataUrl?: string;
+        fileName?: string;
+        error?: string;
+    };
+    /**
      * Reads and parses a BookProject JSON or Markdown manuscript from disk
      */
     loadProjectFromFile(filePath: string): {
@@ -96,7 +107,7 @@ export declare class DesktopBridge {
     /**
      * Exports the project directly to an EPUB 3 package file
      */
-    exportEpub(project: BookProject, outputPath?: string): ExportResult;
+    exportEpub(project: BookProject, outputPath?: string, projectFilePath?: string): ExportResult;
     /**
      * Generates CSS Paged Media HTML ready for browser preview or PDF printing
      */

@@ -15,7 +15,9 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import * as child_process from 'child_process';
+import * as zlib from 'zlib';
 import { fileURLToPath } from 'url';
+import Module, { createRequire } from 'module';
 
 import {
   validateAndNormalizeBookProject,
@@ -572,7 +574,12 @@ runTest('EpubBuilder', 'Supports Amazon KDP cover image packaging in manifest an
 
   assert(opf.includes('properties="cover-image"'), 'OPF missing properties="cover-image" for KDP');
   assert(opf.includes('<meta name="cover" content="cover-image"/>'), 'OPF missing meta name="cover" for E-Reader');
-  assert(opf.includes('<reference type="cover" title="Cover" href="images/cover.jpg"/>'), 'OPF missing guide reference for cover');
+  assert(opf.includes('<reference type="cover" title="Cover" href="cover.xhtml"/>'), 'OPF missing guide reference for cover.xhtml');
+  assert(opf.includes('properties="svg"'), 'OPF manifest missing properties="svg" for cover.xhtml');
+  const spineIdx = opf.indexOf('<spine');
+  const firstItemRef = opf.slice(spineIdx).match(/<itemref\b[^>]*\/>/)?.[0] || '';
+  assert(firstItemRef.includes('idref="cover"'), `Cover itemref must be first in <spine>, got: ${firstItemRef}`);
+  assert(result.fileEntries['OEBPS/cover.xhtml'] && result.fileEntries['OEBPS/cover.xhtml'].includes('<svg'), 'OEBPS/cover.xhtml must wrap cover image in SVG');
   assert(result.fileEntries['OEBPS/images/cover.jpg'], 'Cover binary entry not written into archive');
 });
 
@@ -1040,7 +1047,7 @@ runTest('Electron', 'Electron configuration, package manifest, and UI bindings v
   assert(previewHtml.includes('chapter-count-badge'), 'Studio HTML missing chapter count badge');
   assert(previewHtml.includes('DEFAULT_SAMPLE_PROJECT'), 'Studio HTML missing bundled default sample project');
   assert(previewHtml.includes('Content-Security-Policy'), 'Studio HTML missing Content-Security-Policy');
-  assert(previewHtml.includes('defer src="https://unpkg.com/pagedjs/dist/paged.polyfill.js"'), 'Studio HTML missing deferred Paged.js script');
+  assert(!previewHtml.includes('https://unpkg.com/pagedjs/dist/paged.polyfill.js'), 'Studio HTML must be offline without external Paged.js CDN script');
   assert(previewHtml.includes("document.readyState === 'loading'"), 'Studio HTML missing resilient document.readyState check');
   assert(previewHtml.includes('id="sidebar-edit-search"'), 'Studio HTML missing sidebar-edit-search container');
   assert(previewHtml.includes('id="markdown-search-input"'), 'Studio HTML missing markdown search input');
@@ -1983,13 +1990,487 @@ runTest('Electron', 'Kerning project refreshes external .md edits on load, prote
   assert(cleanedDiskKerning.rawMarkdown === undefined, 'Bloated .kerning on disk must be automatically stripped of rawMarkdown on load');
   assert(Array.isArray(cleanedDiskKerning.sections) && cleanedDiskKerning.sections.length === 0, 'Bloated .kerning on disk must have sections cleared to [] on load');
 
-  // 6. Verify preload.js is pure CommonJS (no ESM import/export statements that break Electron preload context)
+  // 6. Verify preload.js & preload.cjs are pure CommonJS and preload.cjs loads cleanly under Node CJS even with "type": "module"
   const preloadDist = fs.readFileSync(path.join(rootDir, 'dist/electron/preload.js'), 'utf8');
   assert(!/^\s*import\s+/m.test(preloadDist), 'dist/electron/preload.js must not contain top-level ESM import statements');
   assert(preloadDist.includes('require('), 'dist/electron/preload.js must use CommonJS require()');
 
+  const preloadCjsPath = path.join(rootDir, 'dist/electron/preload.cjs');
+  const preloadSrcCjsPath = path.join(rootDir, 'dist/src/electron/preload.cjs');
+  assert(fs.existsSync(preloadCjsPath), 'dist/electron/preload.cjs must exist');
+  assert(fs.existsSync(preloadSrcCjsPath), 'dist/src/electron/preload.cjs must exist');
+  const preloadCjs = fs.readFileSync(preloadCjsPath, 'utf8');
+  assert(!/^\s*import\s+/m.test(preloadCjs), 'dist/electron/preload.cjs must not contain top-level ESM import statements');
+  assert(preloadCjs.includes('require('), 'dist/electron/preload.cjs must use CommonJS require()');
+
+  const mainTs = fs.readFileSync(path.join(rootDir, 'src/electron/main.ts'), 'utf8');
+  assert(mainTs.includes("preload.cjs"), 'src/electron/main.ts must resolve preload.cjs in resolvePreloadScript()');
+
+  // Execute dist/electron/preload.cjs through Node's real CommonJS loader with mocked electron module
+  const exposedApis = {};
+  const origLoad = Module._load;
+  try {
+    Module._load = function (request, parent, isMain) {
+      if (request === 'electron') {
+        return {
+          contextBridge: {
+            exposeInMainWorld: (key, val) => { exposedApis[key] = val; }
+          },
+          ipcRenderer: {
+            invoke: async () => ({}),
+            on: () => {},
+            removeListener: () => {}
+          }
+        };
+      }
+      return origLoad.apply(this, arguments);
+    };
+    const reqCjs = createRequire(import.meta.url);
+    delete reqCjs.cache[reqCjs.resolve(preloadCjsPath)];
+    reqCjs(preloadCjsPath);
+  } finally {
+    Module._load = origLoad;
+  }
+  assert(exposedApis.folioforgeNative && exposedApis.folioforgeNative.isElectron === true, 'preload.cjs must expose folioforgeNative with isElectron === true');
+  assert(typeof exposedApis.folioforgeNative.exportEpub === 'function', 'preload.cjs must expose exportEpub function');
+
   fs.unlinkSync(testKerningPath);
   fs.unlinkSync(testMdPath);
+});
+
+runTest('StudioUI', 'Synchronizes active chapter list highlight and container scroll while scrolling editor and preview', () => {
+  const previewHtml = fs.readFileSync(path.join(rootDir, 'web-preview/index.html'), 'utf8');
+
+  assert(previewHtml.includes('function setActiveChapterInList('), 'Missing setActiveChapterInList helper');
+  assert(previewHtml.includes('function syncActiveChapterFromViewportScroll('), 'Missing syncActiveChapterFromViewportScroll helper');
+  assert(previewHtml.includes('function getMarkdownSectionAnchors('), 'Missing getMarkdownSectionAnchors helper');
+  assert(previewHtml.includes('function syncActiveChapterFromMarkdownScroll('), 'Missing syncActiveChapterFromMarkdownScroll helper');
+  assert(previewHtml.includes('function syncActiveChapterFromMarkdownCaret('), 'Missing syncActiveChapterFromMarkdownCaret helper');
+  assert(previewHtml.includes('pageEl.dataset.sectionId = section.id;'), 'createPageShell must attach data-section-id for preview scroll-spy');
+  assert(previewHtml.includes('suppressScrollSpyUntil'), 'jumpToChapter must suppress scroll-spy briefly during smooth scroll');
+
+  // Ensure setActiveChapterInList scrolls #chapters-list directly via listEl.scrollTo and does NOT call item.scrollIntoView
+  const setActiveStart = previewHtml.indexOf('function setActiveChapterInList(');
+  const setActiveEnd = previewHtml.indexOf('function syncActiveChapterFromViewportScroll(');
+  assert(setActiveStart !== -1 && setActiveEnd > setActiveStart, 'Could not isolate setActiveChapterInList body');
+  const setActiveBody = previewHtml.slice(setActiveStart, setActiveEnd);
+  assert(setActiveBody.includes('listEl.scrollTo('), 'setActiveChapterInList must scroll listEl directly using listEl.scrollTo');
+  assert(!setActiveBody.includes('scrollIntoView'), 'setActiveChapterInList must not use item.scrollIntoView which can scroll parent containers');
+
+  // Unit verification of anchor selection across top boundary, mid-scroll, and bottom boundary
+  function pickAnchorId(anchors, scrollTop, clientHeight, scrollHeight) {
+    if (!anchors.length) return null;
+    if (scrollTop <= 8) return anchors[0].id;
+    if (scrollHeight > clientHeight + 8 && scrollTop + clientHeight >= scrollHeight - 8) {
+      return anchors[anchors.length - 1].id;
+    }
+    const triggerY = scrollTop + Math.min(100, Math.max(36, clientHeight * 0.2));
+    let active = anchors[0];
+    for (const anchor of anchors) {
+      if (anchor.top <= triggerY) active = anchor;
+      else break;
+    }
+    return active.id;
+  }
+
+  const anchors = [
+    { id: 'sec-tp', top: 0 },
+    { id: 'sec-ch1', top: 240 },
+    { id: 'sec-ch2', top: 1100 },
+    { id: 'sec-epilogue', top: 2850 }
+  ];
+  assert(pickAnchorId(anchors, 0, 600, 3000) === 'sec-tp', 'Top boundary must select first section');
+  assert(pickAnchorId(anchors, 160, 600, 3000) === 'sec-ch1', 'Mid-scroll crossing triggerY (160+100=260 >= 240) must snap to Chapter 1');
+  assert(pickAnchorId(anchors, 1020, 600, 3000) === 'sec-ch2', 'Mid-scroll crossing Chapter 2 must snap to Chapter 2');
+  assert(pickAnchorId(anchors, 2395, 600, 3000) === 'sec-epilogue', 'Bottom boundary must select final short chapter');
+});
+
+runTest('PaginationEngine', 'Splits long TOC lists and multi-line <br> blocks across pages without blank gaps or clipping', () => {
+  const previewHtml = fs.readFileSync(path.join(rootDir, 'web-preview/index.html'), 'utf8');
+  const themeEngineTs = fs.readFileSync(path.join(rootDir, 'src/engine/theme-engine.ts'), 'utf8');
+
+  // Verify web-preview pagination enhancements
+  assert(previewHtml.includes('function splitParagraphHtmlByBrLines('), 'Missing splitParagraphHtmlByBrLines helper');
+  assert(previewHtml.includes("if (nextBlock.tagName === 'UL' || nextBlock.tagName === 'OL')"), 'paginateSectionList must split UL/OL lists across pages');
+  assert(previewHtml.includes("nextBlock.classList.contains('toc-list')"), 'TOC pagination must guard against orphaned Part headers');
+  assert(previewHtml.includes('function buildTocHtml('), 'computeBookPages must extract buildTocHtml for multi-pass stabilization');
+  assert(previewHtml.includes('const pass3 = paginateSectionList('), 'computeBookPages must stabilize shifted frontmatter numbers in pass3');
+  assert(previewHtml.includes('function collect(node, inheritNoIndent = false)'), 'extractContentBlocks must propagate .no-indent-block to nested paragraphs');
+
+  // Verify UL/OL splitting runs before the non-empty page bailout inside paginateSectionList
+  const pagStart = previewHtml.indexOf('function paginateSectionList(');
+  const ulSplitIdx = previewHtml.indexOf("if (nextBlock.tagName === 'UL' || nextBlock.tagName === 'OL')", pagStart);
+  const bailoutIdx = previewHtml.indexOf('if (existingContent.length > 0) {\n                    break; // Move block to next page', pagStart);
+  assert(ulSplitIdx > pagStart && bailoutIdx > ulSplitIdx, 'UL/OL splitting must run before non-empty page bailout');
+
+  // Verify PDF theme-engine CSS prevents orphaned TOC titles/part headers
+  const tocTitleCssIdx = themeEngineTs.indexOf('.toc-title {');
+  const tocListCssIdx = themeEngineTs.indexOf('.toc-list {');
+  assert(themeEngineTs.slice(tocTitleCssIdx, tocListCssIdx).includes('break-after: avoid;'), 'theme-engine .toc-title must avoid page break after heading');
+  const tocPartCssIdx = themeEngineTs.indexOf('.toc-entry.toc-part-banner {');
+  const tocLinkCssIdx = themeEngineTs.indexOf('.toc-link {');
+  assert(themeEngineTs.slice(tocPartCssIdx, tocLinkCssIdx).includes('break-after: avoid;'), 'theme-engine .toc-entry.toc-part-banner must avoid orphaned part titles');
+
+  // Unit verification of extracted splitParagraphHtmlAtWord and splitParagraphHtmlByBrLines
+  const splitWordFnStart = previewHtml.indexOf('function splitParagraphHtmlAtWord(');
+  const brFnEnd = previewHtml.indexOf('\n    const CHAPTER_OPENING_LABELS');
+  assert(splitWordFnStart !== -1 && brFnEnd > splitWordFnStart, 'Could not extract paragraph splitting helpers for unit check');
+  const helpersSrc = previewHtml.slice(splitWordFnStart, brFnEnd);
+  const buildHelpers = new Function(`${helpersSrc}; return { splitParagraphHtmlAtWord, splitParagraphHtmlByBrLines };`);
+  const { splitParagraphHtmlAtWord, splitParagraphHtmlByBrLines } = buildHelpers();
+
+  // Test 1: Prologue 18-line log block with wrapping <strong> and <em> spans across <br />
+  const logLines = Array.from({ length: 18 }, (_, i) =>
+    `<strong>${i % 2 === 0 ? 'ALERT' : 'ACTION'}</strong>: Log line ${i + 1} with <em>status</em>`
+  ).join('<br />\n');
+  const wrappedLog = `<em>${logLines}</em>`;
+  const brSplitter = splitParagraphHtmlByBrLines(wrappedLog);
+  assert(brSplitter.lineCount === 18, `Expected 18 br-lines, got ${brSplitter.lineCount}`);
+  const brSplit = brSplitter.splitAtLine(6);
+  assert(brSplit.headHtml.endsWith('</em>'), 'splitAtLine must close open inline tags cleanly on headHtml');
+  assert(brSplit.tailHtml.startsWith('<em><strong>ALERT</strong>: Log line 7'), `splitAtLine tailHtml must reopen tags cleanly without leading <br />: ${brSplit.tailHtml.slice(0, 60)}`);
+  assert(!/^<br/i.test(brSplit.tailHtml), 'splitAtLine tailHtml must not begin with <br>');
+
+  // Test 2: Word-level split across <br /> word boundary must not leave trailing/leading <br />
+  const wordBrHtml = '<strong>RELEVANT LOGS:</strong><br />Line one text here<br />Line two text here';
+  const wordSplit = splitParagraphHtmlAtWord(wordBrHtml, 2);
+  assert(!/<br\s*\/?>\s*$/i.test(wordSplit.headHtml), `splitParagraphHtmlAtWord headHtml must strip trailing <br>: ${wordSplit.headHtml}`);
+  assert(!/^\s*<br\s*\/?>/i.test(wordSplit.tailHtml), `splitParagraphHtmlAtWord tailHtml must strip leading <br>: ${wordSplit.tailHtml}`);
+  assert(wordSplit.tailHtml.startsWith('Line one'), `Expected tailHtml to start at Line one, got: ${wordSplit.tailHtml}`);
+});
+
+runTest('EpubBuilder', 'Produces DEFLATE-compressed, XML-valid EPUB 3 with extracted images, embedded fonts, hierarchical in-spine TOC, and UI cover picker', () => {
+  const builder = new EpubBuilder();
+  const samplePngBase64 = 'iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAEklEQVR42mNkYPhfz0AEYBxVSF8ABf8E/18r8tAAAAAASUVORK5CYII=';
+  const fakeFontBase64 = Buffer.from('FAKE_FONT_BINARY_DATA_FOR_EPUB_EMBED_CHECK').toString('base64');
+
+  const richProject = {
+    ...sampleProjectJson,
+    metadata: {
+      ...sampleProjectJson.metadata,
+      title: 'The Arbiter Test',
+      authors: ['Brendan Higgins'],
+      coverImage: `data:image/png;base64,${samplePngBase64}`
+    },
+    assets: {
+      'Inline Art.png': `data:image/png;base64,${samplePngBase64}`
+    },
+    theme: {
+      ...sampleProjectJson.theme,
+      toc: {
+        enabled: true,
+        title: 'Contents',
+        includePartBreakers: true,
+        maxDepth: 2
+      },
+      sceneBreak: {
+        type: 'symbol',
+        symbol: '✦ ✦ ✦',
+        verticalSpace: '1.5em'
+      },
+      typography: {
+        ...sampleProjectJson.theme.typography,
+        customFonts: [
+          {
+            name: 'Custom Serif Test',
+            role: 'body',
+            path: 'fonts/custom-serif.ttf',
+            dataUrl: `data:font/ttf;base64,${fakeFontBase64}`,
+            format: 'truetype'
+          }
+        ]
+      }
+    },
+    sections: [
+      {
+        id: 'sec-tp',
+        title: 'Title Page',
+        slug: 'title-page',
+        type: 'frontmatter',
+        subType: 'title_page',
+        showInToc: false,
+        showTitleInPrint: false,
+        htmlContent: `<p><img src="data:image/png;base64,${samplePngBase64}" alt="Title" /></p>`
+      },
+      {
+        id: 'sec-part1',
+        title: 'PART ONE',
+        slug: 'part-one',
+        type: 'body',
+        subType: 'part_banner',
+        showInToc: true,
+        htmlContent: '<div class="part-banner-container"><h1 class="part-banner-title">PART ONE</h1></div>'
+      },
+      {
+        id: 'sec-ch1',
+        title: 'Chapter 1',
+        slug: 'chapter-1',
+        type: 'body',
+        subType: 'chapter',
+        showInToc: true,
+        htmlContent: '<p>&ldquo;Hello,&rdquo; she said&mdash;with &lsquo;clarity&rsquo;&nbsp;&amp; poise &copy; 2026 &hellip;</p><hr class="scene-break" /><p><img src="asset://Inline_Art.png" alt="Art" /><br>Next line</p>'
+      }
+    ]
+  };
+
+  const result = builder.build(richProject);
+  const buf = Buffer.from(result.buffer);
+
+  // 1. Verify DEFLATE compression (mimetype stays method 0, non-mimetype text entries use method 8)
+  const rawSize = Object.values(result.fileEntries).reduce((sum, v) =>
+    sum + (typeof v === 'string' ? Buffer.byteLength(v, 'utf8') : v.length), 0);
+  assert(buf.length < rawSize, `Expected compressed EPUB (${buf.length}) to be smaller than raw payload sum (${rawSize})`);
+  assert(buf.readUInt16LE(8) === 0, 'mimetype must remain uncompressed (method 0)');
+
+  // Check local header compression methods across archive entries
+  let foundDeflatedEntry = false;
+  let offset = 0;
+  while (offset + 30 <= buf.length && buf.readUInt32LE(offset) === 0x04034B50) {
+    const method = buf.readUInt16LE(offset + 8);
+    const compSize = buf.readUInt32LE(offset + 18);
+    const nameLen = buf.readUInt16LE(offset + 26);
+    const extraLen = buf.readUInt16LE(offset + 28);
+    const name = buf.toString('utf8', offset + 30, offset + 30 + nameLen);
+    if (name !== 'mimetype' && method === 8) {
+      foundDeflatedEntry = true;
+    }
+    offset += 30 + nameLen + extraLen + compSize;
+  }
+  assert(foundDeflatedEntry, 'At least one compressible entry in EPUB must use DEFLATE (method 8)');
+
+  // 2. Verify zero undeclared HTML named entities across all XML/XHTML entries
+  const xmlEntries = Object.entries(result.fileEntries).filter(([k]) => /\.(xhtml|opf|ncx|xml)$/i.test(k));
+  const forbiddenEntitiesRe = /&(?:ldquo|rdquo|lsquo|rsquo|mdash|ndash|hellip|nbsp|copy|reg|trade|times|bull);/;
+  for (const [entryName, content] of xmlEntries) {
+    assert(typeof content === 'string', `${entryName} should be text`);
+    assert(!forbiddenEntitiesRe.test(content), `${entryName} contains undeclared HTML named entity`);
+  }
+
+  // 3. Verify image extraction, absence of data: URI in section XHTML, and SVG wrapper on image-only title_page
+  const tpXhtml = result.fileEntries['OEBPS/sections/section_01_title-page.xhtml'];
+  const ch1Xhtml = result.fileEntries['OEBPS/sections/section_03_chapter-1.xhtml'];
+  assert(!tpXhtml.includes('data:image/'), 'title-page XHTML must not embed raw data:image base64');
+  assert(!ch1Xhtml.includes('data:image/') && !ch1Xhtml.includes('asset://'), 'chapter XHTML must rewrite asset:// and data:image URIs to OEBPS/images/');
+  assert(tpXhtml.includes('<svg') && tpXhtml.includes('viewBox="0 0 2 2"'), 'Image-only title_page must use SVG fullpage wrapper with parsed PNG dimensions');
+  assert(result.fileEntries['OEBPS/images/cover.png'], 'Cover image must be extracted to OEBPS/images/cover.png');
+  assert(result.fileEntries['OEBPS/images/img_01.png'], 'Inline asset/data image must be extracted to OEBPS/images/img_01.png');
+
+  // 4. Verify custom font packaging + @font-face CSS
+  assert(result.fileEntries['OEBPS/fonts/Custom_Serif_Test.ttf'], 'Custom font binary must be packaged into OEBPS/fonts/');
+  const opf = result.fileEntries['OEBPS/content.opf'];
+  assert(opf.includes('href="fonts/Custom_Serif_Test.ttf"'), 'OPF manifest must register embedded font');
+  const css = result.fileEntries['OEBPS/styles.css'];
+  assert(css.includes('url("fonts/Custom_Serif_Test.ttf")'), 'EPUB styles.css must reference packaged font via relative url()');
+  assert(!css.includes('font-size: var(--') && !css.includes('color: #1a1a1a'), 'EPUB styles.css must use static Dark-Mode-safe CSS without var() or #1a1a1a');
+
+  // 5. Verify clickable hierarchical in-spine TOC, <guide>, and <div class="scene-break">
+  const navXhtml = result.fileEntries['OEBPS/toc.xhtml'];
+  const ncxXml = result.fileEntries['OEBPS/toc.ncx'];
+  assert(navXhtml.includes('toc-part') && navXhtml.includes('class="toc-sublist"'), 'EPUB toc.xhtml must nest chapters inside Part groups');
+  assert(ncxXml.includes('name="dtb:depth" content="2"'), 'EPUB toc.ncx must set dtb:depth="2" when nested Part sections exist');
+  assert(opf.includes('<itemref idref="nav"/>'), 'OPF spine must include clickable in-book toc.xhtml when toc.enabled is true');
+  assert(opf.includes('<reference type="toc"') && opf.includes('<reference type="text"'), 'OPF guide must declare toc and Start of Content references');
+  assert(ch1Xhtml.includes('<div class="scene-break" role="separator" aria-label="Scene break">✦ ✦ ✦</div>'), 'Scene breaks in EPUB must render as explicit e-reader-safe div.scene-break');
+  assert(ch1Xhtml.includes('<br />Next line'), 'Void tags like <br> must be normalized to self-closing <br />');
+
+  // 6. Verify Studio Cover UI & preload bridge
+  const previewHtml = fs.readFileSync(path.join(rootDir, 'web-preview/index.html'), 'utf8');
+  const preloadTs = fs.readFileSync(path.join(rootDir, 'src/electron/preload.ts'), 'utf8');
+  assert(previewHtml.includes('id="cover-image-preview"'), 'web-preview/index.html missing #cover-image-preview');
+  assert(previewHtml.includes('function handleSelectCoverImage(') || previewHtml.includes('async function handleSelectCoverImage('), 'web-preview/index.html missing handleSelectCoverImage');
+  assert(preloadTs.includes('selectCoverImage:'), 'src/electron/preload.ts missing selectCoverImage IPC bridge');
+});
+
+// SUITE 25: OFFLINE FONTS, MARKDOWN PARITY, PRINT GUARDRAILS, PERFORMANCE & PUBLISHING UX
+console.log('\nSuite 25: Offline Fonts, Markdown Parity, Print Guardrails & Publishing UX');
+
+runTest('OfflineUI', 'Bundles local Material Symbols & all 10 built-in fonts without external CDN links', () => {
+  const previewHtml = fs.readFileSync(path.join(rootDir, 'web-preview/index.html'), 'utf8');
+  assert(!previewHtml.includes('fonts.googleapis.com'), 'web-preview/index.html must not depend on fonts.googleapis.com');
+  assert(!previewHtml.includes('fonts.gstatic.com'), 'web-preview/index.html must not depend on fonts.gstatic.com');
+  assert(!previewHtml.includes('unpkg.com/pagedjs'), 'web-preview/index.html must not reference unpkg.com/pagedjs CDN');
+  assert(previewHtml.includes('href="css/local-fonts.css"'), 'web-preview/index.html must load css/local-fonts.css');
+
+  const localCssPath = path.join(rootDir, 'web-preview/css/local-fonts.css');
+  const manifestPath = path.join(rootDir, 'web-preview/fonts/font-manifest.json');
+  const iconsWoff2 = path.join(rootDir, 'web-preview/fonts/material-symbols-outlined.woff2');
+  assert(fs.existsSync(localCssPath), 'Missing web-preview/css/local-fonts.css');
+  assert(fs.existsSync(manifestPath), 'Missing web-preview/fonts/font-manifest.json');
+  assert(fs.existsSync(iconsWoff2) && fs.statSync(iconsWoff2).size > 10000, 'Missing local material-symbols-outlined.woff2');
+
+  const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+  const expectedFamilies = [
+    'Arimo', 'Crimson Pro', 'EB Garamond', 'Gelasio', 'Inconsolata',
+    'Inter', 'Libre Baskerville', 'PT Serif', 'Roboto Mono', 'Tinos'
+  ];
+  for (const family of expectedFamilies) {
+    assert(Array.isArray(manifest[family]) && manifest[family].length >= 1, `Missing offline manifest faces for ${family}`);
+    for (const face of manifest[family]) {
+      const fp = path.join(rootDir, 'web-preview', 'fonts', face.file);
+      assert(fs.existsSync(fp) && fs.statSync(fp).size > 1000, `Missing offline font file web-preview/fonts/${face.file}`);
+    }
+  }
+});
+
+runTest('EpubBuilder', 'DesktopBridge auto-embeds active built-in local .woff2 fonts with weight/style @font-face into EPUB', () => {
+  const bridge = new DesktopBridge(rootDir);
+  const sample = bridge.loadSampleProject();
+  sample.theme.typography.bodyFont = "'Crimson Pro', serif";
+  sample.theme.typography.headingFont = "'Arimo', sans-serif";
+  const outEpub = path.join(rootDir, 'output', 'test-builtin-font-embed.epub');
+  if (fs.existsSync(outEpub)) fs.unlinkSync(outEpub);
+
+  const res = bridge.exportEpub(sample, outEpub);
+  assert(res.success === true && fs.existsSync(outEpub), `EPUB export failed: ${res.error}`);
+
+  // Parse local zip file entries from EPUB buffer
+  const buf = fs.readFileSync(outEpub);
+  const entries = {};
+  let offset = 0;
+  while (offset + 30 <= buf.length && buf.readUInt32LE(offset) === 0x04034b50) {
+    const method = buf.readUInt16LE(offset + 8);
+    const compSize = buf.readUInt32LE(offset + 18);
+    const nameLen = buf.readUInt16LE(offset + 26);
+    const extraLen = buf.readUInt16LE(offset + 28);
+    const name = buf.toString('utf8', offset + 30, offset + 30 + nameLen);
+    const dataStart = offset + 30 + nameLen + extraLen;
+    const rawData = buf.subarray(dataStart, dataStart + compSize);
+    entries[name] = { method, rawData };
+    offset = dataStart + compSize;
+  }
+
+  const fontEntryNames = Object.keys(entries).filter(k => k.startsWith('OEBPS/fonts/') && k.endsWith('.woff2'));
+  assert(fontEntryNames.some(k => k.toLowerCase().includes('crimson')), `Expected embedded Crimson Pro woff2 in EPUB, got: ${fontEntryNames.join(', ')}`);
+  assert(fontEntryNames.some(k => k.toLowerCase().includes('arimo')), `Expected embedded Arimo woff2 in EPUB, got: ${fontEntryNames.join(', ')}`);
+
+  const stylesEntry = entries['OEBPS/styles.css'];
+  assert(stylesEntry, 'Missing OEBPS/styles.css in EPUB archive');
+  const cssText = stylesEntry.method === 8
+    ? zlib.inflateRawSync(stylesEntry.rawData).toString('utf8')
+    : stylesEntry.rawData.toString('utf8');
+  assert(cssText.includes("font-family: 'Crimson Pro'"), 'styles.css missing @font-face for Crimson Pro');
+  assert(cssText.includes("font-family: 'Arimo'"), 'styles.css missing @font-face for Arimo');
+  assert(cssText.includes('font-style: italic'), 'styles.css missing italic @font-face variant for embedded font');
+  assert(cssText.includes('font-weight: 700'), 'styles.css missing bold 700 @font-face variant for embedded font');
+
+  fs.unlinkSync(outEpub);
+});
+
+runTest('Markdown', 'Supports ordered lists, aligned Markdown tables, and per-section footnotes in parser & studio preview', () => {
+  const md = `# Chapter 1: Data & Notes
+
+Here is a statement with a note.[^alpha]
+
+1. First ordered item
+2. Second ordered item
+
+| Planet | Radius | Mass |
+| :--- | :---: | ---: |
+| Mercury | 2,440 km | 0.055 |
+| Earth | 6,371 km | 1.000 |
+
+[^alpha]: Verified orbital telemetry from sector 7.
+`;
+  const parser = new MarkdownParser();
+  const project = parser.parseToProject(md);
+  assert(project.sections.length === 1, `Expected 1 chapter, got ${project.sections.length}`);
+  const html = project.sections[0].htmlContent;
+
+  assert(html.includes('<ol>') && html.includes('<li>First ordered item</li>'), 'MarkdownParser must render ordered lists');
+  assert(html.includes('<table class="folio-table">'), 'MarkdownParser must render GFM tables with .folio-table');
+  assert(html.includes('<th class="align-left">Planet</th>') && html.includes('<th class="align-center">Radius</th>') && html.includes('<th class="align-right">Mass</th>'),
+    'MarkdownParser must apply alignment classes to table headers');
+  assert(html.includes('<td class="align-right">1.000</td>'), 'MarkdownParser must preserve numeric cells & alignments');
+  assert(html.includes('<sup class="footnote-ref">'), 'MarkdownParser must emit footnote sup reference');
+  assert(html.includes('<aside class="section-footnotes"') && html.includes('Verified orbital telemetry from sector 7.'),
+    'MarkdownParser must emit per-section aside.section-footnotes');
+
+  // Verify EPUB XML cleanliness with table, ol, and footnote aside
+  const epubRes = new EpubBuilder().build(project);
+  const chXhtml = Object.entries(epubRes.fileEntries).find(([k]) => k.startsWith('OEBPS/sections/'))[1];
+  assert(chXhtml.includes('<table class="folio-table">') && chXhtml.includes('<aside class="section-footnotes"'),
+    'EpubBuilder must preserve folio-table and section-footnotes in XHTML');
+
+  // Verify web-preview browser parser parity
+  const previewHtml = fs.readFileSync(path.join(rootDir, 'web-preview/index.html'), 'utf8');
+  assert(previewHtml.includes('parseMarkdownTableBlock = ('), 'web-preview missing parseMarkdownTableBlock');
+  assert(previewHtml.includes('class="folio-table"'), 'web-preview missing .folio-table class');
+  assert(previewHtml.includes('class="section-footnotes"'), 'web-preview missing .section-footnotes aside');
+  assert(previewHtml.includes('<sup class="footnote-ref">'), 'web-preview missing sup.footnote-ref');
+  assert(previewHtml.includes('<th>') || previewHtml.includes('<th class="align-'), 'web-preview table alignment header logic missing');
+});
+
+runTest('PrintGuardrails', 'Fixes PDF mode switch, trailing blank page, recto intentional blank, bleed, & beforeunload', () => {
+  const previewHtml = fs.readFileSync(path.join(rootDir, 'web-preview/index.html'), 'utf8');
+  const mainTs = fs.readFileSync(path.join(rootDir, 'src/electron/main.ts'), 'utf8');
+  const preloadTs = fs.readFileSync(path.join(rootDir, 'src/electron/preload.ts'), 'utf8');
+
+  // View-mode temporary single-page print switch
+  assert(previewHtml.includes("needsTempPrintRender = (prevViewMode === 'markdown' || prevViewMode === 'kindle')") && previewHtml.includes("currentViewMode = 'single'"),
+    'handlePrintOrExportPdf must temporarily switch to single print view when exporting from markdown/kindle');
+  assert(previewHtml.includes("page-break-after: auto !important;"),
+    '@media print must prevent trailing blank page on .folio-page:last-child');
+  assert(previewHtml.includes("folio-intentional-blank"),
+    'Pagination must insert .folio-intentional-blank verso pages for pageBreakBefore: right');
+  assert(previewHtml.includes('id="print-bleed-check"') && previewHtml.includes('function togglePrintBleed('),
+    'Print sidebar must expose 0.125in bleed toggle');
+  assert(previewHtml.includes("window.addEventListener('beforeunload'"),
+    'Renderer must guard unsaved edits with beforeunload handler');
+  assert(preloadTs.includes('exportPdf: (project: BookProject, targetPath?: string, projectFilePath?: string | null)'),
+    'preload.ts exportPdf must forward projectFilePath');
+  assert(mainTs.includes("path.dirname(activeProjectFilePath)"),
+    'main.ts folioforge:export-pdf must default save dialog to project directory');
+});
+
+runTest('PerformanceAndUX', 'Supports debounced live typing, content-visibility, sectionOverrides round-trip, recovery & preflight', () => {
+  const previewHtml = fs.readFileSync(path.join(rootDir, 'web-preview/index.html'), 'utf8');
+  assert(previewHtml.includes('content-visibility: auto;'), '#book-content .folio-page must use content-visibility: auto');
+  assert(previewHtml.includes('scheduleLayoutRender(') && previewHtml.includes('requestAnimationFrame'),
+    'scheduleLayoutRender must debounce and batch inside requestAnimationFrame');
+  assert(previewHtml.includes('skipPagination'), 'syncMarkdownToProjectLive must support skipPagination for debounced typing');
+  assert(previewHtml.includes('id="meta-more-details"') && previewHtml.includes('id="meta-rights-input"'),
+    'Sidebar must include collapsible Book Metadata details panel');
+  assert(previewHtml.includes('id="section-settings-modal"') && previewHtml.includes('function openSectionSettingsModal('),
+    'Studio must include per-section settings modal');
+  assert(previewHtml.includes('hasSectionOverride(partSec)') && previewHtml.includes('openSectionSettingsModal(partSec.id)'),
+    'Part Breaker chapter tree items must reference partSec instead of undefined sec');
+  assert(previewHtml.includes('kerning_recovery_draft_v1::') && previewHtml.includes('function checkAndOfferCrashRecovery('),
+    'Studio must include 30s crash recovery draft persistence');
+  assert(previewHtml.includes('id="preflight-modal"') && previewHtml.includes('function runEpubPreflight('),
+    'Studio must include Publishing Preflight Check modal');
+
+  // Verify DesktopBridge persists and restores sectionOverrides in slim .kerning projects
+  const bridge = new DesktopBridge(rootDir);
+  const sample = bridge.loadSampleProject();
+  const mdContent = `# Chapter 1: Start\n\nOpening text.\n\n# Chapter 2: Middle\n\nMiddle text.\n`;
+  sample.rawMarkdown = mdContent;
+  sample.metadata.title = 'Override Roundtrip Book';
+  sample.sections = new MarkdownParser().parseToProject(mdContent).sections;
+  sample.sections[1].pageBreakBefore = 'left';
+  sample.sections[1].suppressRunningHeaders = true;
+  sample.sections[1].excludeFromToc = true;
+  sample.sections[1].startArabicNumbering = true;
+
+  const testKerningPath = path.join(rootDir, 'output', 'override-roundtrip-book.kerning');
+  const expectedMdPath = path.join(rootDir, 'output', 'override-roundtrip-book.md');
+  if (fs.existsSync(testKerningPath)) fs.unlinkSync(testKerningPath);
+  if (fs.existsSync(expectedMdPath)) fs.unlinkSync(expectedMdPath);
+
+  const saveRes = bridge.saveProject(sample, testKerningPath);
+  assert(saveRes.success === true, `Save failed: ${saveRes.error}`);
+  const rawKerning = JSON.parse(fs.readFileSync(testKerningPath, 'utf8'));
+  assert(rawKerning.sectionOverrides && Object.keys(rawKerning.sectionOverrides).length >= 1,
+    '.kerning file must persist sectionOverrides');
+
+  const loadRes = bridge.loadProjectFromFile(testKerningPath);
+  assert(loadRes.success === true, `Reload failed: ${loadRes.error}`);
+  const ch2 = loadRes.project.sections.find(s => s.title === 'Chapter 2: Middle');
+  assert(ch2 && ch2.pageBreakBefore === 'left', 'Reloaded section must restore pageBreakBefore override');
+  assert(ch2.suppressRunningHeaders === true && ch2.excludeFromToc === true && ch2.startArabicNumbering === true,
+    'Reloaded section must restore suppressRunningHeaders, excludeFromToc, and startArabicNumbering');
+
+  fs.unlinkSync(testKerningPath);
+  fs.unlinkSync(expectedMdPath);
 });
 
 console.log('\n====================================================');

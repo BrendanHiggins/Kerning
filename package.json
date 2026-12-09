@@ -31,6 +31,7 @@
     "electron": "electron .",
     "electron:dev": "tsc && node scripts/run-electron.js",
     "build": "tsc",
+    "typecheck": "tsc --noEmit",
     "build:bun": "bun run scripts/build-bun.ts",
     "bun:build": "bun run scripts/build-bun.ts",
     "bun:start": "bun run scripts/run-electron.ts",
@@ -67,6 +68,7 @@
     "@types/node": "^20.11.0",
     "bun-types": "^1.1.0",
     "electron": "^30.0.0",
+    "electron-builder": "^26.18.0",
     "typescript": "^5.3.3"
   },
   "optionalDependencies": {
@@ -74,5 +76,81 @@
   },
   "trustedDependencies": [
     "electron"
-  ]
+  ],
+  "build": {
+    "appId": "com.kerning.studio",
+    "productName": "Kerning",
+    "directories": {
+      "app": "dist/package",
+      "output": "release"
+    },
+    "asar": true,
+    "win": {
+      "icon": "icons/pencil-ruler.png",
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "artifactName": "${productName}-Setup-${version}-${arch}.${ext}"
+    },
+    "portable": {
+      "artifactName": "${productName}-Portable-${version}-${arch}.${ext}"
+    },
+    "mac": {
+      "icon": "icons/pencil-ruler.png",
+      "category": "public.app-category.productivity",
+      "artifactName": "${productName}-${version}-${arch}.${ext}",
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "arm64",
+            "x64"
+          ]
+        },
+        {
+          "target": "zip",
+          "arch": [
+            "arm64",
+            "x64"
+          ]
+        }
+      ]
+    },
+    "linux": {
+      "icon": "icons/pencil-ruler.png",
+      "category": "Office",
+      "artifactName": "${productName}-${version}-${arch}.${ext}",
+      "target": [
+        {
+          "target": "AppImage",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "deb",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    }
+  }
 }

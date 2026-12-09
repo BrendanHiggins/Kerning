@@ -1,6 +1,6 @@
 {
   "success": true,
-  "timestamp": "2026-10-24T04:53:26.326Z",
+  "timestamp": "2026-12-09T04:46:38.283Z",
   "runtime": "node",
   "artifacts": [
     {
@@ -11,7 +11,7 @@
     {
       "name": "Kerning CLI Executable",
       "path": "E:\\GitHub\\press-work\\dist\\bun\\kerning-cli.js",
-      "sizeBytes": 96622
+      "sizeBytes": 4996
     },
     {
       "name": "Electron Main Process",
@@ -21,7 +21,12 @@
     {
       "name": "Electron Preload Script",
       "path": "E:\\GitHub\\press-work\\dist\\electron\\preload.js",
-      "sizeBytes": 3128
+      "sizeBytes": 4035
+    },
+    {
+      "name": "Electron Preload Script (CJS)",
+      "path": "E:\\GitHub\\press-work\\dist\\electron\\preload.cjs",
+      "sizeBytes": 4035
     },
     {
       "name": "Sample Book JSON",
@@ -31,7 +36,7 @@
     {
       "name": "Studio HTML Preview",
       "path": "E:\\GitHub\\press-work\\dist\\web-preview\\index.html",
-      "sizeBytes": 394812
+      "sizeBytes": 471389
     }
   ]
 }

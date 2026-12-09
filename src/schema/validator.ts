@@ -252,7 +252,11 @@ export function validateAndNormalizeBookProject(input: Partial<BookProject>): Va
       pageBreakBefore: sec.pageBreakBefore || (type === 'body' ? 'right' : 'always'),
       dropCap: sec.dropCap ?? isChapter,
       showInToc: sec.showInToc ?? defaultShowInToc,
-      showTitleInPrint: sec.showTitleInPrint ?? defaultShowTitle
+      showTitleInPrint: sec.showTitleInPrint ?? defaultShowTitle,
+      ...(sec.suppressRunningHeaders ? { suppressRunningHeaders: true } : {}),
+      ...(sec.excludeFromToc ? { excludeFromToc: true } : {}),
+      ...(sec.startArabicNumbering ? { startArabicNumbering: true } : {}),
+      ...(sec._subTypeOverridden ? { _subTypeOverridden: true } : {})
     };
   });
 
@@ -282,6 +286,10 @@ export function validateAndNormalizeBookProject(input: Partial<BookProject>): Va
 
   if (input.assets && typeof input.assets === 'object') {
     project.assets = { ...input.assets };
+  }
+
+  if (input.sectionOverrides && typeof input.sectionOverrides === 'object') {
+    project.sectionOverrides = { ...input.sectionOverrides };
   }
 
   return { valid, issues, project };

@@ -36,8 +36,8 @@ export class SemanticNormalizer {
         // 3. Normalize scene break patterns (e.g. paragraphs with "* * *" or "---" or "###")
         if (this.options.detectSceneBreaks) {
             html = html.replace(/<p[^>]*>\s*(?:(?:\*[\s*]*\*)|(?:-[\s-]*-[-\s]*)|(?:_[\s_]*_[_\s]*)|(?:❦[\s❦]*)|(?:✦[\s✦]*)|###|\[scene[-_]?break\])\s*<\/p>/gi, '<hr class="scene-break" />');
-            // Also standalone horizontal rules (unless already a plain-rule)
-            html = html.replace(/<hr(?![^>]*\bclass="(?:plain-rule|rule|divider)")\b[^>]*>/gi, '<hr class="scene-break" />');
+            // Also standalone horizontal rules (unless already a plain-rule or footnotes-rule)
+            html = html.replace(/<hr(?![^>]*\bclass="(?:plain-rule|rule|divider|footnotes-rule)")\b[^>]*>/gi, '<hr class="scene-break" />');
         }
         // 4. Normalize headings preserving semantic hierarchy (h1, h2, h3, etc.)
         html = html.replace(/<h([1-6])[^>]*>(.*?)<\/h\1>/gi, (match, level, content) => {
@@ -113,8 +113,8 @@ export class SemanticNormalizer {
             const line = rawLine.trim();
             if (!line)
                 continue;
-            const opens = (line.match(/<(p|blockquote|ul|ol|li|h[1-6]|div|section|header|footer|pre|figure)\b/gi) || []).length;
-            const closes = (line.match(/<\/(p|blockquote|ul|ol|li|h[1-6]|div|section|header|footer|pre|figure)>/gi) || []).length;
+            const opens = (line.match(/<(p|blockquote|ul|ol|li|h[1-6]|div|section|header|footer|pre|figure|table|thead|tbody|tr|th|td|aside)\b/gi) || []).length;
+            const closes = (line.match(/<\/(p|blockquote|ul|ol|li|h[1-6]|div|section|header|footer|pre|figure|table|thead|tbody|tr|th|td|aside)>/gi) || []).length;
             // If line is inside an open block or already an HTML tag, preserve it without wrapping in nested <p>
             if (openBlockDepth > 0 || line.startsWith('<') || line.endsWith('>')) {
                 resultLines.push(line);

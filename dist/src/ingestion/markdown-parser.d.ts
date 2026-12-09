@@ -35,7 +35,8 @@ export declare class MarkdownParser {
     /**
      * Converts markdown text into clean semantic HTML without heavy external libraries.
      */
-    markdownToSemanticHtml(md: string, subType?: SectionSubType): string;
+    markdownToSemanticHtml(md: string, subType?: SectionSubType, sectionKey?: string): string;
+    private tryParseMarkdownTable;
     private renderMarkdownImage;
     private renderChapterHeaderArt;
     /**

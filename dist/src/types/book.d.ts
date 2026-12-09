@@ -56,6 +56,8 @@ export interface CustomFontDefinition {
     path?: string;
     dataUrl?: string;
     format?: 'woff2' | 'woff' | 'truetype' | 'opentype';
+    weight?: string | number;
+    style?: string;
 }
 export interface TypographyTheme {
     bodyFont: string;
@@ -146,6 +148,10 @@ export interface BookSection {
     dropCap?: boolean;
     showInToc?: boolean;
     showTitleInPrint?: boolean;
+    suppressRunningHeaders?: boolean;
+    excludeFromToc?: boolean;
+    startArabicNumbering?: boolean;
+    _subTypeOverridden?: boolean;
 }
 export interface ManuscriptReference {
     path: string;
@@ -160,6 +166,7 @@ export interface BookProject {
     theme: BookTheme;
     sections: BookSection[];
     manuscript?: ManuscriptReference;
+    sectionOverrides?: Record<string, Record<string, any>>;
     assets?: Record<string, string>;
 }
 //# sourceMappingURL=book.d.ts.map

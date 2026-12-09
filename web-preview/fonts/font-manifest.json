@@ -1,0 +1,244 @@
+{
+  "Arimo": [
+    {
+      "file": "arimo-400-italic.woff2",
+      "weight": "400",
+      "style": "italic",
+      "format": "woff2"
+    },
+    {
+      "file": "arimo-700-italic.woff2",
+      "weight": "700",
+      "style": "italic",
+      "format": "woff2"
+    },
+    {
+      "file": "arimo-400-normal.woff2",
+      "weight": "400",
+      "style": "normal",
+      "format": "woff2"
+    },
+    {
+      "file": "arimo-700-normal.woff2",
+      "weight": "700",
+      "style": "normal",
+      "format": "woff2"
+    }
+  ],
+  "Crimson Pro": [
+    {
+      "file": "crimson-pro-400-italic.woff2",
+      "weight": "400",
+      "style": "italic",
+      "format": "woff2"
+    },
+    {
+      "file": "crimson-pro-700-italic.woff2",
+      "weight": "700",
+      "style": "italic",
+      "format": "woff2"
+    },
+    {
+      "file": "crimson-pro-400-normal.woff2",
+      "weight": "400",
+      "style": "normal",
+      "format": "woff2"
+    },
+    {
+      "file": "crimson-pro-600-normal.woff2",
+      "weight": "600",
+      "style": "normal",
+      "format": "woff2"
+    },
+    {
+      "file": "crimson-pro-700-normal.woff2",
+      "weight": "700",
+      "style": "normal",
+      "format": "woff2"
+    }
+  ],
+  "EB Garamond": [
+    {
+      "file": "eb-garamond-400-italic.woff2",
+      "weight": "400",
+      "style": "italic",
+      "format": "woff2"
+    },
+    {
+      "file": "eb-garamond-700-italic.woff2",
+      "weight": "700",
+      "style": "italic",
+      "format": "woff2"
+    },
+    {
+      "file": "eb-garamond-400-normal.woff2",
+      "weight": "400",
+      "style": "normal",
+      "format": "woff2"
+    },
+    {
+      "file": "eb-garamond-600-normal.woff2",
+      "weight": "600",
+      "style": "normal",
+      "format": "woff2"
+    },
+    {
+      "file": "eb-garamond-700-normal.woff2",
+      "weight": "700",
+      "style": "normal",
+      "format": "woff2"
+    }
+  ],
+  "Gelasio": [
+    {
+      "file": "gelasio-400-italic.woff2",
+      "weight": "400",
+      "style": "italic",
+      "format": "woff2"
+    },
+    {
+      "file": "gelasio-700-italic.woff2",
+      "weight": "700",
+      "style": "italic",
+      "format": "woff2"
+    },
+    {
+      "file": "gelasio-400-normal.woff2",
+      "weight": "400",
+      "style": "normal",
+      "format": "woff2"
+    },
+    {
+      "file": "gelasio-700-normal.woff2",
+      "weight": "700",
+      "style": "normal",
+      "format": "woff2"
+    }
+  ],
+  "Inconsolata": [
+    {
+      "file": "inconsolata-400-normal.woff2",
+      "weight": "400",
+      "style": "normal",
+      "format": "woff2"
+    },
+    {
+      "file": "inconsolata-700-normal.woff2",
+      "weight": "700",
+      "style": "normal",
+      "format": "woff2"
+    }
+  ],
+  "Inter": [
+    {
+      "file": "inter-400-normal.woff2",
+      "weight": "400",
+      "style": "normal",
+      "format": "woff2"
+    },
+    {
+      "file": "inter-600-normal.woff2",
+      "weight": "600",
+      "style": "normal",
+      "format": "woff2"
+    },
+    {
+      "file": "inter-700-normal.woff2",
+      "weight": "700",
+      "style": "normal",
+      "format": "woff2"
+    }
+  ],
+  "Libre Baskerville": [
+    {
+      "file": "libre-baskerville-400-italic.woff2",
+      "weight": "400",
+      "style": "italic",
+      "format": "woff2"
+    },
+    {
+      "file": "libre-baskerville-400-normal.woff2",
+      "weight": "400",
+      "style": "normal",
+      "format": "woff2"
+    },
+    {
+      "file": "libre-baskerville-700-normal.woff2",
+      "weight": "700",
+      "style": "normal",
+      "format": "woff2"
+    }
+  ],
+  "PT Serif": [
+    {
+      "file": "pt-serif-400-italic.woff2",
+      "weight": "400",
+      "style": "italic",
+      "format": "woff2"
+    },
+    {
+      "file": "pt-serif-700-italic.woff2",
+      "weight": "700",
+      "style": "italic",
+      "format": "woff2"
+    },
+    {
+      "file": "pt-serif-400-normal.woff2",
+      "weight": "400",
+      "style": "normal",
+      "format": "woff2"
+    },
+    {
+      "file": "pt-serif-700-normal.woff2",
+      "weight": "700",
+      "style": "normal",
+      "format": "woff2"
+    }
+  ],
+  "Roboto Mono": [
+    {
+      "file": "roboto-mono-400-italic.woff2",
+      "weight": "400",
+      "style": "italic",
+      "format": "woff2"
+    },
+    {
+      "file": "roboto-mono-400-normal.woff2",
+      "weight": "400",
+      "style": "normal",
+      "format": "woff2"
+    },
+    {
+      "file": "roboto-mono-700-normal.woff2",
+      "weight": "700",
+      "style": "normal",
+      "format": "woff2"
+    }
+  ],
+  "Tinos": [
+    {
+      "file": "tinos-400-italic.woff2",
+      "weight": "400",
+      "style": "italic",
+      "format": "woff2"
+    },
+    {
+      "file": "tinos-700-italic.woff2",
+      "weight": "700",
+      "style": "italic",
+      "format": "woff2"
+    },
+    {
+      "file": "tinos-400-normal.woff2",
+      "weight": "400",
+      "style": "normal",
+      "format": "woff2"
+    },
+    {
+      "file": "tinos-700-normal.woff2",
+      "weight": "700",
+      "style": "normal",
+      "format": "woff2"
+    }
+  ]
+}

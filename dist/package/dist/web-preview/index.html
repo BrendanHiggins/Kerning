@@ -9,26 +9,14 @@
   <link rel="icon" type="image/png" href="icons/pencil-ruler.png" />
   <link rel="apple-touch-icon" href="icons/pencil-ruler.png" />
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' 'unsafe-eval' data: blob: https://unpkg.com https://fonts.googleapis.com https://fonts.gstatic.com;" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' 'unsafe-eval' data: blob:;" />
 
-  <!-- Pico CSS (Slate Base + Cyan Accents) -->
+  <!-- Pico CSS (Slate Theme) -->
   <link rel="stylesheet" href="css/pico.slate.min.css">
-  <link rel="stylesheet" href="css/pico.cyan.min.css">
 
-  <!-- Google Fonts Icons (https://fonts.google.com/icons) -->
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" />
-
-  <!-- Google Fonts: Serif, Sans-Serif, Monospace -->
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Arimo:ital,wght@0,400..700;1,400..700&family=Crimson+Pro:ital,wght@0,400..900;1,400..900&family=EB+Garamond:ital,wght@0,400..800;1,400..800&family=Gelasio:ital,wght@0,400..700;1,400..700&family=Inconsolata:wght@400..700&family=Inter:wght@400..800&family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&family=PT+Serif:ital,wght@0,400;0,700;1,400;1,700&family=Roboto+Mono:ital,wght@0,400..700;1,400..700&family=Tinos:ital,wght@0,400;0,700;1,400;1,700&display=swap" />
-
-  <!-- Prevent Paged.js polyfill from automatically hijacking document.body on load -->
-  <script>
-    window.PagedConfig = { auto: false };
-  </script>
-  <!-- Optional Paged.js polyfill for advanced print media compilation (deferred so offline network wait never blocks UI) -->
-  <script defer src="https://unpkg.com/pagedjs/dist/paged.polyfill.js" onerror="console.info('Paged.js CDN offline; FolioForge offline book canvas engine active.');"></script>
+  <!-- Bundled Offline Fonts & Material Symbols Icons -->
+  <link rel="stylesheet" href="css/local-fonts.css" />
+  <script>window.PagedConfig = { auto: false };</script>
 
   <style>
     /* Google Material Symbols (https://fonts.google.com/icons) */
@@ -55,11 +43,19 @@
       --bg-panel: #272935;
       --bg-panel-header: #1f202a;
       --border-color: #383a4c;
-      --accent: #0891b2;
-      --accent-hover: #0e7490;
-      --accent-cyan: #06b6d4;
-      --accent-cyan-light: #67e8f9;
-      --accent-cyan-badge: #164e63;
+      --accent: #525f7a;
+      --accent-hover: #61708f;
+      --accent-cyan: #7b8ba8;
+      --accent-cyan-light: #cbd5e1;
+      --accent-cyan-badge: #333c4d;
+      --pico-primary: #525f7a;
+      --pico-primary-background: #525f7a;
+      --pico-primary-border: #525f7a;
+      --pico-primary-hover: #61708f;
+      --pico-primary-hover-background: #61708f;
+      --pico-primary-hover-border: #61708f;
+      --pico-primary-focus: rgba(82, 95, 122, 0.35);
+      --pico-primary-underline: rgba(123, 139, 168, 0.55);
       --text-main: #f3f4f6;
       --text-muted: #9ca3af;
       --panel-width: 350px;
@@ -112,8 +108,8 @@
     }
 
     .brand-badge {
-      background: var(--accent-cyan-badge, #164e63);
-      color: var(--accent-cyan-light, #67e8f9);
+      background: var(--accent-cyan-badge, #333c4d);
+      color: var(--accent-cyan-light, #cbd5e1);
       font-size: 10px;
       padding: 2px 6px;
       border-radius: 4px;
@@ -183,7 +179,7 @@
     .range-value {
       font-size: 12px;
       font-family: monospace;
-      color: var(--accent-cyan-light, #67e8f9);
+      color: var(--accent-cyan-light, #cbd5e1);
       width: 48px;
       text-align: right;
     }
@@ -238,7 +234,7 @@
       font-family: monospace;
       font-size: 13px;
       font-weight: 600;
-      color: var(--accent-cyan-light, #67e8f9);
+      color: var(--accent-cyan-light, #cbd5e1);
       user-select: none;
       font-variant-numeric: tabular-nums;
     }
@@ -284,10 +280,10 @@
     }
 
     .chapter-item.active {
-      background: var(--accent-cyan-badge, #164e63);
-      color: var(--accent-cyan-light, #67e8f9);
+      background: var(--accent-cyan-badge, #333c4d);
+      color: var(--accent-cyan-light, #cbd5e1);
       font-weight: 600;
-      border-left: 3px solid var(--accent-cyan, #06b6d4);
+      border-left: 3px solid var(--accent-cyan, #7b8ba8);
     }
 
     .chapter-item-type {
@@ -301,9 +297,120 @@
     }
 
     .chapter-item.active .chapter-item-type {
-      background: var(--accent, #0891b2);
+      background: var(--accent, #525f7a);
       color: #ffffff;
     }
+
+    .chapter-item-actions {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+
+    .chapter-settings-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 20px;
+      height: 20px;
+      padding: 0;
+      border: none;
+      border-radius: 4px;
+      background: transparent;
+      color: var(--text-muted, #9ca3af);
+      cursor: pointer;
+      opacity: 0;
+      transition: opacity 0.15s ease, background 0.15s ease, color 0.15s ease;
+    }
+
+    .chapter-item:hover .chapter-settings-btn,
+    .chapter-item.active .chapter-settings-btn,
+    .chapter-settings-btn.has-override {
+      opacity: 1;
+    }
+
+    .chapter-settings-btn:hover {
+      background: rgba(255, 255, 255, 0.08);
+      color: #ffffff;
+    }
+
+    .chapter-settings-btn.has-override {
+      color: var(--accent-cyan-light, #cbd5e1);
+    }
+
+    .meta-more-toggle {
+      display: inline-flex;
+      align-items: center;
+      justify-content: space-between;
+      width: 100%;
+      margin-top: 8px;
+      padding: 6px 10px;
+      background: #1f202a;
+      border: 1px solid var(--border-color, #383a4c);
+      border-radius: 6px;
+      font-size: 11px;
+      font-weight: 600;
+      color: #cbd5e1;
+      cursor: pointer;
+    }
+
+    .meta-more-toggle:hover {
+      background: #2f3344;
+      color: #ffffff;
+    }
+
+    .preflight-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-height: 360px;
+      overflow-y: auto;
+      padding-right: 4px;
+    }
+
+    .preflight-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      padding: 10px 12px;
+      border-radius: 6px;
+      border: 1px solid var(--border-color, #383a4c);
+      background: #1f202a;
+      color: #e2e8f0;
+      font-size: 12px;
+      line-height: 1.45;
+    }
+
+    .preflight-item.severity-error {
+      background: rgba(220, 38, 38, 0.14);
+      border-color: rgba(248, 113, 113, 0.35);
+    }
+
+    .preflight-item.severity-warning {
+      background: rgba(217, 119, 6, 0.14);
+      border-color: rgba(251, 191, 36, 0.35);
+    }
+
+    .preflight-item.severity-pass {
+      background: rgba(22, 163, 74, 0.12);
+      border-color: rgba(74, 222, 128, 0.3);
+    }
+
+    .preflight-badge {
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      padding: 2px 6px;
+      border-radius: 4px;
+      flex-shrink: 0;
+      margin-top: 1px;
+    }
+
+    .preflight-badge.error { background: #dc2626; color: #ffffff; }
+    .preflight-badge.warning { background: #d97706; color: #ffffff; }
+    .preflight-badge.pass { background: #16a34a; color: #ffffff; }
 
     /* Collapsible Sidebar Sections */
     .sidebar-collapsible-section {
@@ -345,7 +452,7 @@
 
     .sidebar-section-icon {
       font-size: 16px;
-      color: var(--accent-cyan, #06b6d4);
+      color: var(--accent-cyan, #7b8ba8);
       flex-shrink: 0;
     }
 
@@ -395,9 +502,9 @@
     }
 
     .chapter-item.part-item.active {
-      background: var(--accent-cyan-badge, #164e63);
-      border-color: var(--accent-cyan, #06b6d4);
-      color: var(--accent-cyan-light, #67e8f9);
+      background: var(--accent-cyan-badge, #333c4d);
+      border-color: var(--accent-cyan, #7b8ba8);
+      color: var(--accent-cyan-light, #cbd5e1);
     }
 
     .part-toggle-btn {
@@ -555,7 +662,7 @@
     .view-mode-btn.active {
       background: var(--accent);
       color: #ffffff;
-      box-shadow: 0 1px 4px rgba(6, 182, 212, 0.4);
+      box-shadow: 0 1px 4px rgba(82, 95, 122, 0.45);
       font-weight: 600;
     }
 
@@ -570,7 +677,7 @@
 
     .canvas-toolbar .toolbar-badge {
       font-size: 11.5px;
-      color: var(--accent-cyan-light, #67e8f9);
+      color: var(--accent-cyan-light, #cbd5e1);
       background: #181922;
       border: 1px solid var(--border-color);
       padding: 4px 12px;
@@ -620,7 +727,7 @@
     .workflow-tab-btn.active {
       background: var(--accent) !important;
       color: #ffffff !important;
-      box-shadow: 0 1px 4px rgba(6, 182, 212, 0.4);
+      box-shadow: 0 1px 4px rgba(82, 95, 122, 0.45);
     }
 
     /* Dedicated Canvas Zoom Controls - Compact Inline Bar */
@@ -703,7 +810,7 @@
       background: var(--accent);
       color: #ffffff;
       border-color: var(--accent);
-      box-shadow: 0 0 6px rgba(6, 182, 212, 0.4);
+      box-shadow: 0 0 6px rgba(82, 95, 122, 0.45);
     }
 
     .search-nav-btn {
@@ -718,8 +825,8 @@
     }
 
     .search-field:focus {
-      border-color: var(--accent-cyan, #06b6d4) !important;
-      box-shadow: 0 0 0 2px rgba(6, 182, 212, 0.25) !important;
+      border-color: var(--accent-cyan, #7b8ba8) !important;
+      box-shadow: 0 0 0 2px rgba(82, 95, 122, 0.3) !important;
       outline: none !important;
     }
 
@@ -755,7 +862,7 @@
     .zoom-value-btn {
       background: transparent !important;
       border: none !important;
-      color: var(--accent-cyan-light, #67e8f9);
+      color: var(--accent-cyan-light, #cbd5e1);
       font-size: 11px;
       font-weight: 600;
       padding: 4px 6px !important;
@@ -771,7 +878,7 @@
     }
 
     .zoom-value-btn:hover {
-      background: rgba(59, 130, 246, 0.15) !important;
+      background: rgba(82, 95, 122, 0.25) !important;
       color: #ffffff;
     }
 
@@ -929,6 +1036,12 @@
     .folio-pages-container .folio-page {
       content-visibility: auto;
       contain: layout paint style;
+      contain-intrinsic-size: var(--page-width, 6in) var(--page-height, 9in);
+    }
+
+    #pagination-measure-host .folio-page {
+      content-visibility: visible !important;
+      contain: none !important;
     }
 
     /* Blank placeholder page for spread symmetry */
@@ -1053,7 +1166,7 @@
     .kindle-nav-btn {
       background: transparent;
       border: none;
-      color: var(--accent-cyan-light, #67e8f9);
+      color: var(--accent-cyan-light, #cbd5e1);
       cursor: pointer;
       font-size: 13px;
       font-weight: 600;
@@ -1065,7 +1178,7 @@
       gap: 4px;
     }
     .kindle-nav-btn:hover:not(:disabled) {
-      background: rgba(6, 182, 212, 0.2);
+      background: rgba(82, 95, 122, 0.3);
       color: #ffffff;
     }
     .kindle-nav-btn:disabled {
@@ -1488,12 +1601,12 @@
     }
 
     .markdown-editor-btn.btn-save-md {
-      background: #1e3a5f;
-      border-color: #3b82f6;
-      color: #93c5fd;
+      background: #333c4d;
+      border-color: #525f7a;
+      color: #cbd5e1;
     }
     .markdown-editor-btn.btn-save-md:hover {
-      background: #2563eb;
+      background: #525f7a;
       color: #ffffff;
     }
 
@@ -1547,7 +1660,7 @@
     }
 
     .markdown-raw-textarea::selection {
-      background: #0284c7;
+      background: #525f7a;
       color: #ffffff;
     }
 
@@ -1613,7 +1726,7 @@
 
     /* Jump Target Highlight Pulse */
     @keyframes pageHighlight {
-      0% { outline: 3px solid #06b6d4; box-shadow: 0 0 25px rgba(6, 182, 212, 0.6); }
+      0% { outline: 3px solid #7b8ba8; box-shadow: 0 0 25px rgba(82, 95, 122, 0.6); }
       100% { outline: 3px solid transparent; }
     }
     .folio-page.jump-target {
@@ -2157,6 +2270,65 @@
       color: #1a1a1a !important;
       font-size: 1em !important;
     }
+
+    /* Tables & Footnotes in Preview Canvas & Print */
+    .folio-page table.folio-table,
+    .folio-page-body table.folio-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 1.2em 0;
+      font-size: 0.92em;
+      line-height: 1.35;
+      color: #1a1a1a;
+      text-indent: 0 !important;
+      break-inside: avoid;
+    }
+    .folio-page table.folio-table th,
+    .folio-page table.folio-table td {
+      border-bottom: 1px solid #d1d5db;
+      padding: 0.45em 0.6em;
+      text-indent: 0 !important;
+      color: #1a1a1a;
+    }
+    .folio-page table.folio-table th {
+      border-top: 1.5px solid #374151;
+      border-bottom: 1.5px solid #374151;
+      font-weight: 700;
+    }
+    .folio-page table.folio-table .align-left { text-align: left !important; }
+    .folio-page table.folio-table .align-center { text-align: center !important; }
+    .folio-page table.folio-table .align-right { text-align: right !important; }
+
+    .folio-page sup.footnote-ref {
+      font-size: 0.72em;
+      line-height: 0;
+      vertical-align: super;
+    }
+    .folio-page sup.footnote-ref a {
+      text-decoration: none;
+      color: inherit;
+    }
+    .folio-page aside.section-footnotes {
+      margin-top: 2em;
+      font-size: 0.85em;
+      line-height: 1.4;
+      color: #1a1a1a;
+    }
+    .folio-page hr.footnotes-rule {
+      width: 32%;
+      border: none;
+      border-top: 1px solid #9ca3af;
+      margin: 0 0 0.8em 0;
+    }
+    .folio-page aside.section-footnotes ol.footnotes-list {
+      padding-left: 1.4em !important;
+      margin: 0 !important;
+      font-size: 1em !important;
+    }
+    .folio-page aside.section-footnotes li p {
+      text-indent: 0 !important;
+      margin-bottom: 0.35em !important;
+    }
     .folio-page blockquote,
     .folio-page .inset-text,
     .folio-page pre,
@@ -2342,8 +2514,21 @@
       #viewport { padding: 0 !important; background: transparent !important; overflow: visible !important; height: auto !important; }
       .folio-pages-container { display: block !important; zoom: 1 !important; }
       .folio-spread { display: contents !important; }
-      .folio-blank-page { display: none !important; }
-      .folio-page { box-shadow: none !important; margin: 0 !important; page-break-after: always; break-after: page; }
+      .folio-blank-page:not(.folio-intentional-blank) { display: none !important; }
+      .folio-blank-page.folio-intentional-blank .folio-blank-notice { display: none !important; }
+      .folio-page {
+        content-visibility: visible !important;
+        contain: none !important;
+        box-shadow: none !important;
+        margin: 0 !important;
+        page-break-after: always;
+        break-after: page;
+      }
+      .folio-page:last-child,
+      .folio-spread:last-child .folio-page:last-of-type {
+        page-break-after: auto !important;
+        break-after: auto !important;
+      }
       .folio-page-body { overflow: visible !important; }
     }
 
@@ -2353,7 +2538,7 @@
       bottom: 20px;
       right: 20px;
       background: #1f2937;
-      border: 1px solid var(--accent-cyan, #06b6d4);
+      border: 1px solid var(--accent-cyan, #7b8ba8);
       color: #f3f4f6;
       padding: 12px 18px;
       border-radius: 8px;
@@ -2365,7 +2550,7 @@
       z-index: 9999;
     }
     #desktop-toast button.action-btn {
-      background: var(--accent, #0891b2);
+      background: var(--accent, #525f7a);
       color: white;
       border: none;
       padding: 4px 10px;
@@ -2374,7 +2559,7 @@
       cursor: pointer;
       font-weight: 500;
     }
-    #desktop-toast button.action-btn:hover { background: var(--accent-hover, #0e7490); }
+    #desktop-toast button.action-btn:hover { background: var(--accent-hover, #61708f); }
 
     /* Kerning About Modal */
     dialog.kerning-modal {
@@ -2430,8 +2615,8 @@
       width: 44px;
       height: 44px;
       border-radius: 10px;
-      background: rgba(59, 130, 246, 0.15);
-      border: 1px solid rgba(59, 130, 246, 0.3);
+      background: rgba(82, 95, 122, 0.22);
+      border: 1px solid rgba(123, 139, 168, 0.4);
       display: flex;
       align-items: center;
       justify-content: center;
@@ -2486,7 +2671,7 @@
       align-items: center;
       justify-content: center;
       background-color: #13141b;
-      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='100' height='100' viewBox='0 0 100 100'%3E%3Cg fill-rule='evenodd'%3E%3Cg fill='%230891b2' fill-opacity='0.05'%3E%3Cpath opacity='.5' d='M96 95h4v1h-4v4h-1v-4h-9v4h-1v-4h-9v4h-1v-4h-9v4h-1v-4h-9v4h-1v-4h-9v4h-1v-4h-9v4h-1v-4h-9v4h-1v-4h-9v4h-1v-4H0v-1h15v-9H0v-1h15v-9H0v-1h15v-9H0v-1h15v-9H0v-1h15v-9H0v-1h15v-9H0v-1h15v-9H0v-1h15v-9H0v-1h15V0h1v15h9V0h1v15h9V0h1v15h9V0h1v15h9V0h1v15h9V0h1v15h9V0h1v15h9V0h1v15h9V0h1v15h4v1h-4v9h4v1h-4v9h4v1h-4v9h4v1h-4v9h4v1h-4v9h4v1h-4v9h4v1h-4v9h4v1h-4v9zm-1 0v-9h-9v9h9zm-10 0v-9h-9v9h9zm-10 0v-9h-9v9h9zm-10 0v-9h-9v9h9zm-10 0v-9h-9v9h9zm-10 0v-9h-9v9h9zm-10 0v-9h-9v9h9zm-10 0v-9h-9v9h9zm-9-10h9v-9h-9v9zm10 0h9v-9h-9v9zm10 0h9v-9h-9v9zm10 0h9v-9h-9v9zm10 0h9v-9h-9v9zm10 0h9v-9h-9v9zm10 0h9v-9h-9v9zm10 0h9v-9h-9v9zm9-10v-9h-9v9h9zm-10 0v-9h-9v9h9zm-10 0v-9h-9v9h9zm-10 0v-9h-9v9h9zm-10 0v-9h-9v9h9zm-10 0v-9h-9v9h9zm-10 0v-9h-9v9h9zm-10 0v-9h-9v9h9zm-9-10h9v-9h-9v9zm10 0h9v-9h-9v9zm10 0h9v-9h-9v9zm10 0h9v-9h-9v9zm10 0h9v-9h-9v9zm10 0h9v-9h-9v9zm10 0h9v-9h-9v9zm10 0h9v-9h-9v9zm9-10v-9h-9v9h9zm-10 0v-9h-9v9h9zm-10 0v-9h-9v9h9zm-10 0v-9h-9v9h9zm-10 0v-9h-9v9h9zm-10 0v-9h-9v9h9zm-10 0v-9h-9v9h9zm-10 0v-9h-9v9h9zm-9-10h9v-9h-9v9zm10 0h9v-9h-9v9zm10 0h9v-9h-9v9zm10 0h9v-9h-9v9zm10 0h9v-9h-9v9zm10 0h9v-9h-9v9zm10 0h9v-9h-9v9zm10 0h9v-9h-9v9zm9-10v-9h-9v9h9zm-10 0v-9h-9v9h9zm-10 0v-9h-9v9h9zm-10 0v-9h-9v9h9zm-10 0v-9h-9v9h9zm-10 0v-9h-9v9h9zm-10 0v-9h-9v9h9zm-10 0v-9h-9v9h9zm-9-10h9v-9h-9v9zm10 0h9v-9h-9v9zm10 0h9v-9h-9v9zm10 0h9v-9h-9v9zm10 0h9v-9h-9v9zm10 0h9v-9h-9v9zm10 0h9v-9h-9v9zm10 0h9v-9h-9v9z'/%3E%3Cpath d='M6 5V0H5v5H0v1h5v94h1V6h94V5H6z'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E");
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='100' height='100' viewBox='0 0 100 100'%3E%3Cg fill-rule='evenodd'%3E%3Cg fill='%23525f7a' fill-opacity='0.08'%3E%3Cpath opacity='.5' d='M96 95h4v1h-4v4h-1v-4h-9v4h-1v-4h-9v4h-1v-4h-9v4h-1v-4h-9v4h-1v-4h-9v4h-1v-4h-9v4h-1v-4h-9v4h-1v-4h-9v4h-1v-4H0v-1h15v-9H0v-1h15v-9H0v-1h15v-9H0v-1h15v-9H0v-1h15v-9H0v-1h15v-9H0v-1h15v-9H0v-1h15v-9H0v-1h15V0h1v15h9V0h1v15h9V0h1v15h9V0h1v15h9V0h1v15h9V0h1v15h9V0h1v15h9V0h1v15h9V0h1v15h4v1h-4v9h4v1h-4v9h4v1h-4v9h4v1h-4v9h4v1h-4v9h4v1h-4v9h4v1h-4v9h4v1h-4v9zm-1 0v-9h-9v9h9zm-10 0v-9h-9v9h9zm-10 0v-9h-9v9h9zm-10 0v-9h-9v9h9zm-10 0v-9h-9v9h9zm-10 0v-9h-9v9h9zm-10 0v-9h-9v9h9zm-10 0v-9h-9v9h9zm-9-10h9v-9h-9v9zm10 0h9v-9h-9v9zm10 0h9v-9h-9v9zm10 0h9v-9h-9v9zm10 0h9v-9h-9v9zm10 0h9v-9h-9v9zm10 0h9v-9h-9v9zm10 0h9v-9h-9v9zm9-10v-9h-9v9h9zm-10 0v-9h-9v9h9zm-10 0v-9h-9v9h9zm-10 0v-9h-9v9h9zm-10 0v-9h-9v9h9zm-10 0v-9h-9v9h9zm-10 0v-9h-9v9h9zm-10 0v-9h-9v9h9zm-9-10h9v-9h-9v9zm10 0h9v-9h-9v9zm10 0h9v-9h-9v9zm10 0h9v-9h-9v9zm10 0h9v-9h-9v9zm10 0h9v-9h-9v9zm10 0h9v-9h-9v9zm10 0h9v-9h-9v9zm9-10v-9h-9v9h9zm-10 0v-9h-9v9h9zm-10 0v-9h-9v9h9zm-10 0v-9h-9v9h9zm-10 0v-9h-9v9h9zm-10 0v-9h-9v9h9zm-10 0v-9h-9v9h9zm-10 0v-9h-9v9h9zm-9-10h9v-9h-9v9zm10 0h9v-9h-9v9zm10 0h9v-9h-9v9zm10 0h9v-9h-9v9zm10 0h9v-9h-9v9zm10 0h9v-9h-9v9zm10 0h9v-9h-9v9zm10 0h9v-9h-9v9zm9-10v-9h-9v9h9zm-10 0v-9h-9v9h9zm-10 0v-9h-9v9h9zm-10 0v-9h-9v9h9zm-10 0v-9h-9v9h9zm-10 0v-9h-9v9h9zm-10 0v-9h-9v9h9zm-10 0v-9h-9v9h9zm-9-10h9v-9h-9v9zm10 0h9v-9h-9v9zm10 0h9v-9h-9v9zm10 0h9v-9h-9v9zm10 0h9v-9h-9v9zm10 0h9v-9h-9v9zm10 0h9v-9h-9v9zm10 0h9v-9h-9v9z'/%3E%3Cpath d='M6 5V0H5v5H0v1h5v94h1V6h94V5H6z'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E");
       overflow-y: auto;
       background-repeat: repeat !important;
       background-size: 100px 100px !important;
@@ -2495,7 +2680,7 @@
     }
     body.splash-active {
       background-color: #13141b;
-      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='100' height='100' viewBox='0 0 100 100'%3E%3Cg fill-rule='evenodd'%3E%3Cg fill='%230891b2' fill-opacity='0.05'%3E%3Cpath opacity='.5' d='M96 95h4v1h-4v4h-1v-4h-9v4h-1v-4h-9v4h-1v-4h-9v4h-1v-4h-9v4h-1v-4h-9v4h-1v-4h-9v4h-1v-4h-9v4h-1v-4H0v-1h15v-9H0v-1h15v-9H0v-1h15v-9H0v-1h15v-9H0v-1h15v-9H0v-1h15v-9H0v-1h15v-9H0v-1h15v-9H0v-1h15V0h1v15h9V0h1v15h9V0h1v15h9V0h1v15h9V0h1v15h9V0h1v15h9V0h1v15h9V0h1v15h9V0h1v15h4v1h-4v9h4v1h-4v9h4v1h-4v9h4v1h-4v9h4v1h-4v9h4v1h-4v9h4v1h-4v9h4v1h-4v9zm-1 0v-9h-9v9h9zm-10 0v-9h-9v9h9zm-10 0v-9h-9v9h9zm-10 0v-9h-9v9h9zm-10 0v-9h-9v9h9zm-10 0v-9h-9v9h9zm-10 0v-9h-9v9h9zm-10 0v-9h-9v9h9zm-9-10h9v-9h-9v9zm10 0h9v-9h-9v9zm10 0h9v-9h-9v9zm10 0h9v-9h-9v9zm10 0h9v-9h-9v9zm10 0h9v-9h-9v9zm10 0h9v-9h-9v9zm10 0h9v-9h-9v9zm9-10v-9h-9v9h9zm-10 0v-9h-9v9h9zm-10 0v-9h-9v9h9zm-10 0v-9h-9v9h9zm-10 0v-9h-9v9h9zm-10 0v-9h-9v9h9zm-10 0v-9h-9v9h9zm-10 0v-9h-9v9h9zm-9-10h9v-9h-9v9zm10 0h9v-9h-9v9zm10 0h9v-9h-9v9zm10 0h9v-9h-9v9zm10 0h9v-9h-9v9zm10 0h9v-9h-9v9zm10 0h9v-9h-9v9zm10 0h9v-9h-9v9zm9-10v-9h-9v9h9zm-10 0v-9h-9v9h9zm-10 0v-9h-9v9h9zm-10 0v-9h-9v9h9zm-10 0v-9h-9v9h9zm-10 0v-9h-9v9h9zm-10 0v-9h-9v9h9zm-10 0v-9h-9v9h9zm-9-10h9v-9h-9v9zm10 0h9v-9h-9v9zm10 0h9v-9h-9v9zm10 0h9v-9h-9v9zm10 0h9v-9h-9v9zm10 0h9v-9h-9v9zm10 0h9v-9h-9v9zm10 0h9v-9h-9v9zm9-10v-9h-9v9h9zm-10 0v-9h-9v9h9zm-10 0v-9h-9v9h9zm-10 0v-9h-9v9h9zm-10 0v-9h-9v9h9zm-10 0v-9h-9v9h9zm-10 0v-9h-9v9h9zm-10 0v-9h-9v9h9zm-9-10h9v-9h-9v9zm10 0h9v-9h-9v9zm10 0h9v-9h-9v9zm10 0h9v-9h-9v9zm10 0h9v-9h-9v9zm10 0h9v-9h-9v9zm10 0h9v-9h-9v9zm10 0h9v-9h-9v9z'/%3E%3Cpath d='M6 5V0H5v5H0v1h5v94h1V6h94V5H6z'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E");
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='100' height='100' viewBox='0 0 100 100'%3E%3Cg fill-rule='evenodd'%3E%3Cg fill='%23525f7a' fill-opacity='0.08'%3E%3Cpath opacity='.5' d='M96 95h4v1h-4v4h-1v-4h-9v4h-1v-4h-9v4h-1v-4h-9v4h-1v-4h-9v4h-1v-4h-9v4h-1v-4h-9v4h-1v-4h-9v4h-1v-4H0v-1h15v-9H0v-1h15v-9H0v-1h15v-9H0v-1h15v-9H0v-1h15v-9H0v-1h15v-9H0v-1h15v-9H0v-1h15v-9H0v-1h15V0h1v15h9V0h1v15h9V0h1v15h9V0h1v15h9V0h1v15h9V0h1v15h9V0h1v15h9V0h1v15h9V0h1v15h4v1h-4v9h4v1h-4v9h4v1h-4v9h4v1h-4v9h4v1h-4v9h4v1h-4v9h4v1h-4v9h4v1h-4v9zm-1 0v-9h-9v9h9zm-10 0v-9h-9v9h9zm-10 0v-9h-9v9h9zm-10 0v-9h-9v9h9zm-10 0v-9h-9v9h9zm-10 0v-9h-9v9h9zm-10 0v-9h-9v9h9zm-10 0v-9h-9v9h9zm-9-10h9v-9h-9v9zm10 0h9v-9h-9v9zm10 0h9v-9h-9v9zm10 0h9v-9h-9v9zm10 0h9v-9h-9v9zm10 0h9v-9h-9v9zm10 0h9v-9h-9v9zm10 0h9v-9h-9v9zm9-10v-9h-9v9h9zm-10 0v-9h-9v9h9zm-10 0v-9h-9v9h9zm-10 0v-9h-9v9h9zm-10 0v-9h-9v9h9zm-10 0v-9h-9v9h9zm-10 0v-9h-9v9h9zm-10 0v-9h-9v9h9zm-9-10h9v-9h-9v9zm10 0h9v-9h-9v9zm10 0h9v-9h-9v9zm10 0h9v-9h-9v9zm10 0h9v-9h-9v9zm10 0h9v-9h-9v9zm10 0h9v-9h-9v9zm10 0h9v-9h-9v9zm9-10v-9h-9v9h9zm-10 0v-9h-9v9h9zm-10 0v-9h-9v9h9zm-10 0v-9h-9v9h9zm-10 0v-9h-9v9h9zm-10 0v-9h-9v9h9zm-10 0v-9h-9v9h9zm-10 0v-9h-9v9h9zm-9-10h9v-9h-9v9zm10 0h9v-9h-9v9zm10 0h9v-9h-9v9zm10 0h9v-9h-9v9zm10 0h9v-9h-9v9zm10 0h9v-9h-9v9zm10 0h9v-9h-9v9zm10 0h9v-9h-9v9zm9-10v-9h-9v9h9zm-10 0v-9h-9v9h9zm-10 0v-9h-9v9h9zm-10 0v-9h-9v9h9zm-10 0v-9h-9v9h9zm-10 0v-9h-9v9h9zm-10 0v-9h-9v9h9zm-10 0v-9h-9v9h9zm-9-10h9v-9h-9v9zm10 0h9v-9h-9v9zm10 0h9v-9h-9v9zm10 0h9v-9h-9v9zm10 0h9v-9h-9v9zm10 0h9v-9h-9v9zm10 0h9v-9h-9v9zm10 0h9v-9h-9v9z'/%3E%3Cpath d='M6 5V0H5v5H0v1h5v94h1V6h94V5H6z'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E");
       background-repeat: repeat !important;
       background-size: 100px 100px !important;
     }
@@ -2519,8 +2704,8 @@
       width: 60px;
       height: 60px;
       border-radius: 14px;
-      background: rgba(6, 182, 212, 0.12);
-      border: 1px solid rgba(6, 182, 212, 0.3);
+      background: rgba(82, 95, 122, 0.2);
+      border: 1px solid rgba(123, 139, 168, 0.4);
       display: flex;
       align-items: center;
       justify-content: center;
@@ -2559,7 +2744,7 @@
     }
     .splash-card:hover,
     .splash-card.is-expanded {
-      border-color: rgba(6, 182, 212, 0.55);
+      border-color: rgba(123, 139, 168, 0.65);
       background: #222533;
     }
     .splash-card:hover { transform: translateY(-1px); }
@@ -2571,8 +2756,8 @@
       display: flex;
       align-items: center;
       justify-content: center;
-      background: rgba(6, 182, 212, 0.12);
-      color: var(--accent-cyan, #06b6d4);
+      background: rgba(82, 95, 122, 0.2);
+      color: var(--accent-cyan-light, #cbd5e1);
     }
     .splash-card-title { font-size: 16px; font-weight: 700; color: #f3f4f6; }
     .splash-card-desc { font-size: 12.5px; line-height: 1.55; color: #9ca3af; }
@@ -2596,7 +2781,7 @@
       color: #f3f4f6;
       padding: 0 10px;
     }
-    .splash-new-form input:focus { outline: none; border-color: var(--accent-cyan, #06b6d4); }
+    .splash-new-form input:focus { outline: none; border-color: var(--accent-cyan, #7b8ba8); }
     .splash-form-row { display: flex; gap: 8px; margin-top: 6px; }
     .splash-form-row .btn { margin: 0; flex: 1; padding: 8px 12px; }
     .splash-hint { font-size: 11px; color: #6b7280; line-height: 1.5; }
@@ -2735,8 +2920,8 @@
     }
     .project-bar-btn:hover { background: #2a2e40; color: #ffffff; }
     .project-bar-btn.is-primary {
-      background: var(--accent, #0891b2);
-      border-color: var(--accent, #0891b2);
+      background: var(--accent, #525f7a);
+      border-color: var(--accent, #525f7a);
       color: #ffffff;
     }
     .project-bar-btn.is-primary:hover { filter: brightness(1.1); }
@@ -2865,7 +3050,7 @@
             <span>Chapters &amp; Sections</span>
           </div>
           <div style="display: flex; align-items: center; gap: 6px;">
-            <span id="chapter-count-badge" class="brand-badge" style="background: var(--accent-cyan-badge, #164e63); color: var(--accent-cyan-light, #67e8f9);">8 SECTIONS</span>
+            <span id="chapter-count-badge" class="brand-badge" style="background: var(--accent-cyan-badge, #333c4d); color: var(--accent-cyan-light, #cbd5e1);">8 SECTIONS</span>
             <span class="material-symbols-outlined sidebar-section-chevron">expand_more</span>
           </div>
         </div>
@@ -2942,6 +3127,82 @@
                 <label for="meta-author-input" style="font-size: 11px; color: #9ca3af; margin-bottom: 3px; display: block;">Author Name</label>
                 <input type="text" id="meta-author-input" class="search-field" placeholder="Author Name..." oninput="handleMetadataAuthorChange(this.value)" style="width: 100%; font-size: 12px; height: 32px; background: #13141b; border: 1px solid var(--border-color); border-radius: 4px; color: #f3f4f6; padding: 0 10px;" />
               </div>
+              <div style="margin-top: 4px; padding-top: 8px; border-top: 1px solid rgba(255,255,255,0.06);">
+                <label style="font-size: 11px; color: #9ca3af; margin-bottom: 5px; display: block;">eBook Cover Image (EPUB)</label>
+                <div style="display: flex; align-items: center; gap: 10px; background: #13141b; border: 1px solid var(--border-color); border-radius: 6px; padding: 7px 9px;">
+                  <div style="width: 38px; height: 56px; border-radius: 3px; background: #1c1e2a; border: 1px dashed rgba(255,255,255,0.16); display: flex; align-items: center; justify-content: center; overflow: hidden; flex-shrink: 0;">
+                    <img id="cover-image-preview" alt="Cover preview" style="display: none; width: 100%; height: 100%; object-fit: cover;" />
+                    <span id="cover-image-placeholder" class="material-symbols-outlined" style="font-size: 18px; color: #64748b;">book_2</span>
+                  </div>
+                  <div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 5px;">
+                    <div id="cover-image-filename" style="font-size: 11px; color: #cbd5e1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">No cover selected</div>
+                    <div style="display: flex; gap: 5px;">
+                      <button type="button" class="btn btn-secondary" style="flex: 1; margin: 0; padding: 4px 8px; font-size: 11px;" onclick="handleSelectCoverImage()">Choose Cover…</button>
+                      <button type="button" id="cover-image-remove-btn" class="btn btn-secondary" style="display: none; margin: 0; padding: 4px 7px; font-size: 11px; color: #fca5a5;" onclick="handleRemoveCoverImage()" title="Remove cover image">Remove</button>
+                    </div>
+                  </div>
+                </div>
+                <input type="file" id="cover-image-file-input" accept="image/jpeg,image/png,image/webp" style="display: none;" onchange="handleBrowserCoverSelected(this.files)" />
+                <div style="font-size: 10px; color: #64748b; margin-top: 4px;">Full-color cover page &amp; thumbnail for EPUB 3 exports.</div>
+              </div>
+              <button type="button" id="meta-more-toggle-btn" class="meta-more-toggle" onclick="toggleMoreMetadataPanel()" aria-expanded="false">
+                <span>Publisher, ISBN &amp; Rights Details</span>
+                <span class="material-symbols-outlined" id="meta-more-chevron" style="font-size: 16px;">expand_more</span>
+              </button>
+              <div id="meta-more-details" style="display: none; margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--border-color, #383a4c);">
+                <div class="control-group" style="margin-bottom: 8px;">
+                  <label class="control-label">Subtitle</label>
+                  <input type="text" id="meta-subtitle-input" placeholder="e.g., Book One of the Reach" oninput="handleExtraMetadataChange()" />
+                </div>
+                <div class="control-group" style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px;">
+                  <div>
+                    <label class="control-label">Publisher</label>
+                    <input type="text" id="meta-publisher-input" placeholder="Imprint / Press" oninput="handleExtraMetadataChange()" />
+                  </div>
+                  <div>
+                    <label class="control-label">Language</label>
+                    <input type="text" id="meta-language-input" placeholder="en" oninput="handleExtraMetadataChange()" />
+                  </div>
+                </div>
+                <div class="control-group" style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px;">
+                  <div>
+                    <label class="control-label">ISBN-13 (Print)</label>
+                    <input type="text" id="meta-isbn-print-input" placeholder="978-..." oninput="handleExtraMetadataChange()" />
+                  </div>
+                  <div>
+                    <label class="control-label">ISBN-13 (EPUB)</label>
+                    <input type="text" id="meta-isbn-ebook-input" placeholder="978-..." oninput="handleExtraMetadataChange()" />
+                  </div>
+                </div>
+                <div class="control-group" style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px;">
+                  <div>
+                    <label class="control-label">Series Name</label>
+                    <input type="text" id="meta-series-input" placeholder="Series title" oninput="handleExtraMetadataChange()" />
+                  </div>
+                  <div>
+                    <label class="control-label">Series #</label>
+                    <input type="number" id="meta-series-vol-input" min="1" step="1" placeholder="1" oninput="handleExtraMetadataChange()" />
+                  </div>
+                </div>
+                <div class="control-group" style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px;">
+                  <div>
+                    <label class="control-label">Edition</label>
+                    <input type="text" id="meta-edition-input" placeholder="First Edition" oninput="handleExtraMetadataChange()" />
+                  </div>
+                  <div>
+                    <label class="control-label">Pub Date</label>
+                    <input type="text" id="meta-pubdate-input" placeholder="YYYY-MM-DD" oninput="handleExtraMetadataChange()" />
+                  </div>
+                </div>
+                <div class="control-group" style="margin-bottom: 8px;">
+                  <label class="control-label">Copyright / Rights</label>
+                  <input type="text" id="meta-rights-input" placeholder="© 2026 Author Name" oninput="handleExtraMetadataChange()" />
+                </div>
+                <div class="control-group" style="margin-bottom: 0;">
+                  <label class="control-label">Book Description / Blurb</label>
+                  <textarea id="meta-description-input" rows="3" placeholder="Synopsis for OPF package metadata..." style="width: 100%; resize: vertical; font-size: 12px; padding: 6px 8px; border-radius: 6px;" oninput="handleExtraMetadataChange()"></textarea>
+                </div>
+              </div>
             </div>
           </div>
         </div>
@@ -2995,6 +3256,10 @@
               <option value="trade_5.25x8">5.25" × 8.0" (Trade Standard)</option>
               <option value="digest_5x8">5.0" × 8.0" (Trade Small)</option>
             </select>
+            <label class="checkbox-row" style="margin-top: 8px;" title="Add 0.125&quot; KDP print bleed margin (+0.125&quot; width, +0.25&quot; height) for full-bleed artwork">
+              <input type="checkbox" id="print-bleed-check" onchange="togglePrintBleed(this.checked)" />
+              <span>Full Print Bleed (0.125&quot;)</span>
+            </label>
           </div>
         </div>
 
@@ -3365,6 +3630,11 @@
         <span class="material-symbols-outlined" style="font-size: 18px;">auto_stories</span>
         <span>Export EPUB 3 Package</span>
       </button>
+      <button class="btn btn-secondary" onclick="openPreflightModal()" style="display: flex; align-items: center; justify-content: center; gap: 6px; margin-bottom: 8px;" title="Validate manuscript metadata, cover, images & formatting before publishing">
+        <span class="material-symbols-outlined" style="font-size: 18px;">fact_check</span>
+        <span>Preflight Check</span>
+      </button>
+
       <button class="btn btn-secondary" onclick="handleOpenProjectDirectory()" style="display: flex; align-items: center; justify-content: center; gap: 6px;" title="Open project or output folder in File Explorer">
         <span class="material-symbols-outlined" style="font-size: 18px;">folder_open</span>
         <span>Open Project Directory</span>
@@ -3455,7 +3725,7 @@
     <article class="kerning-modal-card">
       <header class="kerning-modal-header">
         <div class="kerning-modal-brand">
-          <div class="kerning-modal-icon-badge" style="display: flex; align-items: center; justify-content: center; background: rgba(6, 182, 212, 0.12); border: 1px solid rgba(6, 182, 212, 0.3);">
+          <div class="kerning-modal-icon-badge" style="display: flex; align-items: center; justify-content: center; background: rgba(82, 95, 122, 0.2); border: 1px solid rgba(123, 139, 168, 0.4);">
             <img src="icons/pencil-ruler.png" alt="Kerning Icon" style="width: 32px; height: 32px; border-radius: 6px; object-fit: contain;" />
           </div>
           <div>
@@ -3489,6 +3759,99 @@
         <button type="button" class="btn btn-secondary" onclick="closeAboutModal()" style="width: auto; padding: 6px 18px; font-size: 12px; margin-bottom: 0;">
           Close
         </button>
+      </footer>
+    </article>
+  </dialog>
+
+  <dialog id="section-settings-modal" class="kerning-modal" aria-labelledby="section-settings-title">
+    <article class="kerning-modal-card" style="max-width: 440px;">
+      <header class="kerning-modal-header">
+        <div style="display: flex; align-items: center; gap: 10px;">
+          <span class="material-symbols-outlined" style="color: var(--accent-cyan-light, #cbd5e1);">tune</span>
+          <h2 id="section-settings-title" style="margin: 0; font-size: 15px;">Section Settings</h2>
+        </div>
+        <button type="button" class="kerning-modal-close" onclick="closeSectionSettingsModal()" aria-label="Close section settings">
+          <span class="material-symbols-outlined" style="font-size: 18px;">close</span>
+        </button>
+      </header>
+      <div class="kerning-modal-body" style="padding: 16px 20px;">
+        <div id="section-settings-name" style="font-size: 13px; font-weight: 600; color: #f1f5f9; margin-bottom: 12px;"></div>
+        <input type="hidden" id="section-settings-id" />
+        <div class="control-group" style="margin-bottom: 10px;">
+          <label class="control-label">Section Role (Sub-type)</label>
+          <select id="section-settings-subtype">
+            <option value="chapter">Chapter</option>
+            <option value="subchapter">Subchapter</option>
+            <option value="prologue">Prologue</option>
+            <option value="epilogue">Epilogue</option>
+            <option value="part_banner">Part Breaker</option>
+            <option value="half_title">Half Title</option>
+            <option value="title_page">Title Page</option>
+            <option value="copyright">Copyright Page</option>
+            <option value="dedication">Dedication</option>
+            <option value="epigraph">Epigraph</option>
+            <option value="foreword">Foreword</option>
+            <option value="preface">Preface</option>
+            <option value="acknowledgments">Acknowledgments</option>
+            <option value="about_author">About the Author</option>
+            <option value="afterword">Afterword</option>
+            <option value="appendix">Appendix</option>
+            <option value="glossary">Glossary</option>
+            <option value="colophon">Colophon</option>
+          </select>
+        </div>
+        <div class="control-group" style="margin-bottom: 10px;">
+          <label class="control-label">Page Break Opening (Print)</label>
+          <select id="section-settings-pagebreak">
+            <option value="auto">Automatic (Theme Default)</option>
+            <option value="next_page">Next Page</option>
+            <option value="right">Right Page (Recto — inserts blank verso if needed)</option>
+            <option value="left">Left Page (Verso)</option>
+          </select>
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 8px; margin-top: 8px;">
+          <label style="display: flex; align-items: center; gap: 8px; font-size: 12px; color: #cbd5e1; cursor: pointer;">
+            <input type="checkbox" id="section-settings-suppress-headers" />
+            <span>Suppress running headers &amp; footers on this section</span>
+          </label>
+          <label style="display: flex; align-items: center; gap: 8px; font-size: 12px; color: #cbd5e1; cursor: pointer;">
+            <input type="checkbox" id="section-settings-exclude-toc" />
+            <span>Exclude this section from Table of Contents</span>
+          </label>
+          <label style="display: flex; align-items: center; gap: 8px; font-size: 12px; color: #cbd5e1; cursor: pointer;">
+            <input type="checkbox" id="section-settings-start-arabic" />
+            <span>Restart Arabic page numbering (Page 1) here</span>
+          </label>
+        </div>
+      </div>
+      <footer class="kerning-modal-footer">
+        <button type="button" class="btn btn-secondary" onclick="resetSectionOverride()" style="width: auto; padding: 6px 12px; font-size: 12px; margin-bottom: 0;">Reset Default</button>
+        <div style="display: flex; gap: 8px;">
+          <button type="button" class="btn btn-secondary" onclick="closeSectionSettingsModal()" style="width: auto; padding: 6px 14px; font-size: 12px; margin-bottom: 0;">Cancel</button>
+          <button type="button" class="btn btn-primary" onclick="saveSectionSettingsModal()" style="width: auto; padding: 6px 16px; font-size: 12px; margin-bottom: 0;">Apply</button>
+        </div>
+      </footer>
+    </article>
+  </dialog>
+
+  <dialog id="preflight-modal" class="kerning-modal" aria-labelledby="preflight-modal-title">
+    <article class="kerning-modal-card" style="max-width: 520px;">
+      <header class="kerning-modal-header">
+        <div style="display: flex; align-items: center; gap: 10px;">
+          <span class="material-symbols-outlined" style="color: var(--accent-cyan-light, #cbd5e1);">fact_check</span>
+          <h2 id="preflight-modal-title" style="margin: 0; font-size: 15px;">Publishing Preflight Check</h2>
+        </div>
+        <button type="button" class="kerning-modal-close" onclick="closePreflightModal()" aria-label="Close preflight check">
+          <span class="material-symbols-outlined" style="font-size: 18px;">close</span>
+        </button>
+      </header>
+      <div class="kerning-modal-body" style="padding: 16px 20px;">
+        <div id="preflight-summary" style="font-size: 12px; color: #cbd5e1; margin-bottom: 12px;"></div>
+        <div id="preflight-list" class="preflight-list"></div>
+      </div>
+      <footer class="kerning-modal-footer">
+        <button type="button" class="btn btn-secondary" onclick="closePreflightModal()" style="width: auto; padding: 6px 14px; font-size: 12px; margin-bottom: 0;">Close</button>
+        <button type="button" id="preflight-export-btn" class="btn btn-primary" onclick="proceedExportFromPreflight()" style="width: auto; padding: 6px 16px; font-size: 12px; margin-bottom: 0;">Export EPUB 3</button>
       </footer>
     </article>
   </dialog>
@@ -3808,6 +4171,7 @@ Lorem ipsum dolor sit amet, consectetur adipiscing elit. Proin eget tortor risus
     let currentSceneBreakCount = 3;
     let currentSceneBreakSymbol = '* * *';
     let currentHyphenation = true;
+    let printBleedEnabled = false;
     let dropCapEnabled = true;
     let dropCapStyle = 'classic';
     let tocEnabled = true;
@@ -3993,13 +4357,7 @@ Lorem ipsum dolor sit amet, consectetur adipiscing elit. Proin eget tortor risus
         currentKindleSectionIndex = nextIdx;
         renderBookPages(currentProject);
         const sec = sections[nextIdx];
-        document.querySelectorAll('.chapter-item').forEach(item => {
-          const isActive = item.dataset.id === sec.id;
-          item.classList.toggle('active', isActive);
-          if (isActive) {
-            item.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-          }
-        });
+        setActiveChapterInList(sec.id, { scrollBehavior: 'smooth', expandPart: true, forceScroll: true });
         showToast(`E-Reader: ${sec.title}`);
       }
     }
@@ -4203,11 +4561,20 @@ Lorem ipsum dolor sit amet, consectetur adipiscing elit. Proin eget tortor risus
                 break;
               }
             }
-          } else if (!/\/\s*>$/.test(currentTag)) {
+          } else {
             const openMatch = currentTag.match(/^<([a-zA-Z0-9]+)\b/);
             if (openMatch) {
               const oName = openMatch[1].toLowerCase();
-              if (!['br', 'hr', 'img'].includes(oName)) {
+              if (oName === 'br') {
+                if (inWord) {
+                  inWord = false;
+                  wordsSeen++;
+                  if (wordsSeen === targetWordCount) {
+                    cutIndex = i - currentTag.length + 1;
+                    break;
+                  }
+                }
+              } else if (!/\/\s*>$/.test(currentTag) && !['hr', 'img'].includes(oName)) {
                 openTags.push({ name: oName, openTag: currentTag });
               }
             }
@@ -4231,14 +4598,83 @@ Lorem ipsum dolor sit amet, consectetur adipiscing elit. Proin eget tortor risus
         }
       }
 
-      const rawHead = pInnerHtml.substring(0, cutIndex);
-      const rawTail = pInnerHtml.substring(cutIndex).replace(/^\s+/, '');
+      const rawHead = pInnerHtml.substring(0, cutIndex).replace(/(?:\s*<br\s*\/?>\s*)+$/i, '');
+      const rawTail = pInnerHtml.substring(cutIndex).replace(/^(?:\s*<br\s*\/?>\s*)+/i, '').replace(/^\s+/, '');
       const closingTags = openTags.slice().reverse().map(t => `</${t.name}>`).join('');
       const reopeningTags = openTags.map(t => t.openTag).join('');
 
       return {
         headHtml: rawHead + closingTags,
         tailHtml: reopeningTags + rawTail
+      };
+    }
+
+    function splitParagraphHtmlByBrLines(pInnerHtml) {
+      if (!pInnerHtml) {
+        return { lineCount: 1, splitAtLine: () => ({ headHtml: '', tailHtml: '' }) };
+      }
+
+      const breaks = [];
+      const openTags = [];
+      let inTag = false;
+      let tagStart = -1;
+      let currentTag = '';
+
+      for (let i = 0; i < pInnerHtml.length; i++) {
+        const ch = pInnerHtml[i];
+        if (ch === '<') {
+          inTag = true;
+          tagStart = i;
+          currentTag = '<';
+        } else if (ch === '>' && inTag) {
+          inTag = false;
+          currentTag += '>';
+          const closeMatch = currentTag.match(/^<\/([a-zA-Z0-9]+)\s*>$/);
+          if (closeMatch) {
+            const cName = closeMatch[1].toLowerCase();
+            for (let k = openTags.length - 1; k >= 0; k--) {
+              if (openTags[k].name === cName) {
+                openTags.splice(k, 1);
+                break;
+              }
+            }
+          } else {
+            const openMatch = currentTag.match(/^<([a-zA-Z0-9]+)\b/);
+            if (openMatch) {
+              const oName = openMatch[1].toLowerCase();
+              if (oName === 'br') {
+                breaks.push({
+                  start: tagStart,
+                  end: i + 1,
+                  openTagsSnapshot: openTags.map(t => ({ ...t }))
+                });
+              } else if (!/\/\s*>$/.test(currentTag) && !['hr', 'img'].includes(oName)) {
+                openTags.push({ name: oName, openTag: currentTag });
+              }
+            }
+          }
+          currentTag = '';
+        } else if (inTag) {
+          currentTag += ch;
+        }
+      }
+
+      return {
+        lineCount: breaks.length + 1,
+        splitAtLine(lineIndex) {
+          if (lineIndex < 1 || lineIndex > breaks.length) {
+            return { headHtml: pInnerHtml, tailHtml: '' };
+          }
+          const br = breaks[lineIndex - 1];
+          const rawHead = pInnerHtml.substring(0, br.start).replace(/\s+$/, '');
+          const rawTail = pInnerHtml.substring(br.end).replace(/^\s+/, '');
+          const closingTags = br.openTagsSnapshot.slice().reverse().map(t => `</${t.name}>`).join('');
+          const reopeningTags = br.openTagsSnapshot.map(t => t.openTag).join('');
+          return {
+            headHtml: rawHead + closingTags,
+            tailHtml: reopeningTags + rawTail
+          };
+        }
       };
     }
 
@@ -4301,16 +4737,24 @@ Lorem ipsum dolor sit amet, consectetur adipiscing elit. Proin eget tortor risus
     }
 
     let sliderLayoutRaf = null;
+    let sliderLayoutTimer = null;
     function scheduleLayoutRender() {
-      if (sliderLayoutRaf) cancelAnimationFrame(sliderLayoutRaf);
-      sliderLayoutRaf = requestAnimationFrame(() => {
+      if (sliderLayoutTimer) clearTimeout(sliderLayoutTimer);
+      if (sliderLayoutRaf) {
+        cancelAnimationFrame(sliderLayoutRaf);
         sliderLayoutRaf = null;
-        if (currentProject) {
-          getCurrentProjectData();
-        }
-        renderBookPages(currentProject);
-        updatePrintStylesheet();
-      });
+      }
+      sliderLayoutTimer = setTimeout(() => {
+        sliderLayoutTimer = null;
+        sliderLayoutRaf = requestAnimationFrame(() => {
+          sliderLayoutRaf = null;
+          if (currentProject) {
+            getCurrentProjectData();
+          }
+          renderBookPages(currentProject);
+          updatePrintStylesheet();
+        });
+      }, 120);
     }
 
     function snapToStep(curVal, direction, stepSize, min, max, precision = 4) {
@@ -4554,6 +4998,477 @@ Lorem ipsum dolor sit amet, consectetur adipiscing elit. Proin eget tortor risus
       updateMarkdownSaveBadge();
       renderBookPages(currentProject);
       updatePrintStylesheet();
+    }
+
+    function updateCoverImagePreviewUI() {
+      const imgEl = document.getElementById('cover-image-preview');
+      const placeholderEl = document.getElementById('cover-image-placeholder');
+      const filenameEl = document.getElementById('cover-image-filename');
+      const removeBtn = document.getElementById('cover-image-remove-btn');
+      const coverSrc = currentProject?.metadata?.coverImage || '';
+      const coverPathLabel = currentProject?.metadata?.coverImagePath || '';
+
+      if (coverSrc) {
+        if (imgEl) {
+          imgEl.src = coverSrc;
+          imgEl.style.display = 'block';
+        }
+        if (placeholderEl) placeholderEl.style.display = 'none';
+        if (filenameEl) {
+          const display = coverPathLabel
+            ? coverPathLabel.split(/[/\\]/).pop()
+            : (coverSrc.startsWith('data:') ? 'Attached Cover Image' : coverSrc.split(/[/\\]/).pop());
+          filenameEl.innerText = display || 'Cover Image';
+          filenameEl.title = coverPathLabel || display || '';
+        }
+        if (removeBtn) removeBtn.style.display = 'inline-flex';
+      } else {
+        if (imgEl) {
+          imgEl.removeAttribute('src');
+          imgEl.style.display = 'none';
+        }
+        if (placeholderEl) placeholderEl.style.display = 'inline-block';
+        if (filenameEl) {
+          filenameEl.innerText = 'No cover selected';
+          filenameEl.title = '';
+        }
+        if (removeBtn) removeBtn.style.display = 'none';
+      }
+    }
+
+    async function handleSelectCoverImage() {
+      const nativeApi = window.folioforgeNative || window.kerningNative;
+      if (nativeApi && nativeApi.isElectron && typeof nativeApi.selectCoverImage === 'function') {
+        try {
+          const res = await nativeApi.selectCoverImage(currentFilePath);
+          if (!res || res.canceled) return;
+          if (res.error) {
+            showToast('Failed to load cover image: ' + res.error);
+            return;
+          }
+          if (!currentProject) currentProject = JSON.parse(JSON.stringify(DEFAULT_SAMPLE_PROJECT));
+          currentProject.metadata = currentProject.metadata || {};
+          currentProject.metadata.coverImage = res.dataUrl || res.path;
+          currentProject.metadata.coverImagePath = res.fileName || res.path || 'cover';
+          currentProject._hasCustomEdits = true;
+          isMarkdownDirty = true;
+          updateMarkdownSaveBadge();
+          updateCoverImagePreviewUI();
+          showToast(`Cover image set: ${res.fileName || 'cover'}`);
+        } catch (e) {
+          showToast('Cover import error: ' + e.message);
+        }
+      } else {
+        const input = document.getElementById('cover-image-file-input');
+        if (input) {
+          input.value = '';
+          input.click();
+        }
+      }
+    }
+
+    function handleBrowserCoverSelected(files) {
+      if (!files || files.length === 0) return;
+      const file = files[0];
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const dataUrl = e.target?.result;
+        if (typeof dataUrl === 'string') {
+          if (!currentProject) currentProject = JSON.parse(JSON.stringify(DEFAULT_SAMPLE_PROJECT));
+          currentProject.metadata = currentProject.metadata || {};
+          currentProject.metadata.coverImage = dataUrl;
+          currentProject.metadata.coverImagePath = file.name;
+          currentProject._hasCustomEdits = true;
+          isMarkdownDirty = true;
+          updateMarkdownSaveBadge();
+          updateCoverImagePreviewUI();
+          showToast(`Cover image set: ${file.name}`);
+        }
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function handleRemoveCoverImage() {
+      if (!currentProject?.metadata) return;
+      delete currentProject.metadata.coverImage;
+      delete currentProject.metadata.coverImagePath;
+      currentProject._hasCustomEdits = true;
+      isMarkdownDirty = true;
+      updateMarkdownSaveBadge();
+      updateCoverImagePreviewUI();
+      showToast('eBook cover image removed');
+    }
+
+    function toggleMoreMetadataPanel() {
+      const panel = document.getElementById('meta-more-details');
+      const btn = document.getElementById('meta-more-toggle-btn');
+      const chevron = document.getElementById('meta-more-chevron');
+      if (!panel) return;
+      const opening = panel.style.display === 'none' || !panel.style.display;
+      panel.style.display = opening ? 'block' : 'none';
+      if (btn) btn.setAttribute('aria-expanded', opening ? 'true' : 'false');
+      if (chevron) chevron.textContent = opening ? 'expand_less' : 'expand_more';
+    }
+
+    function syncExtraMetadataInputs(meta) {
+      const m = meta || {};
+      const setVal = (id, v) => {
+        const el = document.getElementById(id);
+        if (el) el.value = (v !== undefined && v !== null) ? String(v) : '';
+      };
+      setVal('meta-subtitle-input', m.subtitle || '');
+      setVal('meta-publisher-input', m.publisher || '');
+      setVal('meta-language-input', m.language || 'en');
+      setVal('meta-isbn-print-input', m.isbn13Print || '');
+      setVal('meta-isbn-ebook-input', m.isbn13Ebook || '');
+      setVal('meta-series-input', m.seriesName || '');
+      setVal('meta-series-vol-input', m.seriesVolume || '');
+      setVal('meta-edition-input', m.edition || '');
+      setVal('meta-pubdate-input', m.publicationDate || '');
+      setVal('meta-rights-input', m.rights || '');
+      setVal('meta-description-input', m.description || '');
+    }
+
+    function handleExtraMetadataChange() {
+      if (!currentProject) return;
+      currentProject.metadata = currentProject.metadata || {};
+      const getVal = (id) => {
+        const el = document.getElementById(id);
+        return el ? el.value.trim() : undefined;
+      };
+      const assignOpt = (key, id) => {
+        const val = getVal(id);
+        if (val === undefined) return;
+        if (val) currentProject.metadata[key] = val;
+        else delete currentProject.metadata[key];
+      };
+      assignOpt('subtitle', 'meta-subtitle-input');
+      assignOpt('publisher', 'meta-publisher-input');
+      assignOpt('language', 'meta-language-input');
+      assignOpt('isbn13Print', 'meta-isbn-print-input');
+      assignOpt('isbn13Ebook', 'meta-isbn-ebook-input');
+      assignOpt('seriesName', 'meta-series-input');
+      assignOpt('edition', 'meta-edition-input');
+      assignOpt('publicationDate', 'meta-pubdate-input');
+      assignOpt('rights', 'meta-rights-input');
+      assignOpt('description', 'meta-description-input');
+      const volStr = getVal('meta-series-vol-input');
+      if (volStr !== undefined) {
+        const volNum = parseInt(volStr, 10);
+        if (Number.isFinite(volNum) && volNum > 0) currentProject.metadata.seriesVolume = volNum;
+        else delete currentProject.metadata.seriesVolume;
+      }
+      currentProject._hasCustomEdits = true;
+      isMarkdownDirty = true;
+      updateMarkdownSaveBadge();
+      updatePrintStylesheet();
+      scheduleLayoutRender();
+    }
+
+    function getSectionOverrideKey(sec) {
+      return `${sec?.subType || ''}:${sec?.title || ''}`;
+    }
+
+    function hasSectionOverride(sec) {
+      if (!sec) return false;
+      return Boolean(
+        (sec.pageBreakBefore && sec.pageBreakBefore !== 'auto') ||
+        sec.suppressRunningHeaders ||
+        sec.excludeFromToc ||
+        sec.startArabicNumbering ||
+        sec._subTypeOverridden
+      );
+    }
+
+    function openSectionSettingsModal(secId) {
+      const modal = document.getElementById('section-settings-modal');
+      if (!modal || !currentProject || !Array.isArray(currentProject.sections)) return;
+      const sec = currentProject.sections.find(s => s.id === secId);
+      if (!sec) return;
+      document.getElementById('section-settings-id').value = sec.id;
+      document.getElementById('section-settings-name').textContent = sec.title || 'Untitled Section';
+      document.getElementById('section-settings-subtype').value = sec.subType || 'chapter';
+      document.getElementById('section-settings-pagebreak').value = sec.pageBreakBefore || 'auto';
+      document.getElementById('section-settings-suppress-headers').checked = Boolean(sec.suppressRunningHeaders);
+      document.getElementById('section-settings-exclude-toc').checked = Boolean(sec.excludeFromToc);
+      document.getElementById('section-settings-start-arabic').checked = Boolean(sec.startArabicNumbering);
+      if (typeof modal.showModal === 'function') modal.showModal();
+      else modal.setAttribute('open', '');
+    }
+
+    function closeSectionSettingsModal() {
+      const modal = document.getElementById('section-settings-modal');
+      if (!modal) return;
+      if (typeof modal.close === 'function') modal.close();
+      else modal.removeAttribute('open');
+    }
+
+    function saveSectionSettingsModal() {
+      if (!currentProject || !Array.isArray(currentProject.sections)) return;
+      const secId = document.getElementById('section-settings-id')?.value;
+      const sec = currentProject.sections.find(s => s.id === secId);
+      if (!sec) {
+        closeSectionSettingsModal();
+        return;
+      }
+      const nextSubType = document.getElementById('section-settings-subtype')?.value || 'chapter';
+      if (nextSubType !== sec.subType) {
+        sec.subType = nextSubType;
+        sec._subTypeOverridden = true;
+        if (['half_title', 'title_page', 'copyright', 'dedication', 'epigraph', 'table_of_contents', 'foreword', 'preface', 'prologue'].includes(nextSubType)) {
+          sec.type = 'frontmatter';
+        } else if (['acknowledgments', 'about_author', 'afterword', 'appendix', 'glossary', 'colophon'].includes(nextSubType)) {
+          sec.type = 'backmatter';
+        } else {
+          sec.type = 'body';
+        }
+      }
+      const pbVal = document.getElementById('section-settings-pagebreak')?.value || 'auto';
+      if (pbVal && pbVal !== 'auto') sec.pageBreakBefore = pbVal;
+      else delete sec.pageBreakBefore;
+
+      sec.suppressRunningHeaders = Boolean(document.getElementById('section-settings-suppress-headers')?.checked);
+      sec.excludeFromToc = Boolean(document.getElementById('section-settings-exclude-toc')?.checked);
+      sec.startArabicNumbering = Boolean(document.getElementById('section-settings-start-arabic')?.checked);
+      const isSilentFrontmatter = ['title_page', 'copyright', 'dedication', 'epigraph', 'half_title', 'table_of_contents'].includes(sec.subType);
+      sec.showInToc = sec.excludeFromToc ? false : !isSilentFrontmatter;
+      if (!sec.suppressRunningHeaders) delete sec.suppressRunningHeaders;
+      if (!sec.excludeFromToc) delete sec.excludeFromToc;
+      if (!sec.startArabicNumbering) delete sec.startArabicNumbering;
+
+      currentProject.sectionOverrides = currentProject.sectionOverrides || {};
+      const ovKey = getSectionOverrideKey(sec);
+      if (hasSectionOverride(sec)) {
+        currentProject.sectionOverrides[ovKey] = {
+          subType: sec._subTypeOverridden ? sec.subType : undefined,
+          pageBreakBefore: sec.pageBreakBefore,
+          suppressRunningHeaders: sec.suppressRunningHeaders || undefined,
+          excludeFromToc: sec.excludeFromToc || undefined,
+          startArabicNumbering: sec.startArabicNumbering || undefined
+        };
+      } else {
+        delete currentProject.sectionOverrides[ovKey];
+      }
+
+      currentProject._hasCustomEdits = true;
+      isMarkdownDirty = true;
+      updateMarkdownSaveBadge();
+      closeSectionSettingsModal();
+      renderChapterList(currentProject);
+      renderBookPages(currentProject);
+      showToast('Updated section settings');
+    }
+
+    function resetSectionOverride() {
+      if (!currentProject || !Array.isArray(currentProject.sections)) return;
+      const secId = document.getElementById('section-settings-id')?.value;
+      const sec = currentProject.sections.find(s => s.id === secId);
+      if (!sec) return;
+      const ovKey = getSectionOverrideKey(sec);
+      delete sec.pageBreakBefore;
+      delete sec.suppressRunningHeaders;
+      delete sec.excludeFromToc;
+      delete sec.startArabicNumbering;
+      delete sec._subTypeOverridden;
+      sec.showInToc = !['title_page', 'copyright', 'dedication', 'epigraph', 'half_title', 'table_of_contents'].includes(sec.subType);
+      if (currentProject.sectionOverrides) {
+        delete currentProject.sectionOverrides[ovKey];
+      }
+      currentProject._hasCustomEdits = true;
+      isMarkdownDirty = true;
+      updateMarkdownSaveBadge();
+      closeSectionSettingsModal();
+      renderChapterList(currentProject);
+      renderBookPages(currentProject);
+      showToast('Section reset to theme defaults');
+    }
+
+    // ---------------------------------------------------------
+    // Crash Recovery Drafts (30s localStorage autosave)
+    // ---------------------------------------------------------
+    function getRecoveryStorageKey(filePath) {
+      const id = filePath || currentFilePath || currentMarkdownPath || currentProject?.metadata?.title || 'untitled';
+      return 'kerning_recovery_draft_v1::' + String(id).toLowerCase();
+    }
+
+    function saveCrashRecoveryDraft() {
+      try {
+        if (!currentProject) return;
+        const ta = document.getElementById('markdown-raw-input');
+        const markdown = ta ? ta.value : activeMarkdownText;
+        if (!markdown || !markdown.trim()) return;
+        const payload = {
+          savedAt: new Date().toISOString(),
+          filePath: currentFilePath || '',
+          markdownPath: currentMarkdownPath || '',
+          title: currentProject.metadata?.title || 'Untitled Book',
+          markdown
+        };
+        localStorage.setItem(getRecoveryStorageKey(currentFilePath || currentMarkdownPath), JSON.stringify(payload));
+      } catch (e) {
+        // Ignore quota / private mode storage errors
+      }
+    }
+
+    function clearCrashRecoveryDraft(filePath) {
+      try {
+        localStorage.removeItem(getRecoveryStorageKey(filePath));
+        if (currentMarkdownPath) {
+          localStorage.removeItem(getRecoveryStorageKey(currentMarkdownPath));
+        }
+      } catch (e) {}
+    }
+
+    function checkAndOfferCrashRecovery(project) {
+      try {
+        const key = getRecoveryStorageKey(currentFilePath || currentMarkdownPath || project?.metadata?.title);
+        const raw = localStorage.getItem(key);
+        if (!raw) return;
+        const draft = JSON.parse(raw);
+        if (!draft || typeof draft.markdown !== 'string') return;
+        if (draft.markdown.trim() === (activeMarkdownText || '').trim()) {
+          localStorage.removeItem(key);
+          return;
+        }
+        const savedLabel = draft.savedAt ? new Date(draft.savedAt).toLocaleString() : 'earlier session';
+        showToast(`Unsaved recovery draft found (${savedLabel})`, 'Restore Draft', () => {
+          const ta = document.getElementById('markdown-raw-input');
+          activeMarkdownText = draft.markdown;
+          if (ta) {
+            ta.value = draft.markdown;
+            updateMarkdownStats(draft.markdown);
+          }
+          syncMarkdownToProjectLive();
+          isManuscriptContentDirty = true;
+          isMarkdownDirty = true;
+          updateMarkdownSaveBadge();
+          localStorage.removeItem(key);
+          showToast('Recovered unsaved manuscript draft');
+        });
+      } catch (e) {}
+    }
+
+    // ---------------------------------------------------------
+    // Publishing Preflight Check
+    // ---------------------------------------------------------
+    function runEpubPreflight(proj) {
+      const project = proj || getCurrentProjectData();
+      const issues = [];
+      const meta = project.metadata || {};
+      const title = (meta.title || '').trim();
+      const authors = Array.isArray(meta.authors) ? meta.authors.filter(Boolean) : (meta.authors ? [String(meta.authors)] : []);
+      const sections = Array.isArray(project.sections) ? project.sections : [];
+
+      if (!title || title === 'Untitled Book') {
+        issues.push({ severity: 'error', title: 'Book Title Missing', detail: 'Set a real title under Book Information before publishing.' });
+      } else {
+        issues.push({ severity: 'pass', title: 'Book Title Set', detail: `"${title}"` });
+      }
+
+      if (authors.length === 0 || authors[0] === 'Author Name') {
+        issues.push({ severity: 'error', title: 'Author Name Missing', detail: 'Specify at least one author under Book Information.' });
+      } else {
+        issues.push({ severity: 'pass', title: 'Author Metadata Set', detail: authors.join(', ') });
+      }
+
+      if (sections.length === 0) {
+        issues.push({ severity: 'error', title: 'No Manuscript Sections', detail: 'Add at least one chapter or section heading (# Chapter 1).' });
+      } else {
+        const emptySecs = sections.filter(s => s.subType !== 'part_breaker' && (!s.htmlContent || !String(s.htmlContent).replace(/<[^>]*>/g, '').trim()));
+        if (emptySecs.length > 0) {
+          issues.push({
+            severity: 'warning',
+            title: `${emptySecs.length} Empty Section${emptySecs.length > 1 ? 's' : ''}`,
+            detail: emptySecs.slice(0, 4).map(s => s.title || s.id).join(', ')
+          });
+        } else {
+          issues.push({ severity: 'pass', title: `${sections.length} Manuscript Sections Ready`, detail: 'All body sections contain content.' });
+        }
+      }
+
+      if (!meta.coverImage && !meta.coverImagePath) {
+        issues.push({ severity: 'warning', title: 'No eBook Cover Image Attached', detail: 'EPUB stores (Amazon KDP, Apple Books, Kobo) expect a high-res JPG/PNG cover image.' });
+      } else {
+        issues.push({ severity: 'pass', title: 'Cover Image Attached', detail: meta.coverImagePath || 'Embedded data cover image' });
+      }
+
+      if (!meta.language) {
+        issues.push({ severity: 'warning', title: 'Language Code Missing', detail: 'Defaulting to "en". Set an explicit BCP-47 language code (e.g. en, en-US) in Book Details.' });
+      }
+
+      if (!meta.isbn13Ebook && !meta.isbn13Print) {
+        issues.push({ severity: 'warning', title: 'No ISBN-13 Entered', detail: 'Optional for KDP/EPUB drafts, required for retail print distribution.' });
+      }
+
+      const rawMd = activeMarkdownText || '';
+      const footnoteRefs = rawMd.match(/\[\^([^\]]+)\](?!:)/g) || [];
+      const footnoteDefs = rawMd.match(/^\[\^([^\]]+)\]:/gm) || [];
+      if (footnoteRefs.length > footnoteDefs.length) {
+        issues.push({ severity: 'warning', title: 'Unresolved Footnote References', detail: `Found ${footnoteRefs.length} [^id] references vs ${footnoteDefs.length} [^id]: definitions.` });
+      }
+
+      const missingImages = (rawMd.match(/!\[[^\]]*\]\(([^)]+)\)/g) || []).filter(m => !/\((data:|https?:|assets\/)/i.test(m) && !project.assets);
+      if (missingImages.length > 0) {
+        issues.push({ severity: 'warning', title: `${missingImages.length} Local Image Link(s)`, detail: 'Verify referenced image paths exist relative to the project folder when packaging.' });
+      }
+
+      return issues;
+    }
+
+    function openPreflightModal(issuesOverride) {
+      const modal = document.getElementById('preflight-modal');
+      if (!modal) return;
+      const proj = getCurrentProjectData();
+      const issues = Array.isArray(issuesOverride) ? issuesOverride : runEpubPreflight(proj);
+      const errCount = issues.filter(i => i.severity === 'error').length;
+      const warnCount = issues.filter(i => i.severity === 'warning').length;
+      const passCount = issues.filter(i => i.severity === 'pass').length;
+
+      const summaryEl = document.getElementById('preflight-summary');
+      if (summaryEl) {
+        summaryEl.innerHTML = `<strong>${errCount}</strong> error(s), <strong>${warnCount}</strong> warning(s), <strong>${passCount}</strong> check(s) passed.`;
+      }
+      const listEl = document.getElementById('preflight-list');
+      if (listEl) {
+        listEl.innerHTML = issues.map(item => `
+          <div class="preflight-item severity-${item.severity}">
+            <span class="preflight-badge ${item.severity}">${item.severity}</span>
+            <div>
+              <div style="font-weight: 600; color: #f8fafc;">${escapeHtml(item.title)}</div>
+              <div style="color: #94a3b8; font-size: 11px; margin-top: 2px;">${escapeHtml(item.detail || '')}</div>
+            </div>
+          </div>
+        `).join('');
+      }
+      const exportBtn = document.getElementById('preflight-export-btn');
+      if (exportBtn) {
+        exportBtn.textContent = errCount > 0 ? 'Export Anyway (Has Errors)' : 'Export EPUB 3';
+      }
+      if (typeof modal.showModal === 'function') modal.showModal();
+      else modal.setAttribute('open', '');
+    }
+
+    function closePreflightModal() {
+      const modal = document.getElementById('preflight-modal');
+      if (!modal) return;
+      if (typeof modal.close === 'function') modal.close();
+      else modal.removeAttribute('open');
+    }
+
+    function proceedExportFromPreflight() {
+      closePreflightModal();
+      handleExportEpub(true);
+    }
+
+    function handleRemoveCoverImage() {
+      if (!currentProject?.metadata) return;
+      delete currentProject.metadata.coverImage;
+      delete currentProject.metadata.coverImagePath;
+      currentProject._hasCustomEdits = true;
+      isMarkdownDirty = true;
+      updateMarkdownSaveBadge();
+      updateCoverImagePreviewUI();
+      showToast('eBook cover image removed');
     }
 
     function toggleRunningHeaders(enabled) {
@@ -5166,8 +6081,266 @@ Lorem ipsum dolor sit amet, consectetur adipiscing elit. Proin eget tortor risus
       return -1;
     }
 
+    let currentActiveChapterId = null;
+    let suppressScrollSpyUntil = 0;
+    let viewportScrollSpyRaf = null;
+    let markdownScrollSpyRaf = null;
+    let markdownSectionAnchorCache = null;
+
+    function setActiveChapterInList(sectionId, options = {}) {
+      if (!sectionId) return;
+      const { scrollBehavior = 'smooth', expandPart = true, forceScroll = false } = options;
+      const listEl = document.getElementById('chapters-list');
+      if (!listEl) return;
+
+      const items = listEl.querySelectorAll('.chapter-item');
+      let targetItem = null;
+      for (const item of items) {
+        if (item.dataset.id === sectionId) {
+          targetItem = item;
+          break;
+        }
+      }
+      if (!targetItem) return;
+
+      if (sectionId === currentActiveChapterId && !forceScroll && targetItem.classList.contains('active')) {
+        return;
+      }
+
+      currentActiveChapterId = sectionId;
+      items.forEach(item => {
+        item.classList.toggle('active', item === targetItem);
+      });
+
+      if (expandPart && targetItem.classList.contains('is-child')) {
+        const partGroup = targetItem.closest('.part-group');
+        if (partGroup && partGroup.classList.contains('collapsed')) {
+          togglePartGroup(partGroup, partGroup.dataset.partId, false);
+        }
+      }
+
+      if (listEl.scrollHeight > listEl.clientHeight) {
+        const listRect = listEl.getBoundingClientRect();
+        const itemRect = targetItem.getBoundingClientRect();
+        const itemTopInList = (itemRect.top - listRect.top) + listEl.scrollTop;
+        const maxScroll = listEl.scrollHeight - listEl.clientHeight;
+        const desiredTop = Math.max(0, Math.min(maxScroll, itemTopInList - (listEl.clientHeight - itemRect.height) / 2));
+
+        if (Math.abs(desiredTop - listEl.scrollTop) > 2) {
+          if (typeof listEl.scrollTo === 'function') {
+            listEl.scrollTo({ top: desiredTop, behavior: scrollBehavior });
+          } else {
+            listEl.scrollTop = desiredTop;
+          }
+        }
+      }
+    }
+
+    function syncActiveChapterFromViewportScroll(force = false) {
+      if (!force && Date.now() < suppressScrollSpyUntil) return;
+      if (currentViewMode === 'markdown' || currentViewMode === 'kindle') return;
+
+      const viewport = document.getElementById('viewport');
+      const container = document.getElementById('book-content');
+      if (!viewport || !container) return;
+
+      const pages = container.querySelectorAll('.folio-page[data-section-id]');
+      if (!pages || pages.length === 0) return;
+
+      if (viewport.scrollTop <= 8) {
+        setActiveChapterInList(pages[0].dataset.sectionId, { scrollBehavior: 'smooth', expandPart: true });
+        return;
+      }
+
+      if (viewport.scrollHeight > viewport.clientHeight + 8 &&
+          viewport.scrollTop + viewport.clientHeight >= viewport.scrollHeight - 8) {
+        setActiveChapterInList(pages[pages.length - 1].dataset.sectionId, { scrollBehavior: 'smooth', expandPart: true });
+        return;
+      }
+
+      const viewportRect = viewport.getBoundingClientRect();
+      const triggerY = viewportRect.top + Math.min(140, Math.max(48, viewportRect.height * 0.22));
+      let firstVisibleSectionId = null;
+      let activeSectionId = null;
+
+      for (const page of pages) {
+        const r = page.getBoundingClientRect();
+        if (!firstVisibleSectionId && r.bottom > viewportRect.top + 20) {
+          firstVisibleSectionId = page.dataset.sectionId;
+        }
+        if (r.top <= triggerY) {
+          activeSectionId = page.dataset.sectionId;
+        } else if (firstVisibleSectionId && r.top > triggerY + 20) {
+          break;
+        }
+      }
+
+      setActiveChapterInList(activeSectionId || firstVisibleSectionId || pages[0].dataset.sectionId, {
+        scrollBehavior: 'smooth',
+        expandPart: true
+      });
+    }
+
+    function getMarkdownSectionAnchors(ta) {
+      const sections = currentProject?.sections || [];
+      const text = ta?.value || '';
+      if (!ta || sections.length === 0) return [];
+
+      const sectionsSig = sections.map((s, idx) => `${s.id}|${s.title}|${s.subType}|${s.number ?? idx}`).join('||');
+      const textSig = `${text.length}:${text.slice(0, 64)}:${text.slice(-64)}`;
+      const clientWidth = ta.clientWidth || 0;
+
+      if (markdownSectionAnchorCache &&
+          clientWidth > 0 &&
+          markdownSectionAnchorCache.sectionsSig === sectionsSig &&
+          markdownSectionAnchorCache.textSig === textSig &&
+          markdownSectionAnchorCache.clientWidth === clientWidth) {
+        return markdownSectionAnchorCache.anchors;
+      }
+
+      const entries = [];
+      let searchFrom = 0;
+
+      sections.forEach((sec, idx) => {
+        let pos = -1;
+        if (idx === 0 && sec.subType === 'title_page') {
+          pos = findSectionPositionInMarkdown(text, sec);
+          if (pos === -1) pos = 0;
+        } else {
+          const rel = findSectionPositionInMarkdown(text.slice(searchFrom), sec);
+          if (rel !== -1) {
+            pos = searchFrom + rel;
+          } else {
+            pos = findSectionPositionInMarkdown(text, sec);
+          }
+        }
+        if (pos !== -1) {
+          entries.push({ id: sec.id, charPos: pos, top: 0 });
+          searchFrom = Math.max(searchFrom, pos + 1);
+        }
+      });
+
+      entries.sort((a, b) => a.charPos - b.charPos);
+
+      if (entries.length > 0 && clientWidth > 0) {
+        let mirror = null;
+        try {
+          const computed = window.getComputedStyle(ta);
+          mirror = document.createElement('div');
+          const stylesToCopy = [
+            'boxSizing', 'fontFamily', 'fontSize', 'fontWeight', 'fontStyle',
+            'letterSpacing', 'lineHeight', 'textTransform', 'wordSpacing', 'textIndent',
+            'paddingTop', 'paddingRight', 'paddingBottom', 'paddingLeft',
+            'whiteSpace', 'wordBreak', 'wordWrap', 'overflowWrap', 'tabSize'
+          ];
+          stylesToCopy.forEach(prop => {
+            mirror.style[prop] = computed[prop];
+          });
+          mirror.style.position = 'fixed';
+          mirror.style.top = '0px';
+          mirror.style.left = '-99999px';
+          mirror.style.width = clientWidth + 'px';
+          mirror.style.height = 'auto';
+          mirror.style.border = 'none';
+          mirror.style.overflow = 'hidden';
+          mirror.style.visibility = 'hidden';
+
+          const frag = document.createDocumentFragment();
+          const markers = [];
+          let cursor = 0;
+
+          for (const entry of entries) {
+            if (entry.charPos > cursor) {
+              frag.appendChild(document.createTextNode(text.slice(cursor, entry.charPos)));
+            }
+            const marker = document.createElement('span');
+            marker.textContent = '\u200b';
+            frag.appendChild(marker);
+            markers.push(marker);
+            cursor = entry.charPos;
+          }
+
+          mirror.appendChild(frag);
+          document.body.appendChild(mirror);
+          for (let i = 0; i < entries.length; i++) {
+            entries[i].top = markers[i].offsetTop;
+          }
+        } catch (e) {
+          for (const entry of entries) {
+            const linesBefore = text.slice(0, entry.charPos).split('\n').length - 1;
+            entry.top = linesBefore * 23;
+          }
+        } finally {
+          if (mirror && mirror.parentNode) {
+            mirror.parentNode.removeChild(mirror);
+          }
+        }
+      }
+
+      markdownSectionAnchorCache = {
+        sectionsSig,
+        textSig,
+        clientWidth,
+        anchors: entries
+      };
+      return entries;
+    }
+
+    function syncActiveChapterFromMarkdownScroll(ta, force = false) {
+      if (!ta || currentViewMode !== 'markdown') return;
+      if (!force && Date.now() < suppressScrollSpyUntil) return;
+
+      const anchors = getMarkdownSectionAnchors(ta);
+      if (!anchors || anchors.length === 0) return;
+
+      if (ta.scrollTop <= 8) {
+        setActiveChapterInList(anchors[0].id, { scrollBehavior: 'smooth', expandPart: true });
+        return;
+      }
+
+      if (ta.scrollHeight > ta.clientHeight + 8 &&
+          ta.scrollTop + ta.clientHeight >= ta.scrollHeight - 8) {
+        setActiveChapterInList(anchors[anchors.length - 1].id, { scrollBehavior: 'smooth', expandPart: true });
+        return;
+      }
+
+      const triggerY = ta.scrollTop + Math.min(100, Math.max(36, ta.clientHeight * 0.2));
+      let activeAnchor = anchors[0];
+      for (const anchor of anchors) {
+        if (anchor.top <= triggerY) {
+          activeAnchor = anchor;
+        } else {
+          break;
+        }
+      }
+
+      setActiveChapterInList(activeAnchor.id, { scrollBehavior: 'smooth', expandPart: true });
+    }
+
+    function syncActiveChapterFromMarkdownCaret(ta) {
+      if (!ta || currentViewMode !== 'markdown') return;
+      if (Date.now() < suppressScrollSpyUntil) return;
+      if (typeof ta.selectionStart !== 'number') return;
+
+      const anchors = getMarkdownSectionAnchors(ta);
+      if (!anchors || anchors.length === 0) return;
+
+      const caret = ta.selectionStart;
+      let activeAnchor = anchors[0];
+      for (const anchor of anchors) {
+        if (anchor.charPos <= caret) {
+          activeAnchor = anchor;
+        } else {
+          break;
+        }
+      }
+
+      setActiveChapterInList(activeAnchor.id, { scrollBehavior: 'smooth', expandPart: true });
+    }
+
     function jumpToChapter(sectionId) {
       if (!sectionId) return;
+      suppressScrollSpyUntil = Date.now() + (currentViewMode === 'markdown' ? 300 : 750);
       const sections = currentProject?.sections || [];
       const foundIdx = sections.findIndex(s => s.id === sectionId);
 
@@ -5200,17 +6373,7 @@ Lorem ipsum dolor sit amet, consectetur adipiscing elit. Proin eget tortor risus
       }
 
       // Highlight in chapter list
-      document.querySelectorAll('.chapter-item').forEach(item => {
-        const isActive = item.dataset.id === sectionId;
-        item.classList.toggle('active', isActive);
-        if (isActive) {
-          const partGroup = item.closest('.part-group');
-          if (item.classList.contains('is-child') && partGroup && partGroup.classList.contains('collapsed')) {
-            togglePartGroup(partGroup, partGroup.dataset.partId, false);
-          }
-          item.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-        }
-      });
+      setActiveChapterInList(sectionId, { scrollBehavior: 'smooth', expandPart: true, forceScroll: true });
 
       const sec = foundIdx !== -1 ? sections[foundIdx] : sections[0];
       if (sec) {
@@ -5307,9 +6470,11 @@ Lorem ipsum dolor sit amet, consectetur adipiscing elit. Proin eget tortor risus
         return;
       }
       lastChapterListSig = sig;
+      markdownSectionAnchorCache = null;
 
       const prevActive = listEl.querySelector('.chapter-item.active');
       const activeId = prevActive ? prevActive.dataset.id : (sections[0] ? sections[0].id : null);
+      currentActiveChapterId = activeId;
 
       listEl.innerHTML = '';
 
@@ -5343,8 +6508,21 @@ Lorem ipsum dolor sit amet, consectetur adipiscing elit. Proin eget tortor risus
           typeBadge.style.color = '#fef08a';
         }
 
+        const actionsWrap = document.createElement('span');
+        actionsWrap.className = 'chapter-item-actions';
+        const gearBtn = document.createElement('button');
+        gearBtn.type = 'button';
+        gearBtn.className = 'chapter-settings-btn' + (hasSectionOverride(sec) ? ' has-override' : '');
+        gearBtn.title = 'Section Role, Page Break & Header Overrides';
+        gearBtn.innerHTML = '<span class="material-symbols-outlined" style="font-size: 14px;">tune</span>';
+        gearBtn.addEventListener('click', (ev) => {
+          ev.stopPropagation();
+          openSectionSettingsModal(sec.id);
+        });
+        actionsWrap.appendChild(typeBadge);
+        actionsWrap.appendChild(gearBtn);
         item.appendChild(titleSpan);
-        item.appendChild(typeBadge);
+        item.appendChild(actionsWrap);
         return item;
       }
 
@@ -5422,8 +6600,21 @@ Lorem ipsum dolor sit amet, consectetur adipiscing elit. Proin eget tortor risus
           typeBadge.style.background = '#854d0e';
           typeBadge.style.color = '#fef08a';
 
+          const partActionsWrap = document.createElement('span');
+          partActionsWrap.className = 'chapter-item-actions';
+          const partGearBtn = document.createElement('button');
+          partGearBtn.type = 'button';
+          partGearBtn.className = 'chapter-settings-btn' + (hasSectionOverride(partSec) ? ' has-override' : '');
+          partGearBtn.title = 'Section Role, Page Break & Header Overrides';
+          partGearBtn.innerHTML = '<span class="material-symbols-outlined" style="font-size: 14px;">tune</span>';
+          partGearBtn.addEventListener('click', (ev) => {
+            ev.stopPropagation();
+            openSectionSettingsModal(partSec.id);
+          });
+          partActionsWrap.appendChild(typeBadge);
+          partActionsWrap.appendChild(partGearBtn);
           partItem.appendChild(leftCol);
-          partItem.appendChild(typeBadge);
+          partItem.appendChild(partActionsWrap);
           partGroupEl.appendChild(partItem);
 
           if (group.children.length > 0) {
@@ -5494,6 +6685,7 @@ Lorem ipsum dolor sit amet, consectetur adipiscing elit. Proin eget tortor risus
 
       const pageEl = document.createElement('section');
       pageEl.id = isFirstPage ? `page-${section.id}` : `page-${section.id}-p${subIndex + 1}`;
+      pageEl.dataset.sectionId = section.id;
       pageEl.className = `folio-page folio-section-${section.subType || 'chapter'} folio-section-type-${section.type || 'body'} ${isFirstPage ? 'folio-first-section-page ' : ''}${isLeft ? 'folio-left-page pagedjs_left_page' : 'folio-right-page pagedjs_right_page'}`;
       if (isFirstPage && dropCapEnabled && !isPartBanner && !isTocPage && (section.dropCap ?? (section.type === 'body'))) {
         pageEl.classList.add('has-drop-cap');
@@ -5537,7 +6729,7 @@ Lorem ipsum dolor sit amet, consectetur adipiscing elit. Proin eget tortor risus
       headerEl.style.fontSize = currentHeaderFontSize;
       
       let headerText = '';
-      const isHeaderSuppressed = isTitlePage || isPartBanner || isTocPage || section.subType === 'copyright' || (isFirstPage && section.type === 'body') || !runningHeadersEnabled;
+      const isHeaderSuppressed = Boolean(section.suppressRunningHeaders) || isTitlePage || isPartBanner || isTocPage || section.subType === 'copyright' || (isFirstPage && section.type === 'body') || !runningHeadersEnabled;
       if (!isHeaderSuppressed) {
         if (isLeft) {
           const authorText = Array.isArray(project.metadata?.authors) ? project.metadata.authors.join(', ') : (project.metadata?.authors || '');
@@ -5605,7 +6797,7 @@ Lorem ipsum dolor sit amet, consectetur adipiscing elit. Proin eget tortor risus
       footerEl.style.minHeight = currentBottomMargin;
 
       footerEl.innerHTML = '';
-      if (!isTitlePage && !isPartBanner && pageNumStr) {
+      if (!isTitlePage && !isPartBanner && !section.suppressRunningHeaders && pageNumStr) {
         const inner = document.createElement('div');
         inner.className = 'folio-footer-inner';
         if (footerPageNumberRule) {
@@ -5665,10 +6857,13 @@ Lorem ipsum dolor sit amet, consectetur adipiscing elit. Proin eget tortor risus
       div.innerHTML = htmlString;
 
       const blocks = [];
-      function collect(node) {
+      function collect(node, inheritNoIndent = false) {
         const children = Array.from(node.children);
         if (children.length === 0) {
           if (node.tagName && node !== div) {
+            if (inheritNoIndent && node.tagName === 'P') {
+              node.classList.add('no-indent');
+            }
             blocks.push(node);
           }
           return;
@@ -5680,13 +6875,16 @@ Lorem ipsum dolor sit amet, consectetur adipiscing elit. Proin eget tortor risus
               !child.classList.contains('vpos-block') &&
               !child.classList.contains('align-block') &&
               !child.classList.contains('page-break')) {
-            collect(child);
+            collect(child, inheritNoIndent || child.classList.contains('no-indent-block'));
           } else {
+            if (inheritNoIndent && child.tagName === 'P') {
+              child.classList.add('no-indent');
+            }
             blocks.push(child);
           }
         }
       }
-      collect(div);
+      collect(div, false);
 
       if (blocks.length === 0 && htmlString.trim()) {
         const p = document.createElement('p');
@@ -5733,6 +6931,7 @@ Lorem ipsum dolor sit amet, consectetur adipiscing elit. Proin eget tortor risus
         let pIndex = 1;
         let rIndex = 1;
         let aIndex = 1;
+        let arabicStarted = false;
         let totalPagesCount = 0;
         const startMap = {};
 
@@ -5741,6 +6940,26 @@ Lorem ipsum dolor sit amet, consectetur adipiscing elit. Proin eget tortor risus
           const isPartBanner = section.subType === 'part_banner';
           const isTocPage = section.subType === 'table_of_contents';
           const isFrontmatter = section.type === 'frontmatter';
+          if (section.startArabicNumbering) {
+            arabicStarted = true;
+            aIndex = 1;
+          } else if (!isFrontmatter) {
+            arabicStarted = true;
+          }
+          const useRoman = isFrontmatter && !arabicStarted;
+
+          // Honor Right-Hand (Recto) Page Openings by inserting an intentional blank verso page when landing on an even page
+          if (section.pageBreakBefore === 'right' && pIndex > 1 && (pIndex % 2 === 0)) {
+            if (buildDom) {
+              const blankVerso = createBlankPage(dim, true, 'Intentional Blank Verso');
+              blankVerso.classList.add('folio-intentional-blank');
+              pagesList.push(blankVerso);
+            }
+            if (useRoman) rIndex++;
+            else aIndex++;
+            pIndex++;
+            totalPagesCount++;
+          }
 
           let headerHtml = '';
           if (isTitlePage) {
@@ -5776,7 +6995,7 @@ Lorem ipsum dolor sit amet, consectetur adipiscing elit. Proin eget tortor risus
           // Title page and Part Banner are atomic single-page designs (unless explicit [pagebreak] is used)
           if ((isTitlePage || (isPartBanner && rawContent.includes('part-banner-container'))) && !rawContent.includes('page-break')) {
             const isLeftPage = (pIndex % 2 === 0);
-            const pageNumStr = isFrontmatter ? toRoman(rIndex++) : String(aIndex++);
+            const pageNumStr = useRoman ? toRoman(rIndex++) : String(aIndex++);
             startMap[section.id] = pageNumStr;
             if (buildDom) {
               const { pageEl, bodyEl } = createPageShell(project, dim, section, pIndex, isLeftPage, pageNumStr, true, 0);
@@ -5803,7 +7022,7 @@ Lorem ipsum dolor sit amet, consectetur adipiscing elit. Proin eget tortor risus
             for (let subIdx = 0; subIdx < cachedBodyHtmls.length; subIdx++) {
               const isFirst = (subIdx === 0);
               const isLeftPage = (pIndex % 2 === 0);
-              const pageNumStr = isFrontmatter ? toRoman(rIndex++) : String(aIndex++);
+              const pageNumStr = useRoman ? toRoman(rIndex++) : String(aIndex++);
               if (isFirst) {
                 startMap[section.id] = pageNumStr;
               }
@@ -5828,7 +7047,7 @@ Lorem ipsum dolor sit amet, consectetur adipiscing elit. Proin eget tortor risus
 
           while (blocks.length > 0 || isFirstPage) {
             const isLeftPage = (pIndex % 2 === 0);
-            const pageNumStr = isFrontmatter ? toRoman(rIndex++) : String(aIndex++);
+            const pageNumStr = useRoman ? toRoman(rIndex++) : String(aIndex++);
             if (isFirstPage) {
               startMap[section.id] = pageNumStr;
             }
@@ -5867,52 +7086,190 @@ Lorem ipsum dolor sit amet, consectetur adipiscing elit. Proin eget tortor risus
               } else {
                 bodyEl.removeChild(nextBlock);
 
-                // If page already has content, roll over to the next page
                 const existingContent = Array.from(bodyEl.children).filter(c => !c.classList.contains('section-header'));
-                if (existingContent.length > 0) {
-                  break; // Move block to next page
-                }
-
-                // If this is an empty page and a single block exceeds the entire page height:
                 let splitSuccess = false;
-                if (nextBlock.tagName === 'P' && !nextBlock.classList.contains('paragraph-spacer')) {
-                  const words = nextBlock.innerText.trim().split(/\s+/);
-                  if (words.length > 20) {
-                    const originalHtml = nextBlock.innerHTML;
-                    const probe = nextBlock.cloneNode(false);
-                    let low = 10, high = words.length - 10, best = 0;
-                    while (low <= high) {
-                      const mid = Math.floor((low + high) / 2);
-                      probe.innerHTML = splitParagraphHtmlAtWord(originalHtml, mid).headHtml;
-                      bodyEl.appendChild(probe);
-                      if (bodyEl.scrollHeight <= maxBodyHeight) {
-                        best = mid;
-                        low = mid + 1;
-                      } else {
-                        high = mid - 1;
+
+                // 1. Split UL / OL lists across pages (including .toc-list) before bailing out on non-empty pages
+                if (nextBlock.tagName === 'UL' || nextBlock.tagName === 'OL') {
+                  const listItems = Array.from(nextBlock.children);
+                  if (listItems.length > 1) {
+                    const itemHtmls = listItems.map(li => li.outerHTML);
+                    const probeList = nextBlock.cloneNode(false);
+                    let best = 0;
+                    try {
+                      bodyEl.appendChild(probeList);
+                      let low = 1;
+                      let high = listItems.length - 1;
+                      while (low <= high) {
+                        const mid = Math.floor((low + high) / 2);
+                        probeList.innerHTML = itemHtmls.slice(0, mid).join('');
+                        if (bodyEl.scrollHeight <= maxBodyHeight) {
+                          best = mid;
+                          low = mid + 1;
+                        } else {
+                          high = mid - 1;
+                        }
                       }
-                      bodyEl.removeChild(probe);
+                    } finally {
+                      if (probeList.parentNode === bodyEl) {
+                        bodyEl.removeChild(probeList);
+                      }
                     }
 
-                    if (best >= 10) {
-                      const splitRes = splitParagraphHtmlAtWord(originalHtml, best);
-                      const headP = document.createElement('p');
-                      headP.className = nextBlock.className;
-                      headP.innerHTML = splitRes.headHtml;
-                      bodyEl.appendChild(headP);
+                    // Never leave a Part title orphaned at the bottom of a TOC page
+                    if (nextBlock.classList.contains('toc-list') && best > 1 && listItems[best - 1].classList.contains('toc-entry-part')) {
+                      best--;
+                    }
 
-                      const tailP = document.createElement('p');
-                      tailP.className = (nextBlock.className ? nextBlock.className + ' ' : '') + 'paragraph-continuation';
-                      tailP.style.setProperty('text-indent', '0', 'important');
-                      tailP.innerHTML = splitRes.tailHtml;
-                      blocks[0] = tailP;
+                    if (best > 0) {
+                      const headList = nextBlock.cloneNode(false);
+                      const tailList = nextBlock.cloneNode(false);
+                      if (nextBlock.tagName === 'OL') {
+                        const startVal = parseInt(nextBlock.getAttribute('start') || '1', 10) || 1;
+                        tailList.setAttribute('start', String(startVal + best));
+                      }
+                      for (let idx = 0; idx < listItems.length; idx++) {
+                        if (idx < best) {
+                          headList.appendChild(listItems[idx]);
+                        } else {
+                          tailList.appendChild(listItems[idx]);
+                        }
+                      }
+                      bodyEl.appendChild(headList);
+                      blocks[0] = tailList;
                       splitSuccess = true;
+                      break;
+                    } else if (existingContent.length === 0) {
+                      const headList = nextBlock.cloneNode(false);
+                      const tailList = nextBlock.cloneNode(false);
+                      if (nextBlock.tagName === 'OL') {
+                        const startVal = parseInt(nextBlock.getAttribute('start') || '1', 10) || 1;
+                        tailList.setAttribute('start', String(startVal + 1));
+                      }
+                      headList.appendChild(listItems[0]);
+                      for (let idx = 1; idx < listItems.length; idx++) {
+                        tailList.appendChild(listItems[idx]);
+                      }
+                      bodyEl.appendChild(headList);
+                      blocks[0] = tailList;
+                      splitSuccess = true;
+                      break;
+                    } else {
                       break;
                     }
                   }
                 }
 
+                // 2. Split paragraphs across page boundaries (both empty and partially filled pages)
+                if (!splitSuccess && nextBlock.tagName === 'P' && !nextBlock.classList.contains('paragraph-spacer')) {
+                  const remainingSpace = maxBodyHeight - bodyEl.scrollHeight;
+                  const originalHtml = nextBlock.innerHTML;
+
+                  // Sub-case 1: <br>-separated lines (e.g., Prologue logs, verse, letters)
+                  if (/<br\s*\/?>/i.test(originalHtml) && (existingContent.length === 0 || remainingSpace >= 36)) {
+                    const brSplitter = splitParagraphHtmlByBrLines(originalHtml);
+                    if (brSplitter.lineCount >= 2) {
+                      const probe = nextBlock.cloneNode(false);
+                      let bestLine = 0;
+                      try {
+                        bodyEl.appendChild(probe);
+                        let low = 1;
+                        let high = brSplitter.lineCount - 1;
+                        while (low <= high) {
+                          const mid = Math.floor((low + high) / 2);
+                          probe.innerHTML = brSplitter.splitAtLine(mid).headHtml;
+                          if (bodyEl.scrollHeight <= maxBodyHeight) {
+                            bestLine = mid;
+                            low = mid + 1;
+                          } else {
+                            high = mid - 1;
+                          }
+                        }
+                      } finally {
+                        if (probe.parentNode === bodyEl) {
+                          bodyEl.removeChild(probe);
+                        }
+                      }
+
+                      if (existingContent.length > 0 && brSplitter.lineCount >= 4 && (brSplitter.lineCount - bestLine) === 1 && bestLine > 2) {
+                        bestLine--;
+                      }
+
+                      const minAcceptedLines = existingContent.length > 0 ? 2 : 1;
+                      if (bestLine >= minAcceptedLines) {
+                        const splitRes = brSplitter.splitAtLine(bestLine);
+                        const headP = document.createElement('p');
+                        headP.className = nextBlock.className;
+                        headP.innerHTML = splitRes.headHtml;
+                        bodyEl.appendChild(headP);
+
+                        const tailP = document.createElement('p');
+                        tailP.className = (nextBlock.className ? nextBlock.className + ' ' : '') + 'paragraph-continuation';
+                        tailP.style.setProperty('text-indent', '0', 'important');
+                        tailP.innerHTML = splitRes.tailHtml;
+                        blocks[0] = tailP;
+                        splitSuccess = true;
+                        break;
+                      }
+                    }
+                  }
+
+                  // Sub-case 2: Prose word-level split
+                  if (!splitSuccess && (existingContent.length === 0 || remainingSpace >= 36)) {
+                    const words = nextBlock.innerText.trim().split(/\s+/).filter(Boolean);
+                    const minWordsRequired = existingContent.length > 0 ? 16 : 3;
+                    if (words.length >= minWordsRequired) {
+                      const probe = nextBlock.cloneNode(false);
+                      let best = 0;
+                      let headLineOk = existingContent.length === 0;
+                      try {
+                        bodyEl.appendChild(probe);
+                        let low = existingContent.length > 0 ? 6 : 1;
+                        let high = existingContent.length > 0 ? words.length - 6 : words.length - 1;
+                        while (low <= high) {
+                          const mid = Math.floor((low + high) / 2);
+                          probe.innerHTML = splitParagraphHtmlAtWord(originalHtml, mid).headHtml;
+                          if (bodyEl.scrollHeight <= maxBodyHeight) {
+                            best = mid;
+                            low = mid + 1;
+                          } else {
+                            high = mid - 1;
+                          }
+                        }
+                        if (best > 0 && existingContent.length > 0) {
+                          probe.innerHTML = splitParagraphHtmlAtWord(originalHtml, best).headHtml;
+                          const lh = parseFloat(window.getComputedStyle(probe).lineHeight) || 18;
+                          headLineOk = probe.offsetHeight >= lh * 1.65;
+                        }
+                      } finally {
+                        if (probe.parentNode === bodyEl) {
+                          bodyEl.removeChild(probe);
+                        }
+                      }
+
+                      if (best > 0 && headLineOk) {
+                        const splitRes = splitParagraphHtmlAtWord(originalHtml, best);
+                        const headP = document.createElement('p');
+                        headP.className = nextBlock.className;
+                        headP.innerHTML = splitRes.headHtml;
+                        bodyEl.appendChild(headP);
+
+                        const tailP = document.createElement('p');
+                        tailP.className = (nextBlock.className ? nextBlock.className + ' ' : '') + 'paragraph-continuation';
+                        tailP.style.setProperty('text-indent', '0', 'important');
+                        tailP.innerHTML = splitRes.tailHtml;
+                        blocks[0] = tailP;
+                        splitSuccess = true;
+                        break;
+                      }
+                    }
+                  }
+                }
+
                 if (!splitSuccess) {
+                  if (existingContent.length > 0) {
+                    break; // Move block to next page
+                  }
                   bodyEl.appendChild(nextBlock);
                   blocks.shift();
                 }
@@ -5968,22 +7325,17 @@ Lorem ipsum dolor sit amet, consectetur adipiscing elit. Proin eget tortor risus
         renderSections.splice(insertIdx, 0, tocSec);
       }
 
-      // Initial measurement pass (skip DOM construction in pass1 if tocSec will run pass2, or if countOnly is true)
-      const pass1 = paginateSectionList(renderSections, !tocSec && !countOnly);
-      let pages = [];
-      let finalPageCount = pass1.pageCount;
-
-      // If dynamic TOC is active, populate real page numbers and re-paginate (all non-TOC sections hit sectionPageCache in O(1))
-      if (tocSec) {
+      // Helper to build Table of Contents HTML for a given page-number startMap
+      function buildTocHtml(tocSecObj, sectionsList, startMapObj) {
         const tocEntries = [];
-        for (const sec of renderSections) {
+        for (const sec of sectionsList) {
           if (sec.id === 'sec-dynamic-toc') continue;
-          if (sec.showInToc === false) continue;
+          if (sec.showInToc === false || sec.excludeFromToc === true) continue;
           if (sec.subType === 'title_page' || sec.subType === 'copyright') continue;
           if (sec.subType === 'part_banner' && !tocIncludePartBreakers) continue;
 
           const isPart = sec.subType === 'part_banner';
-          const pNum = pass1.startMap[sec.id] || '';
+          const pNum = startMapObj[sec.id] || '';
           tocEntries.push(`
             <li class="toc-entry ${isPart ? 'toc-entry-part' : ''}" onclick="jumpToChapter('${sec.id}')" title="Jump to ${sec.title}">
               <span class="toc-name">${sec.title}</span>
@@ -5993,18 +7345,40 @@ Lorem ipsum dolor sit amet, consectetur adipiscing elit. Proin eget tortor risus
           `);
         }
 
-        tocSec.htmlContent = `
+        return `
           <div class="toc-container">
-            <h1 class="toc-title">${tocSec.title}</h1>
+            <h1 class="toc-title">${tocSecObj.title}</h1>
             <ul class="toc-list">
               ${tocEntries.join('\n')}
             </ul>
           </div>
         `;
+      }
+
+      // Initial measurement pass (skip DOM construction in pass1 if tocSec will run pass2, or if countOnly is true)
+      const pass1 = paginateSectionList(renderSections, !tocSec && !countOnly);
+      let pages = [];
+      let finalPageCount = pass1.pageCount;
+      let finalStartMap = pass1.startMap;
+
+      // If dynamic TOC is active, populate real page numbers and re-paginate (all non-TOC sections hit sectionPageCache in O(1))
+      if (tocSec) {
+        tocSec.htmlContent = buildTocHtml(tocSec, renderSections, pass1.startMap);
 
         const pass2 = paginateSectionList(renderSections, !countOnly);
         pages = pass2.pagesList;
         finalPageCount = pass2.pageCount;
+        finalStartMap = pass2.startMap;
+
+        // If multi-page TOC shifted subsequent frontmatter sections (e.g. Prologue), stabilize numbers in pass3
+        const tocNumbersShifted = Object.keys(pass2.startMap).some(id => pass2.startMap[id] !== pass1.startMap[id]);
+        if (tocNumbersShifted) {
+          tocSec.htmlContent = buildTocHtml(tocSec, renderSections, pass2.startMap);
+          const pass3 = paginateSectionList(renderSections, !countOnly);
+          pages = pass3.pagesList;
+          finalPageCount = pass3.pageCount;
+          finalStartMap = pass3.startMap;
+        }
       } else {
         pages = pass1.pagesList;
       }
@@ -6012,7 +7386,7 @@ Lorem ipsum dolor sit amet, consectetur adipiscing elit. Proin eget tortor risus
       if (measureHost) {
         measureHost.remove();
       }
-      return { pages, pageCount: finalPageCount, totalWords, startMap: pass1.startMap };
+      return { pages, pageCount: finalPageCount, totalWords, startMap: finalStartMap };
     }
 
     function renderKindleView(container, project) {
@@ -6277,7 +7651,12 @@ Lorem ipsum dolor sit amet, consectetur adipiscing elit. Proin eget tortor risus
         };
 
         restoreScroll();
-        requestAnimationFrame(restoreScroll);
+        requestAnimationFrame(() => {
+          restoreScroll();
+          if (Date.now() >= suppressScrollSpyUntil) {
+            syncActiveChapterFromViewportScroll(true);
+          }
+        });
       }
     }
 
@@ -6414,20 +7793,54 @@ language: "${meta.language || 'en-US'}"
       statEl.innerText = `${lines.toLocaleString()} lines • ${words.toLocaleString()} words • ${pCount} ${pCount === 1 ? 'page' : 'pages'} • ${sectionCount} sections`;
     }
 
-    function syncMarkdownToProjectLive() {
+    function syncMarkdownToProjectLive(options = {}) {
+      const skipPagination = Boolean(options.skipPagination);
       const ta = document.getElementById('markdown-raw-input');
       const text = ta ? ta.value : activeMarkdownText;
       if (!text || !text.trim()) return;
 
       activeMarkdownText = text;
+      const prevSectionsByKey = new Map(
+        (currentProject?.sections || []).map(s => [`${s.subType || ''}:${s.title || ''}`, s])
+      );
+      const prevSectionsByBareTitle = new Map(
+        (currentProject?.sections || []).map(s => [s.title || '', s])
+      );
       const filename = (currentProject?.metadata?.title || 'manuscript') + '.md';
       const parsed = parseMarkdownToBookProject(text, filename);
       if (parsed && Array.isArray(parsed.sections) && parsed.sections.length > 0) {
+        parsed.sections = parsed.sections.map(sec => {
+          const prev = prevSectionsByKey.get(`${sec.subType || ''}:${sec.title || ''}`) || prevSectionsByBareTitle.get(sec.title || '');
+          if (!prev) return sec;
+          return {
+            ...sec,
+            ...(prev._subTypeOverridden ? { subType: prev.subType, type: prev.type, _subTypeOverridden: true } : {}),
+            showInToc: prev.showInToc ?? sec.showInToc,
+            showTitleInPrint: prev.showTitleInPrint ?? sec.showTitleInPrint,
+            dropCap: prev.dropCap ?? sec.dropCap,
+            pageBreakBefore: prev.pageBreakBefore ?? sec.pageBreakBefore,
+            ...(prev.suppressRunningHeaders ? { suppressRunningHeaders: true } : {}),
+            ...(prev.excludeFromToc ? { excludeFromToc: true } : {}),
+            ...(prev.startArabicNumbering ? { startArabicNumbering: true } : {})
+          };
+        });
+        if (currentProject?.sectionOverrides) {
+          parsed.sectionOverrides = currentProject.sectionOverrides;
+        }
         parsed.theme = currentProject?.theme || parsed.theme;
         parsed.assets = currentProject?.assets || parsed.assets;
         parsed.manuscript = currentProject?.manuscript || parsed.manuscript;
+        if (currentProject?.metadata) {
+          parsed.metadata = {
+            ...currentProject.metadata,
+            ...parsed.metadata,
+            coverImage: currentProject.metadata.coverImage ?? parsed.metadata?.coverImage,
+            coverImagePath: currentProject.metadata.coverImagePath ?? parsed.metadata?.coverImagePath
+          };
+        }
         parsed._hasCustomEdits = true;
         currentProject = parsed;
+        markdownSectionAnchorCache = null;
         renderChapterList(currentProject);
         if (currentProject.metadata?.title) {
           document.title = `${currentProject.metadata.title} — Kerning — The Easy Book Formatter`;
@@ -6446,10 +7859,16 @@ language: "${meta.language || 'en-US'}"
           }
         }
 
-        const { pageCount, totalWords } = computeBookPages(currentProject, { countOnly: currentViewMode === 'markdown' });
-        currentCalculatedPages = pageCount;
-        updateCanvasBadges(pageCount, totalWords);
-        updateMarkdownStats(text, pageCount);
+        if (skipPagination) {
+          const fastWords = countWordsInText(text);
+          updateCanvasBadges(currentCalculatedPages, fastWords);
+          updateMarkdownStats(text, currentCalculatedPages);
+        } else {
+          const { pageCount, totalWords } = computeBookPages(currentProject, { countOnly: currentViewMode === 'markdown' });
+          currentCalculatedPages = pageCount;
+          updateCanvasBadges(pageCount, totalWords);
+          updateMarkdownStats(text, pageCount);
+        }
       }
     }
 
@@ -6609,6 +8028,7 @@ language: "${meta.language || 'en-US'}"
       }
 
       const textarea = document.getElementById('markdown-raw-input');
+      markdownSectionAnchorCache = null;
       if (textarea) {
         textarea.value = activeMarkdownText;
         updateMarkdownStats(activeMarkdownText, currentCalculatedPages);
@@ -6628,27 +8048,55 @@ language: "${meta.language || 'en-US'}"
           textarea.addEventListener(evt, trackState, { passive: true });
         });
 
+        ['wheel', 'pointerdown', 'touchstart'].forEach(evt => {
+          textarea.addEventListener(evt, () => {
+            suppressScrollSpyUntil = 0;
+          }, { passive: true });
+        });
+
+        textarea.addEventListener('scroll', () => {
+          if (markdownScrollSpyRaf) cancelAnimationFrame(markdownScrollSpyRaf);
+          markdownScrollSpyRaf = requestAnimationFrame(() => {
+            markdownScrollSpyRaf = null;
+            syncActiveChapterFromMarkdownScroll(textarea, false);
+          });
+        }, { passive: true });
+
+        textarea.addEventListener('click', () => {
+          syncActiveChapterFromMarkdownCaret(textarea);
+        }, { passive: true });
+
+        textarea.addEventListener('keyup', (e) => {
+          if (e.key === 'Shift' || e.key === 'Control' || e.key === 'Alt' || e.key === 'Meta') return;
+          syncActiveChapterFromMarkdownCaret(textarea);
+        }, { passive: true });
+
         if (lastMarkdownScrollTop > 0) {
           textarea.scrollTop = lastMarkdownScrollTop;
         }
+        requestAnimationFrame(() => {
+          syncActiveChapterFromMarkdownScroll(textarea, true);
+        });
 
         textarea.addEventListener('input', () => {
           activeMarkdownText = textarea.value;
+          markdownSectionAnchorCache = null;
           isManuscriptContentDirty = true;
           if (!isMarkdownDirty) {
             isMarkdownDirty = true;
             updateMarkdownSaveBadge();
           }
 
-          // Debounce regex stats, search highlighting, and live sync to avoid per-keystroke main-thread lag
+          // Immediate lightweight status stats while typing; debounce section re-parse without blocking DOM pagination
+          updateMarkdownStats(activeMarkdownText, currentCalculatedPages);
           if (liveSyncDebounceTimer) clearTimeout(liveSyncDebounceTimer);
           liveSyncDebounceTimer = setTimeout(() => {
             liveSyncDebounceTimer = null;
             if (typeof runSearch === 'function') {
               runSearch(false);
             }
-            syncMarkdownToProjectLive();
-          }, 180);
+            syncMarkdownToProjectLive({ skipPagination: true });
+          }, 450);
         });
 
         textarea.addEventListener('blur', () => {
@@ -6938,6 +8386,7 @@ language: "${meta.language || 'en-US'}"
             isManuscriptContentDirty = false;
             updateMarkdownSaveBadge();
             updateLinkedManuscriptUI();
+            clearCrashRecoveryDraft();
             showToast('Markdown saved in place: ' + fileName, 'Reveal in Folder', () => {
               window.folioforgeNative.revealInFolder(res.filePath);
             });
@@ -7357,9 +8806,9 @@ language: "${meta.language || 'en-US'}"
           --body-hyphens: ${currentHyphenation ? 'auto' : 'none'};
         }
         @page {
-          size: ${dim.width} ${dim.height};
-          marks: crop;
-          bleed: 0.125in;
+          size: ${printBleedEnabled ? `${(parseFloat(dim.width) + 0.125).toFixed(3)}in ${(parseFloat(dim.height) + 0.25).toFixed(3)}in` : `${dim.width} ${dim.height}`};
+          marks: ${printBleedEnabled ? 'crop' : 'none'};
+          bleed: ${printBleedEnabled ? '0.125in' : '0in'};
           margin-top: ${currentTopMargin};
           margin-bottom: ${currentBottomMargin};
           @bottom-center {
@@ -7502,6 +8951,7 @@ language: "${meta.language || 'en-US'}"
         const authors = Array.isArray(project.metadata?.authors) ? project.metadata.authors.join(', ') : (project.metadata?.authors || '');
         authorInput.value = authors;
       }
+      syncExtraMetadataInputs(project.metadata || {});
 
       // Sync settings from project theme if defined
       if (project.theme?.trim?.preset) {
@@ -7509,6 +8959,9 @@ language: "${meta.language || 'en-US'}"
         const sel = document.getElementById('preset-select');
         if (sel) sel.value = currentPreset;
       }
+      printBleedEnabled = Boolean(project.theme?.trim?.bleed && parseFloat(String(project.theme.trim.bleed)) > 0);
+      const bleedChk = document.getElementById('print-bleed-check');
+      if (bleedChk) bleedChk.checked = printBleedEnabled;
       if (project.theme?.margins?.inner) {
         currentGutter = project.theme.margins.inner;
       }
@@ -7692,6 +9145,11 @@ language: "${meta.language || 'en-US'}"
         updateProjectBar();
       }
       updateLinkedManuscriptUI();
+      updateCoverImagePreviewUI();
+      if (!project._recoveryChecked) {
+        project._recoveryChecked = true;
+        checkAndOfferCrashRecovery(project);
+      }
 
       // Always verify that the linked local .md file on disk is freshly loaded
       const resolvedMd = getResolvedMarkdownPath();
@@ -7727,6 +9185,29 @@ language: "${meta.language || 'en-US'}"
       if (authorInput && authorInput.value.trim()) {
         currentProject.metadata.authors = [authorInput.value.trim()];
       }
+      const readOptMeta = (key, id) => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        const val = el.value.trim();
+        if (val) currentProject.metadata[key] = val;
+        else delete currentProject.metadata[key];
+      };
+      readOptMeta('subtitle', 'meta-subtitle-input');
+      readOptMeta('publisher', 'meta-publisher-input');
+      readOptMeta('language', 'meta-language-input');
+      readOptMeta('isbn13Print', 'meta-isbn-print-input');
+      readOptMeta('isbn13Ebook', 'meta-isbn-ebook-input');
+      readOptMeta('seriesName', 'meta-series-input');
+      readOptMeta('edition', 'meta-edition-input');
+      readOptMeta('publicationDate', 'meta-pubdate-input');
+      readOptMeta('rights', 'meta-rights-input');
+      readOptMeta('description', 'meta-description-input');
+      const volEl = document.getElementById('meta-series-vol-input');
+      if (volEl) {
+        const volNum = parseInt(volEl.value.trim(), 10);
+        if (Number.isFinite(volNum) && volNum > 0) currentProject.metadata.seriesVolume = volNum;
+        else delete currentProject.metadata.seriesVolume;
+      }
 
       currentProject.theme = currentProject.theme || {};
       currentProject.theme.trim = currentProject.theme.trim || {};
@@ -7734,6 +9215,7 @@ language: "${meta.language || 'en-US'}"
       const dim = TRIM_DIMS[currentPreset] || TRIM_DIMS['us_trade_6x9'];
       currentProject.theme.trim.width = dim.width;
       currentProject.theme.trim.height = dim.height;
+      currentProject.theme.trim.bleed = printBleedEnabled ? '0.125in' : '0in';
 
       currentProject.theme.margins = currentProject.theme.margins || {};
       currentProject.theme.margins.inner = currentGutter;
@@ -7929,8 +9411,8 @@ language: "${meta.language || 'en-US'}"
         currentMatchIndex = -1;
       } else {
         if (countBadge) {
-          countBadge.style.color = 'var(--accent-cyan-light, #67e8f9)';
-          countBadge.style.background = 'var(--accent-cyan-badge, #164e63)';
+          countBadge.style.color = 'var(--accent-cyan-light, #cbd5e1)';
+          countBadge.style.background = 'var(--accent-cyan-badge, #333c4d)';
         }
 
         if (currentMatchIndex < 0 || currentMatchIndex >= searchMatches.length) {
@@ -8232,7 +9714,7 @@ language: "${meta.language || 'en-US'}"
         const pathJson = JSON.stringify(item.path);
         return `
           <div class="splash-recent-item" role="button" tabindex="0" onclick='handleOpenRecentProject(${pathJson})' onkeydown='if(event.key==="Enter")handleOpenRecentProject(${pathJson})'>
-            <span class="material-symbols-outlined" style="font-size: 20px; color: var(--accent-cyan, #06b6d4); flex-shrink: 0;">menu_book</span>
+            <span class="material-symbols-outlined" style="font-size: 20px; color: var(--accent-cyan-light, #cbd5e1); flex-shrink: 0;">menu_book</span>
             <div style="flex: 1; min-width: 0;">
               <div class="recent-title">${safeTitle}</div>
               <div class="recent-path" title="${safePath}">${safePath}</div>
@@ -8362,6 +9844,7 @@ language: "${meta.language || 'en-US'}"
         }
       }
 
+      clearCrashRecoveryDraft();
       collapseSplashNewProject();
       const titleInput = document.getElementById('splash-new-title');
       if (titleInput) titleInput.value = '';
@@ -8480,6 +9963,7 @@ language: "${meta.language || 'en-US'}"
             isMarkdownDirty = false;
             isManuscriptContentDirty = false;
             updateMarkdownSaveBadge();
+            clearCrashRecoveryDraft();
             addRecentProject(res.filePath, proj.metadata?.title || 'Project');
             updateProjectBar();
             updateLinkedManuscriptUI();
@@ -8523,6 +10007,7 @@ language: "${meta.language || 'en-US'}"
               isMarkdownDirty = false;
               isManuscriptContentDirty = false;
               updateMarkdownSaveBadge();
+              clearCrashRecoveryDraft();
               addRecentProject(handle.name, proj.metadata?.title || 'Project');
               updateProjectBar();
               updateLinkedManuscriptUI();
@@ -8567,12 +10052,20 @@ language: "${meta.language || 'en-US'}"
       showToast('Sample book reloaded');
     }
 
-    async function handleExportEpub() {
+    async function handleExportEpub(bypassPreflight = false) {
       const proj = getCurrentProjectData();
+      if (!bypassPreflight) {
+        const issues = runEpubPreflight(proj);
+        if (issues.some(i => i.severity === 'error')) {
+          openPreflightModal(issues);
+          showToast('Preflight found blocking issues before EPUB export');
+          return;
+        }
+      }
       if (window.folioforgeNative && window.folioforgeNative.isElectron) {
         showToast('Compiling EPUB 3 package...');
         try {
-          const res = await window.folioforgeNative.exportEpub(proj);
+          const res = await window.folioforgeNative.exportEpub(proj, undefined, currentFilePath);
           if (res.canceled) return;
           if (res.error) {
             showToast('EPUB export error: ' + res.error);
@@ -8590,26 +10083,72 @@ language: "${meta.language || 'en-US'}"
       }
     }
 
+    function togglePrintBleed(enabled) {
+      printBleedEnabled = Boolean(enabled);
+      if (currentProject) {
+        currentProject.theme = currentProject.theme || {};
+        currentProject.theme.trim = currentProject.theme.trim || {};
+        currentProject.theme.trim.bleed = printBleedEnabled ? '0.125in' : '0in';
+        currentProject._hasCustomEdits = true;
+      }
+      isMarkdownDirty = true;
+      updateMarkdownSaveBadge();
+      updatePrintStylesheet();
+      showToast(printBleedEnabled ? 'Print bleed (0.125") enabled for PDF export' : 'Print bleed disabled');
+    }
+
     async function handlePrintOrExportPdf() {
+      if (liveSyncDebounceTimer) {
+        clearTimeout(liveSyncDebounceTimer);
+        liveSyncDebounceTimer = null;
+        syncMarkdownToProjectLive();
+      }
       const proj = getCurrentProjectData();
-      if (window.folioforgeNative && window.folioforgeNative.isElectron) {
-        showToast('Rendering press-ready PDF...');
-        try {
-          const res = await window.folioforgeNative.exportPdf(proj);
-          if (res.canceled) return;
-          if (res.error) {
-            showToast('PDF export error: ' + res.error);
-            return;
+      const prevViewMode = currentViewMode;
+      const prevWorkflowMode = currentWorkflowMode;
+      const needsTempPrintRender = (prevViewMode === 'markdown' || prevViewMode === 'kindle');
+
+      if (needsTempPrintRender) {
+        currentWorkflowMode = 'publish';
+        currentViewMode = 'single';
+        document.body.classList.add('workflow-publish');
+        document.body.classList.remove('workflow-edit', 'view-mode-markdown', 'view-mode-kindle', 'spread-mode');
+        document.body.classList.add('view-mode-single');
+        renderBookPages(proj);
+        updatePrintStylesheet();
+        await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      }
+
+      try {
+        if (window.folioforgeNative && window.folioforgeNative.isElectron) {
+          showToast('Rendering press-ready PDF...');
+          try {
+            const res = await window.folioforgeNative.exportPdf(proj, undefined, currentFilePath);
+            if (res.canceled) return;
+            if (res.error) {
+              showToast('PDF export error: ' + res.error);
+              return;
+            }
+            const sizeKb = (res.sizeBytes ? (res.sizeBytes / 1024).toFixed(1) : '35.0');
+            showToast(`PDF exported (${sizeKb} KB)`, 'Reveal in Folder', () => {
+              window.folioforgeNative.revealInFolder(res.filePath);
+            });
+          } catch (e) {
+            showToast('PDF print failed: ' + e.message);
           }
-          const sizeKb = (res.sizeBytes ? (res.sizeBytes / 1024).toFixed(1) : '35.0');
-          showToast(`PDF exported (${sizeKb} KB)`, 'Reveal in Folder', () => {
-            window.folioforgeNative.revealInFolder(res.filePath);
-          });
-        } catch (e) {
-          showToast('PDF print failed: ' + e.message);
+        } else {
+          window.print();
         }
-      } else {
-        window.print();
+      } finally {
+        if (needsTempPrintRender) {
+          currentWorkflowMode = prevWorkflowMode;
+          currentViewMode = prevViewMode;
+          document.body.classList.toggle('workflow-publish', prevWorkflowMode === 'publish');
+          document.body.classList.toggle('workflow-edit', prevWorkflowMode === 'edit');
+          document.body.classList.remove('view-mode-single', 'view-mode-spread', 'view-mode-dynamic', 'view-mode-kindle', 'view-mode-markdown', 'spread-mode');
+          document.body.classList.add(`view-mode-${prevViewMode}`);
+          renderBookPages(proj);
+        }
       }
     }
 
@@ -8939,7 +10478,39 @@ language: "${meta.language || 'en-US'}"
         return `vpos-block ${vClass}${alignClass}`;
       };
 
-      const mdToHtml = (mdText, subType) => {
+      const parseMarkdownTableBlock = (blockText) => {
+        const lines = blockText.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+        if (lines.length < 2) return null;
+        if (!lines[0].includes('|')) return null;
+        if (!/^\|?\s*:?-{3,}:?\s*(?:\|\s*:?-{3,}:?\s*)+\|?$/.test(lines[1]) && !/^\|?\s*:?-{3,}:?\s*\|$/.test(lines[1])) {
+          return null;
+        }
+        const splitRow = (rowLine) => {
+          let s = rowLine;
+          if (s.startsWith('|')) s = s.slice(1);
+          if (s.endsWith('|')) s = s.slice(0, -1);
+          return s.split('|').map(c => c.trim());
+        };
+        const headers = splitRow(lines[0]);
+        const seps = splitRow(lines[1]);
+        if (headers.length === 0 || seps.length !== headers.length) return null;
+        const aligns = seps.map(cell => {
+          const left = cell.startsWith(':');
+          const right = cell.endsWith(':');
+          if (left && right) return 'center';
+          if (right) return 'right';
+          return 'left';
+        });
+        const thHtml = headers.map((h, idx) => `<th class="align-${aligns[idx]}">${inlineFormat(h)}</th>`).join('');
+        const bodyRows = lines.slice(2).map(rLine => {
+          const cells = splitRow(rLine);
+          const tds = headers.map((_, idx) => `<td class="align-${aligns[idx]}">${inlineFormat(cells[idx] ?? '')}</td>`).join('');
+          return `<tr>${tds}</tr>`;
+        }).join('\n');
+        return `<table class="folio-table"><thead><tr>${thHtml}</tr></thead><tbody>\n${bodyRows}\n</tbody></table>`;
+      };
+
+      const mdToHtml = (mdText, subType, sectionKey = 'sec', isTopLevel = false) => {
         const preserveSingleNewlines = [
           'copyright',
           'title_page',
@@ -8949,7 +10520,44 @@ language: "${meta.language || 'en-US'}"
           'part_banner'
         ].includes(subType || '');
 
-        let normalizedMd = mdText
+        let sourceMd = mdText;
+        const usedFootnotes = [];
+        if (isTopLevel) {
+          const footnoteDefs = new Map();
+          const rawLines = sourceMd.split(/\r?\n/);
+          const filteredLines = [];
+          let activeFnId = null;
+          for (const line of rawLines) {
+            const defMatch = line.match(/^\[\^([^\]]+)\]:\s*(.*)$/);
+            if (defMatch) {
+              activeFnId = defMatch[1].trim();
+              footnoteDefs.set(activeFnId, defMatch[2].trim());
+              continue;
+            }
+            if (activeFnId && /^(?: {2,}|\t)\S/.test(line)) {
+              footnoteDefs.set(activeFnId, `${footnoteDefs.get(activeFnId) || ''} ${line.trim()}`.trim());
+              continue;
+            }
+            activeFnId = null;
+            filteredLines.push(line);
+          }
+          const footnoteIndexById = new Map();
+          sourceMd = filteredLines.join('\n').replace(/\[\^([^\]]+)\]/g, (full, rawId) => {
+            const id = rawId.trim();
+            if (!footnoteDefs.has(id)) return full;
+            let info = footnoteIndexById.get(id);
+            if (!info) {
+              const num = usedFootnotes.length + 1;
+              const slug = `${sectionKey}-${id.toLowerCase().replace(/[^a-z0-9_-]/g, '-')}`;
+              info = { num, slug };
+              footnoteIndexById.set(id, info);
+              usedFootnotes.push({ id, num, slug, text: footnoteDefs.get(id) || '' });
+            }
+            return `@@KERNINGFN:${info.num}@@`;
+          });
+        }
+
+        let normalizedMd = sourceMd
           .replace(/^[ \t]*(?:\\|<br\s*\/?>)[ \t]*$/gim, '\n\n\\\n\n')
           .replace(/^[ \t]*(?:\[pagebreak\]|\[page-break\]|===+)[ \t]*$/gim, '\n\n[pagebreak]\n\n');
 
@@ -8957,7 +10565,7 @@ language: "${meta.language || 'en-US'}"
         const vposRegex = /\[(top|middle|bottom|pos:(?:0|25|50|75|100)%?|center-(?:top|middle|bottom|0%?|25%?|50%?|75%?|100%?))\]([\s\S]*?)\[\/(?:top|middle|bottom|pos(?::(?:0|25|50|75|100)%?)?|center(?:-(?:top|middle|bottom|0%?|25%?|50%?|75%?|100%?))?|\1)\]/gi;
         normalizedMd = normalizedMd.replace(vposRegex, (_m, tag, inner) => {
           const cls = resolveVerticalTag(tag);
-          const innerHtml = mdToHtml(inner.trim(), subType);
+          const innerHtml = mdToHtml(inner.trim(), subType, sectionKey, false);
           const idx = blockPlaceholders.length;
           blockPlaceholders.push(`<div class="${cls}">${innerHtml}</div>`);
           return `\n\n___KERNING_BLOCK_${idx}___\n\n`;
@@ -8967,7 +10575,7 @@ language: "${meta.language || 'en-US'}"
         normalizedMd = normalizedMd.replace(alignBlockRegex, (_m, align, inner) => {
           if (inner.includes('\n')) {
             const cls = `align-block align-${align.toLowerCase()}`;
-            const innerHtml = mdToHtml(inner.trim(), subType);
+            const innerHtml = mdToHtml(inner.trim(), subType, sectionKey, false);
             const idx = blockPlaceholders.length;
             blockPlaceholders.push(`<div class="${cls}">${innerHtml}</div>`);
             return `\n\n___KERNING_BLOCK_${idx}___\n\n`;
@@ -8977,7 +10585,7 @@ language: "${meta.language || 'en-US'}"
 
         const noIndentBlockRegex = /\[(no[-_]?indent|flush(?:-left)?)\]([\s\S]*?)\[\/\1\]/gi;
         normalizedMd = normalizedMd.replace(noIndentBlockRegex, (_m, _tag, inner) => {
-          const innerHtml = mdToHtml(inner.trim(), subType);
+          const innerHtml = mdToHtml(inner.trim(), subType, sectionKey, false);
           const idx = blockPlaceholders.length;
           blockPlaceholders.push(`<div class="no-indent-block">${innerHtml}</div>`);
           return `\n\n___KERNING_BLOCK_${idx}___\n\n`;
@@ -9032,10 +10640,22 @@ language: "${meta.language || 'en-US'}"
           } else if (b.startsWith('>')) {
             const qLines = b.split(/\r?\n/).map(l => l.replace(/^>\s?/, ''));
             htmlParts.push(`<blockquote><p>${inlineFormat(qLines.join('\n'), true)}</p></blockquote>`);
+          } else if (/^\d+\.\s+/m.test(b) && b.split(/\r?\n/).every(l => !l.trim() || /^\d+\.\s+/.test(l))) {
+            const lines = b.split(/\r?\n/).filter(l => l.trim());
+            const firstNumMatch = lines[0].match(/^(\d+)\.\s+/);
+            const startNum = firstNumMatch ? parseInt(firstNumMatch[1], 10) : 1;
+            const items = lines.map(l => l.replace(/^\d+\.\s+/, '').trim()).filter(Boolean);
+            const startAttr = startNum !== 1 ? ` start="${startNum}"` : '';
+            htmlParts.push(`<ol${startAttr}>\n${items.map(item => `  <li>${inlineFormat(item)}</li>`).join('\n')}\n</ol>`);
           } else if (/^[-*+]\s+/m.test(b)) {
             const items = b.split(/\r?\n/).map(l => l.replace(/^[-*+]\s+/, '').trim()).filter(Boolean);
             htmlParts.push(`<ul>\n${items.map(item => `  <li>${inlineFormat(item)}</li>`).join('\n')}\n</ul>`);
           } else {
+            const tableHtml = parseMarkdownTableBlock(b);
+            if (tableHtml) {
+              htmlParts.push(tableHtml);
+              continue;
+            }
             const fmt = inlineFormat(b, preserveSingleNewlines);
             const hasNoIndent = /no-indent-block|\[(?:no[-_]?indent|flush)/i.test(b);
             const pCls = hasNoIndent ? ' class="no-indent"' : '';
@@ -9055,7 +10675,23 @@ language: "${meta.language || 'en-US'}"
             }
           }
         }
-        return htmlParts.join('\n');
+
+        if (isTopLevel && usedFootnotes.length > 0) {
+          const fnItems = usedFootnotes.map(fn =>
+            `  <li id="fn-${fn.slug}"><p>${inlineFormat(fn.text)} <a href="#fnref-${fn.slug}" class="footnote-backref" aria-label="Back to reference">&#8617;</a></p></li>`
+          ).join('\n');
+          htmlParts.push(`<aside class="section-footnotes" epub:type="footnotes">\n<hr class="footnotes-rule" />\n<ol class="footnotes-list">\n${fnItems}\n</ol>\n</aside>`);
+        }
+
+        let joinedHtml = htmlParts.join('\n');
+        if (isTopLevel && usedFootnotes.length > 0) {
+          joinedHtml = joinedHtml.replace(/@@KERNINGFN:(\d+)@@/g, (_m, nStr) => {
+            const fn = usedFootnotes[Number(nStr) - 1];
+            if (!fn) return '';
+            return `<sup class="footnote-ref"><a href="#fn-${fn.slug}" id="fnref-${fn.slug}">${fn.num}</a></sup>`;
+          });
+        }
+        return joinedHtml;
       };
 
       const sections = [];
@@ -9088,7 +10724,7 @@ language: "${meta.language || 'en-US'}"
           }
         }
 
-        let html = mdToHtml(rawText, subType);
+        let html = mdToHtml(rawText, subType, `sec-${i + 1}`, true);
         if (isChapter) {
           html = `<div class="chapter-opening">${html}</div>`;
         } else if (isPartBanner) {
@@ -9126,7 +10762,17 @@ language: "${meta.language || 'en-US'}"
           subtitle: yamlMeta.subtitle !== undefined ? yamlMeta.subtitle : (currentProject?.metadata?.subtitle || ""),
           authors: [author],
           publisher: yamlMeta.publisher || currentProject?.metadata?.publisher || "Kerning Press",
-          isbn13Print: yamlMeta.isbn || currentProject?.metadata?.isbn13Print || ""
+          language: yamlMeta.language || currentProject?.metadata?.language || "en",
+          isbn13Print: yamlMeta.isbn || currentProject?.metadata?.isbn13Print || "",
+          isbn13Ebook: yamlMeta.isbn_ebook || currentProject?.metadata?.isbn13Ebook || undefined,
+          edition: yamlMeta.edition || currentProject?.metadata?.edition || undefined,
+          publicationDate: yamlMeta.date || currentProject?.metadata?.publicationDate || undefined,
+          rights: yamlMeta.rights || currentProject?.metadata?.rights || undefined,
+          seriesName: yamlMeta.series || currentProject?.metadata?.seriesName || undefined,
+          seriesVolume: currentProject?.metadata?.seriesVolume || undefined,
+          description: yamlMeta.description || currentProject?.metadata?.description || undefined,
+          coverImage: currentProject?.metadata?.coverImage,
+          coverImagePath: currentProject?.metadata?.coverImagePath
         },
         theme: currentProject?.theme ? JSON.parse(JSON.stringify(currentProject.theme)) : JSON.parse(JSON.stringify(DEFAULT_SAMPLE_PROJECT.theme)),
         manuscript: currentProject?.manuscript ? JSON.parse(JSON.stringify(currentProject.manuscript)) : undefined,
@@ -9166,6 +10812,24 @@ language: "${meta.language || 'en-US'}"
       // 2. Immediately render bundled default project so user NEVER encounters a blank canvas
       renderProject(DEFAULT_SAMPLE_PROJECT);
       renderRecentProjects();
+
+      // Scroll-spy for preview viewport (#viewport)
+      const viewportEl = document.getElementById('viewport');
+      if (viewportEl && !viewportEl.dataset.scrollSpyAttached) {
+        viewportEl.dataset.scrollSpyAttached = 'true';
+        ['wheel', 'pointerdown', 'touchstart'].forEach(evt => {
+          viewportEl.addEventListener(evt, () => {
+            suppressScrollSpyUntil = 0;
+          }, { passive: true });
+        });
+        viewportEl.addEventListener('scroll', () => {
+          if (viewportScrollSpyRaf) cancelAnimationFrame(viewportScrollSpyRaf);
+          viewportScrollSpyRaf = requestAnimationFrame(() => {
+            viewportScrollSpyRaf = null;
+            syncActiveChapterFromViewportScroll(false);
+          });
+        }, { passive: true });
+      }
 
       // 2. Detect and initialize Electron Desktop environment
       const native = window.folioforgeNative;
@@ -9273,6 +10937,26 @@ language: "${meta.language || 'en-US'}"
             }).catch(() => {});
           }
         });
+      }
+
+      // Prevent accidental close when there are unsaved changes (triggers Electron will-prevent-unload dialog)
+      if (!window.__kerningBeforeUnloadAttached) {
+        window.__kerningBeforeUnloadAttached = true;
+        window.addEventListener('beforeunload', (e) => {
+          if ((isMarkdownDirty || isManuscriptContentDirty) && !document.body.classList.contains('splash-active')) {
+            e.preventDefault();
+            e.returnValue = '';
+          }
+        });
+      }
+
+      // 30s localStorage crash-recovery autosave when unsaved edits exist
+      if (!window.__kerningRecoveryTimer) {
+        window.__kerningRecoveryTimer = setInterval(() => {
+          if ((isMarkdownDirty || isManuscriptContentDirty) && !document.body.classList.contains('splash-active')) {
+            saveCrashRecoveryDraft();
+          }
+        }, 30000);
       }
 
       // Universal keyboard shortcuts for view modes, e-reader navigation & canvas zoom

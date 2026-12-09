@@ -182,6 +182,60 @@ li:not(.toc-entry)::marker {
   font-size: 1em;
 }
 
+/* Tables & Footnotes */
+table.folio-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 1.2em 0;
+  font-size: 0.92em;
+  line-height: 1.35;
+  text-indent: 0;
+  break-inside: avoid;
+}
+table.folio-table th,
+table.folio-table td {
+  border-bottom: 1px solid #d1d5db;
+  padding: 0.45em 0.6em;
+  text-indent: 0;
+}
+table.folio-table th {
+  border-top: 1.5px solid #374151;
+  border-bottom: 1.5px solid #374151;
+  font-weight: 700;
+}
+table.folio-table .align-left { text-align: left; }
+table.folio-table .align-center { text-align: center; }
+table.folio-table .align-right { text-align: right; }
+
+sup.footnote-ref {
+  font-size: 0.72em;
+  line-height: 0;
+  vertical-align: super;
+}
+sup.footnote-ref a {
+  text-decoration: none;
+  color: inherit;
+}
+aside.section-footnotes {
+  margin-top: 2em;
+  font-size: 0.85em;
+  line-height: 1.4;
+}
+hr.footnotes-rule {
+  width: 32%;
+  border: none;
+  border-top: 1px solid #9ca3af;
+  margin: 0 0 0.8em 0;
+}
+aside.section-footnotes ol.footnotes-list {
+  padding-left: 1.4em;
+  margin: 0;
+}
+aside.section-footnotes li p {
+  text-indent: 0 !important;
+  margin-bottom: 0.35em;
+}
+
 /* The first paragraph of any chapter or after a heading, spacer, or scene break has NO indent */
 h1 + p,
 h2 + p,
@@ -512,6 +566,8 @@ figure.folio-figure img.folio-image {
   text-align: center;
   text-transform: uppercase;
   letter-spacing: 0.08em;
+  break-after: avoid;
+  page-break-after: avoid;
 }
 
 .toc-list {
@@ -533,6 +589,8 @@ figure.folio-figure img.folio-image {
   font-size: 1.05em;
   letter-spacing: 0.06em;
   text-transform: uppercase;
+  break-after: avoid;
+  page-break-after: avoid;
 }
 
 .toc-link {

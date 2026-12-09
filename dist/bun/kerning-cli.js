@@ -220,7 +220,11 @@ function validateAndNormalizeBookProject(input) {
       pageBreakBefore: sec.pageBreakBefore || (type === "body" ? "right" : "always"),
       dropCap: sec.dropCap ?? isChapter,
       showInToc: sec.showInToc ?? defaultShowInToc,
-      showTitleInPrint: sec.showTitleInPrint ?? defaultShowTitle
+      showTitleInPrint: sec.showTitleInPrint ?? defaultShowTitle,
+      ...sec.suppressRunningHeaders ? { suppressRunningHeaders: true } : {},
+      ...sec.excludeFromToc ? { excludeFromToc: true } : {},
+      ...sec.startArabicNumbering ? { startArabicNumbering: true } : {},
+      ...sec._subTypeOverridden ? { _subTypeOverridden: true } : {}
     };
   });
   const valid = issues.filter((i) => i.severity === "error").length === 0;
@@ -245,6 +249,9 @@ function validateAndNormalizeBookProject(input) {
   }
   if (input.assets && typeof input.assets === "object") {
     project.assets = { ...input.assets };
+  }
+  if (input.sectionOverrides && typeof input.sectionOverrides === "object") {
+    project.sectionOverrides = { ...input.sectionOverrides };
   }
   return { valid, issues, project };
 }
@@ -275,7 +282,7 @@ class SemanticNormalizer {
     });
     if (this.options.detectSceneBreaks) {
       html = html.replace(/<p[^>]*>\s*(?:(?:\*[\s*]*\*)|(?:-[\s-]*-[-\s]*)|(?:_[\s_]*_[_\s]*)|(?:❦[\s❦]*)|(?:✦[\s✦]*)|###|\[scene[-_]?break\])\s*<\/p>/gi, '<hr class="scene-break" />');
-      html = html.replace(/<hr(?![^>]*\bclass="(?:plain-rule|rule|divider)")\b[^>]*>/gi, '<hr class="scene-break" />');
+      html = html.replace(/<hr(?![^>]*\bclass="(?:plain-rule|rule|divider|footnotes-rule)")\b[^>]*>/gi, '<hr class="scene-break" />');
     }
     html = html.replace(/<h([1-6])[^>]*>(.*?)<\/h\1>/gi, (match, level, content) => {
       const cleanContent = this.cleanInlineElements(content).trim();
@@ -326,8 +333,8 @@ class SemanticNormalizer {
       const line = rawLine.trim();
       if (!line)
         continue;
-      const opens = (line.match(/<(p|blockquote|ul|ol|li|h[1-6]|div|section|header|footer|pre|figure)\b/gi) || []).length;
-      const closes = (line.match(/<\/(p|blockquote|ul|ol|li|h[1-6]|div|section|header|footer|pre|figure)>/gi) || []).length;
+      const opens = (line.match(/<(p|blockquote|ul|ol|li|h[1-6]|div|section|header|footer|pre|figure|table|thead|tbody|tr|th|td|aside)\b/gi) || []).length;
+      const closes = (line.match(/<\/(p|blockquote|ul|ol|li|h[1-6]|div|section|header|footer|pre|figure|table|thead|tbody|tr|th|td|aside)>/gi) || []).length;
       if (openBlockDepth > 0 || line.startsWith("<") || line.endsWith(">")) {
         resultLines.push(line);
       } else {
@@ -481,7 +488,7 @@ class MarkdownParser {
           rawContent = rawContent.replace(artMatch[0], "").trim();
         }
       }
-      let htmlContent = this.markdownToSemanticHtml(rawContent, subType);
+      let htmlContent = this.markdownToSemanticHtml(rawContent, subType, `sec-${i + 1}`);
       if (subType === "part_banner") {
         htmlContent = `<div class="part-banner-container"><h1 class="part-banner-title">${this.inlineMarkdown(sectionTitle)}</h1>${htmlContent ? `<div class="part-banner-subtitle">${htmlContent}</div>` : ""}</div>`;
       } else if (subType === "title_page") {
@@ -551,8 +558,43 @@ class MarkdownParser {
     }
     return { type: "body", subType: "chapter" };
   }
-  markdownToSemanticHtml(md, subType) {
-    let preMd = md.replace(/(\[(?:top|middle|bottom|pos:\d+%?|center-(?:top|0%?|25%?|middle|50%?|75%?|bottom|100%?)|left|center|right|justify|no[-_]?indent|flush(?:-left)?)\])([\s\S]*?)(\[\/(?:top|middle|bottom|pos(?::\d+%?)?|center(?:-(?:top|0%?|25%?|middle|50%?|75%?|bottom|100%?))?|left|center|right|justify|no[-_]?indent|flush(?:-left)?)\])/gi, (_m, open, inner, close) => {
+  markdownToSemanticHtml(md, subType, sectionKey = "sec") {
+    const footnoteDefs = new Map;
+    const rawLines = md.split(/\r?\n/);
+    const filteredLines = [];
+    let activeFootnoteId = null;
+    for (const line of rawLines) {
+      const defMatch = line.match(/^\[\^([^\]]+)\]:\s*(.*)$/);
+      if (defMatch) {
+        activeFootnoteId = defMatch[1].trim();
+        footnoteDefs.set(activeFootnoteId, defMatch[2].trim());
+        continue;
+      }
+      if (activeFootnoteId && /^(?: {2,}|\t)\S/.test(line)) {
+        footnoteDefs.set(activeFootnoteId, `${footnoteDefs.get(activeFootnoteId) || ""} ${line.trim()}`.trim());
+        continue;
+      }
+      activeFootnoteId = null;
+      filteredLines.push(line);
+    }
+    const usedFootnotes = [];
+    const footnoteIndexById = new Map;
+    let preMd = filteredLines.join(`
+`).replace(/\[\^([^\]]+)\]/g, (full, rawId) => {
+      const id = rawId.trim();
+      if (!footnoteDefs.has(id))
+        return full;
+      let info = footnoteIndexById.get(id);
+      if (!info) {
+        const num = usedFootnotes.length + 1;
+        const slug = `${sectionKey}-${id.toLowerCase().replace(/[^a-z0-9_-]/g, "-")}`;
+        info = { num, slug };
+        footnoteIndexById.set(id, info);
+        usedFootnotes.push({ id, num, slug, text: footnoteDefs.get(id) || "" });
+      }
+      return `@@KERNINGFN:${info.num}@@`;
+    });
+    preMd = preMd.replace(/(\[(?:top|middle|bottom|pos:\d+%?|center-(?:top|0%?|25%?|middle|50%?|75%?|bottom|100%?)|left|center|right|justify|no[-_]?indent|flush(?:-left)?)\])([\s\S]*?)(\[\/(?:top|middle|bottom|pos(?::\d+%?)?|center(?:-(?:top|0%?|25%?|middle|50%?|75%?|bottom|100%?))?|left|center|right|justify|no[-_]?indent|flush(?:-left)?)\])/gi, (_m, open, inner, close) => {
       const joined = inner.trim().replace(/\r?\n\r?\n/g, `<br /><br />
 `);
       return `${open}${joined}${close}`;
@@ -656,10 +698,26 @@ class MarkdownParser {
         htmlBlocks.push(`<div class="no-indent-block">${innerHtml}</div>`);
         continue;
       }
+      if (/^\d+\.\s+/.test(para)) {
+        const lines = para.split(/\r?\n/);
+        if (lines.every((l) => !l.trim() || /^\d+\.\s+/.test(l))) {
+          const firstNumMatch = lines[0].match(/^(\d+)\.\s+/);
+          const startNum = firstNumMatch ? parseInt(firstNumMatch[1], 10) : 1;
+          const items = lines.map((l) => l.replace(/^\d+\.\s+/, "").trim()).filter(Boolean);
+          const startAttr = startNum !== 1 ? ` start="${startNum}"` : "";
+          htmlBlocks.push(`<ol${startAttr}>${items.map((item) => `<li>${this.inlineMarkdown(item)}</li>`).join("")}</ol>`);
+          continue;
+        }
+      }
       if (para.startsWith("- ") || para.startsWith("* ")) {
         const items = para.split(/\r?\n/).map((l) => l.replace(/^[-*]\s+/, "").trim());
         const listHtml = `<ul>${items.map((item) => `<li>${this.inlineMarkdown(item)}</li>`).join("")}</ul>`;
         htmlBlocks.push(listHtml);
+        continue;
+      }
+      const tableHtml = this.tryParseMarkdownTable(para);
+      if (tableHtml) {
+        htmlBlocks.push(tableHtml);
         continue;
       }
       const hasAlignBlock = /\[(?:left|center|right|justify)\]/i.test(para);
@@ -667,9 +725,69 @@ class MarkdownParser {
       const pClass = hasNoIndent ? ' class="no-indent"' : "";
       htmlBlocks.push(`<p${pClass}>${this.inlineMarkdown(para, preserveSingleNewlines || hasAlignBlock || hasNoIndent)}</p>`);
     }
-    const rawResult = htmlBlocks.join(`
+    if (usedFootnotes.length > 0) {
+      const fnItems = usedFootnotes.map((fn) => `<li id="fn-${fn.slug}"><p>${this.inlineMarkdown(fn.text)} <a href="#fnref-${fn.slug}" class="footnote-backref" aria-label="Back to reference">&#8617;</a></p></li>`).join(`
 `);
-    return this.normalizer.normalize(rawResult);
+      htmlBlocks.push(`<aside class="section-footnotes" epub:type="footnotes">
+<hr class="footnotes-rule" />
+<ol class="footnotes-list">
+${fnItems}
+</ol>
+</aside>`);
+    }
+    let rawResult = htmlBlocks.join(`
+`);
+    rawResult = this.normalizer.normalize(rawResult);
+    if (usedFootnotes.length > 0) {
+      rawResult = rawResult.replace(/@@KERNINGFN:(\d+)@@/g, (_m, nStr) => {
+        const fn = usedFootnotes[Number(nStr) - 1];
+        if (!fn)
+          return "";
+        return `<sup class="footnote-ref"><a href="#fn-${fn.slug}" id="fnref-${fn.slug}">${fn.num}</a></sup>`;
+      });
+    }
+    return rawResult;
+  }
+  tryParseMarkdownTable(block) {
+    const lines = block.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+    if (lines.length < 2)
+      return null;
+    if (!lines[0].includes("|"))
+      return null;
+    if (!/^\|?\s*:?-{3,}:?\s*(?:\|\s*:?-{3,}:?\s*)+\|?$/.test(lines[1]) && !/^\|?\s*:?-{3,}:?\s*\|$/.test(lines[1])) {
+      return null;
+    }
+    const splitRow = (rowLine) => {
+      let s = rowLine;
+      if (s.startsWith("|"))
+        s = s.slice(1);
+      if (s.endsWith("|"))
+        s = s.slice(0, -1);
+      return s.split("|").map((c) => c.trim());
+    };
+    const headers = splitRow(lines[0]);
+    const seps = splitRow(lines[1]);
+    if (headers.length === 0 || seps.length !== headers.length)
+      return null;
+    const aligns = seps.map((cell) => {
+      const left = cell.startsWith(":");
+      const right = cell.endsWith(":");
+      if (left && right)
+        return "center";
+      if (right)
+        return "right";
+      return "left";
+    });
+    const thHtml = headers.map((h, idx) => `<th class="align-${aligns[idx]}">${this.inlineMarkdown(h)}</th>`).join("");
+    const bodyRows = lines.slice(2).map((rLine) => {
+      const cells = splitRow(rLine);
+      const tds = headers.map((_, idx) => `<td class="align-${aligns[idx]}">${this.inlineMarkdown(cells[idx] ?? "")}</td>`).join("");
+      return `<tr>${tds}</tr>`;
+    }).join(`
+`);
+    return `<table class="folio-table"><thead><tr>${thHtml}</tr></thead><tbody>
+${bodyRows}
+</tbody></table>`;
   }
   renderMarkdownImage(rawMeta, rawSrc) {
     const parts = rawMeta.split("|").map((s) => s.trim());
@@ -911,6 +1029,60 @@ li:not(.toc-entry) {
 li:not(.toc-entry)::marker {
   color: #1a1a1a;
   font-size: 1em;
+}
+
+/* Tables & Footnotes */
+table.folio-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 1.2em 0;
+  font-size: 0.92em;
+  line-height: 1.35;
+  text-indent: 0;
+  break-inside: avoid;
+}
+table.folio-table th,
+table.folio-table td {
+  border-bottom: 1px solid #d1d5db;
+  padding: 0.45em 0.6em;
+  text-indent: 0;
+}
+table.folio-table th {
+  border-top: 1.5px solid #374151;
+  border-bottom: 1.5px solid #374151;
+  font-weight: 700;
+}
+table.folio-table .align-left { text-align: left; }
+table.folio-table .align-center { text-align: center; }
+table.folio-table .align-right { text-align: right; }
+
+sup.footnote-ref {
+  font-size: 0.72em;
+  line-height: 0;
+  vertical-align: super;
+}
+sup.footnote-ref a {
+  text-decoration: none;
+  color: inherit;
+}
+aside.section-footnotes {
+  margin-top: 2em;
+  font-size: 0.85em;
+  line-height: 1.4;
+}
+hr.footnotes-rule {
+  width: 32%;
+  border: none;
+  border-top: 1px solid #9ca3af;
+  margin: 0 0 0.8em 0;
+}
+aside.section-footnotes ol.footnotes-list {
+  padding-left: 1.4em;
+  margin: 0;
+}
+aside.section-footnotes li p {
+  text-indent: 0 !important;
+  margin-bottom: 0.35em;
 }
 
 /* The first paragraph of any chapter or after a heading, spacer, or scene break has NO indent */
@@ -1243,6 +1415,8 @@ figure.folio-figure img.folio-image {
   text-align: center;
   text-transform: uppercase;
   letter-spacing: 0.08em;
+  break-after: avoid;
+  page-break-after: avoid;
 }
 
 .toc-list {
@@ -1264,6 +1438,8 @@ figure.folio-figure img.folio-image {
   font-size: 1.05em;
   letter-spacing: 0.06em;
   text-transform: uppercase;
+  break-after: avoid;
+  page-break-after: avoid;
 }
 
 .toc-link {
@@ -1384,6 +1560,7 @@ ${theme.customCss || ""}
 }
 
 // src/pipelines/epub/zip-packager.ts
+import * as zlib from "zlib";
 var CRC_TABLE = new Uint32Array(256);
 for (let i = 0;i < 256; i++) {
   let c = i;
@@ -1443,8 +1620,19 @@ class ZipPackager {
       const pathBytes = stringToUtf8(entry.path);
       const dataBytes = typeof entry.data === "string" ? stringToUtf8(entry.data) : entry.data;
       const crc = calculateCrc32(dataBytes);
-      const compressionMethod = 0;
-      const compressedSize = dataBytes.length;
+      let compressionMethod = 0;
+      let payloadBytes = dataBytes;
+      const shouldCompress = entry.path !== "mimetype" && !entry.uncompressed && dataBytes.length > 0;
+      if (shouldCompress) {
+        try {
+          const deflated = new Uint8Array(zlib.deflateRawSync(dataBytes, { level: 6 }));
+          if (deflated.length < dataBytes.length) {
+            compressionMethod = 8;
+            payloadBytes = deflated;
+          }
+        } catch {}
+      }
+      const compressedSize = payloadBytes.length;
       const uncompressedSize = dataBytes.length;
       const recordOffset = currentOffset;
       const header = new Uint8Array(30 + pathBytes.length);
@@ -1462,8 +1650,8 @@ class ZipPackager {
       view.setUint16(28, 0, true);
       header.set(pathBytes, 30);
       localChunks.push(header);
-      localChunks.push(dataBytes);
-      currentOffset += header.length + dataBytes.length;
+      localChunks.push(payloadBytes);
+      currentOffset += header.length + payloadBytes.length;
       processed.push({
         pathBytes,
         dataBytes,
@@ -1527,6 +1715,159 @@ class ZipPackager {
 }
 
 // src/pipelines/epub/epub-builder.ts
+var HTML_TO_XML_ENTITIES = {
+  nbsp: "&#160;",
+  iexcl: "&#161;",
+  cent: "&#162;",
+  pound: "&#163;",
+  curren: "&#164;",
+  yen: "&#165;",
+  brvbar: "&#166;",
+  sect: "&#167;",
+  uml: "&#168;",
+  copy: "&#169;",
+  ordf: "&#170;",
+  laquo: "&#171;",
+  not: "&#172;",
+  shy: "&#173;",
+  reg: "&#174;",
+  macr: "&#175;",
+  deg: "&#176;",
+  plusmn: "&#177;",
+  sup2: "&#178;",
+  sup3: "&#179;",
+  acute: "&#180;",
+  micro: "&#181;",
+  para: "&#182;",
+  middot: "&#183;",
+  cedil: "&#184;",
+  sup1: "&#185;",
+  ordm: "&#186;",
+  raquo: "&#187;",
+  frac14: "&#188;",
+  frac12: "&#189;",
+  frac34: "&#190;",
+  iquest: "&#191;",
+  Agrave: "&#192;",
+  Aacute: "&#193;",
+  Acirc: "&#194;",
+  Atilde: "&#195;",
+  Auml: "&#196;",
+  Aring: "&#197;",
+  AElig: "&#198;",
+  Ccedil: "&#199;",
+  Egrave: "&#200;",
+  Eacute: "&#201;",
+  Ecirc: "&#202;",
+  Euml: "&#203;",
+  Igrave: "&#204;",
+  Iacute: "&#205;",
+  Icirc: "&#206;",
+  Iuml: "&#207;",
+  ETH: "&#208;",
+  Ntilde: "&#209;",
+  Ograve: "&#210;",
+  Oacute: "&#211;",
+  Ocirc: "&#212;",
+  Otilde: "&#213;",
+  Ouml: "&#214;",
+  times: "&#215;",
+  Oslash: "&#216;",
+  Ugrave: "&#217;",
+  Uacute: "&#218;",
+  Ucirc: "&#219;",
+  Uuml: "&#220;",
+  Yacute: "&#221;",
+  THORN: "&#222;",
+  szlig: "&#223;",
+  agrave: "&#224;",
+  aacute: "&#225;",
+  acirc: "&#226;",
+  atilde: "&#227;",
+  auml: "&#228;",
+  aring: "&#229;",
+  aelig: "&#230;",
+  ccedil: "&#231;",
+  egrave: "&#232;",
+  eacute: "&#233;",
+  ecirc: "&#234;",
+  euml: "&#235;",
+  igrave: "&#236;",
+  iacute: "&#237;",
+  icirc: "&#238;",
+  iuml: "&#239;",
+  eth: "&#240;",
+  ntilde: "&#241;",
+  ograve: "&#242;",
+  oacute: "&#243;",
+  ocirc: "&#244;",
+  otilde: "&#245;",
+  ouml: "&#246;",
+  divide: "&#247;",
+  oslash: "&#248;",
+  ugrave: "&#249;",
+  uacute: "&#250;",
+  ucirc: "&#251;",
+  uuml: "&#252;",
+  yacute: "&#253;",
+  thorn: "&#254;",
+  yuml: "&#255;",
+  OElig: "&#338;",
+  oelig: "&#339;",
+  Scaron: "&#352;",
+  scaron: "&#353;",
+  Yuml: "&#376;",
+  fnof: "&#402;",
+  circ: "&#710;",
+  tilde: "&#732;",
+  ensp: "&#8194;",
+  emsp: "&#8195;",
+  thinsp: "&#8201;",
+  zwnj: "&#8204;",
+  zwj: "&#8205;",
+  lrm: "&#8206;",
+  rlm: "&#8207;",
+  ndash: "&#8211;",
+  mdash: "&#8212;",
+  lsquo: "&#8216;",
+  rsquo: "&#8217;",
+  sbquo: "&#8218;",
+  ldquo: "&#8220;",
+  rdquo: "&#8221;",
+  bdquo: "&#8222;",
+  dagger: "&#8224;",
+  Dagger: "&#8225;",
+  ddagger: "&#8225;",
+  bull: "&#8226;",
+  hellip: "&#8230;",
+  permil: "&#8240;",
+  prime: "&#8242;",
+  Prime: "&#8243;",
+  lsaquo: "&#8249;",
+  rsaquo: "&#8250;",
+  oline: "&#8254;",
+  frasl: "&#8260;",
+  euro: "&#8364;",
+  trade: "&#8482;",
+  larr: "&#8592;",
+  uarr: "&#8593;",
+  rarr: "&#8594;",
+  darr: "&#8595;",
+  harr: "&#8596;",
+  minus: "&#8722;",
+  le: "&#8804;",
+  ge: "&#8805;",
+  ne: "&#8800;",
+  asymp: "&#8776;",
+  infin: "&#8734;",
+  loz: "&#9674;",
+  spades: "&#9824;",
+  clubs: "&#9827;",
+  hearts: "&#9829;",
+  diams: "&#9830;"
+};
+var XML_CORE_ENTITIES = new Set(["amp", "lt", "gt", "quot", "apos"]);
+
 class EpubBuilder {
   themeEngine;
   constructor() {
@@ -1542,55 +1883,134 @@ class EpubBuilder {
     const containerXml = this.generateContainerXml();
     zip.addFile("META-INF/container.xml", containerXml);
     fileEntries["META-INF/container.xml"] = containerXml;
-    const stylesCss = this.generateEpubStyles(project);
-    zip.addFile("OEBPS/styles.css", stylesCss);
-    fileEntries["OEBPS/styles.css"] = stylesCss;
-    let coverFilename;
-    let coverMediaType;
+    const packagedImages = [];
+    const imageCache = new Map;
+    let imageCounter = 1;
+    const registerImageBinary = (cacheKey, bytes, mediaType, ext, explicitFilename, explicitId) => {
+      const existing = imageCache.get(cacheKey);
+      if (existing)
+        return existing;
+      const dims = this.getImageDimensions(bytes, mediaType);
+      const id = explicitId || `img_${String(imageCounter).padStart(2, "0")}`;
+      const href = explicitFilename || `images/img_${String(imageCounter).padStart(2, "0")}.${ext}`;
+      if (!explicitFilename)
+        imageCounter++;
+      const entry = {
+        id,
+        href,
+        mediaType,
+        width: dims.width,
+        height: dims.height
+      };
+      imageCache.set(cacheKey, entry);
+      packagedImages.push(entry);
+      zip.addFile(`OEBPS/${href}`, bytes);
+      fileEntries[`OEBPS/${href}`] = bytes;
+      return entry;
+    };
+    const packageImageSource = (rawSrc, preferredName, preferredId) => {
+      const resolved = this.resolveImageBytes(rawSrc, project);
+      if (!resolved)
+        return null;
+      const cacheKey = `${resolved.mediaType}:${resolved.bytes.length}:${this.quickBytesDigest(resolved.bytes)}`;
+      const explicitHref = preferredName ? `images/${preferredName}.${resolved.ext}` : undefined;
+      return registerImageBinary(cacheKey, resolved.bytes, resolved.mediaType, resolved.ext, explicitHref, preferredId);
+    };
+    let coverImage = null;
     if (project.metadata.coverImage) {
-      coverFilename = "images/cover.jpg";
-      coverMediaType = "image/jpeg";
-      if (project.metadata.coverImage.startsWith("data:image/png;base64,")) {
-        coverFilename = "images/cover.png";
-        coverMediaType = "image/png";
-        const base64Data = project.metadata.coverImage.replace(/^data:image\/png;base64,/, "");
-        const binary = typeof Buffer !== "undefined" ? Buffer.from(base64Data, "base64") : new Uint8Array(atob(base64Data).split("").map((c) => c.charCodeAt(0)));
-        zip.addFile(`OEBPS/${coverFilename}`, binary);
-        fileEntries[`OEBPS/${coverFilename}`] = binary;
-      } else if (project.metadata.coverImage.startsWith("data:image/jpeg;base64,")) {
-        coverFilename = "images/cover.jpg";
-        coverMediaType = "image/jpeg";
-        const base64Data = project.metadata.coverImage.replace(/^data:image\/jpeg;base64,/, "");
-        const binary = typeof Buffer !== "undefined" ? Buffer.from(base64Data, "base64") : new Uint8Array(atob(base64Data).split("").map((c) => c.charCodeAt(0)));
-        zip.addFile(`OEBPS/${coverFilename}`, binary);
-        fileEntries[`OEBPS/${coverFilename}`] = binary;
+      const resolvedCover = this.resolveImageBytes(project.metadata.coverImage, project);
+      if (resolvedCover) {
+        const dims = this.getImageDimensions(resolvedCover.bytes, resolvedCover.mediaType);
+        const coverHref = `images/cover.${resolvedCover.ext}`;
+        coverImage = {
+          id: "cover-image",
+          href: coverHref,
+          mediaType: resolvedCover.mediaType,
+          width: dims.width,
+          height: dims.height
+        };
+        zip.addFile(`OEBPS/${coverHref}`, resolvedCover.bytes);
+        fileEntries[`OEBPS/${coverHref}`] = resolvedCover.bytes;
+        const coverXhtml = this.generateCoverXhtml(coverImage, project);
+        zip.addFile("OEBPS/cover.xhtml", coverXhtml);
+        fileEntries["OEBPS/cover.xhtml"] = coverXhtml;
+      } else {
+        warnings.push("Cover image was specified but could not be decoded into binary image data.");
       }
     }
+    const packagedFonts = [];
+    const customFonts = project.theme?.typography?.customFonts || [];
+    const usedFontHrefs = new Set;
+    customFonts.forEach((font, idx) => {
+      if (!font.dataUrl || typeof font.dataUrl !== "string")
+        return;
+      const decoded = this.decodeFontDataUrl(font.dataUrl, font.format);
+      if (!decoded)
+        return;
+      const cleanName = (font.name || `font_${idx + 1}`).replace(/[^a-zA-Z0-9_-]/g, "_");
+      let fontHref = `fonts/${cleanName}.${decoded.ext}`;
+      if (usedFontHrefs.has(fontHref)) {
+        fontHref = `fonts/${cleanName}_${idx + 1}.${decoded.ext}`;
+      }
+      usedFontHrefs.add(fontHref);
+      zip.addFile(`OEBPS/${fontHref}`, decoded.bytes);
+      fileEntries[`OEBPS/${fontHref}`] = decoded.bytes;
+      packagedFonts.push({
+        id: `font_${idx + 1}`,
+        name: font.name,
+        href: fontHref,
+        mediaType: decoded.mediaType,
+        format: font.format || decoded.format,
+        weight: font.weight,
+        style: font.style
+      });
+    });
+    const stylesCss = this.generateEpubStyles(project, packagedFonts);
+    zip.addFile("OEBPS/styles.css", stylesCss);
+    fileEntries["OEBPS/styles.css"] = stylesCss;
     const sectionFiles = [];
     project.sections.forEach((section, index) => {
       const padIndex = String(index + 1).padStart(2, "0");
-      const filename2 = `section_${padIndex}_${section.slug || section.id}.xhtml`;
-      const xhtml = this.generateSectionXhtml(section, project);
+      const safeSlug = (section.slug || section.id || `sec-${padIndex}`).replace(/[^a-zA-Z0-9._-]/g, "-");
+      const filename2 = `section_${padIndex}_${safeSlug}.xhtml`;
+      const processedHeaderArt = section.headerArt ? this.rewriteImagesInHtml(section.headerArt, packageImageSource, warnings) : undefined;
+      const processedSection = {
+        ...section,
+        headerArt: processedHeaderArt,
+        htmlContent: this.rewriteImagesInHtml(section.htmlContent || "", packageImageSource, warnings)
+      };
+      const { xhtml, hasSvg } = this.generateSectionXhtml(processedSection, project, packagedImages);
       zip.addFile(`OEBPS/sections/${filename2}`, xhtml);
       fileEntries[`OEBPS/sections/${filename2}`] = xhtml;
       sectionFiles.push({
         id: `sec_${padIndex}`,
         filename: `sections/${filename2}`,
         title: section.title,
-        section
+        section: processedSection,
+        hasSvg
       });
     });
-    const tocXhtml = this.generateNavXhtml(project, sectionFiles);
+    const includePartBreakers = project.theme?.toc?.includePartBreakers !== false;
+    const tocTree = this.buildTocTree(sectionFiles, includePartBreakers);
+    const hasNestedToc = tocTree.some((node) => node.children.length > 0);
+    const hasExplicitTocSection = sectionFiles.some((s) => s.section.subType === "table_of_contents");
+    const includeTocInSpine = project.theme?.toc?.enabled !== false && !hasExplicitTocSection && sectionFiles.length > 1;
+    const tocXhtml = this.generateNavXhtml(project, sectionFiles, tocTree, Boolean(coverImage));
     zip.addFile("OEBPS/toc.xhtml", tocXhtml);
     fileEntries["OEBPS/toc.xhtml"] = tocXhtml;
-    const tocNcx = this.generateNcx(project, sectionFiles);
+    const tocNcx = this.generateNcx(project, tocTree, hasNestedToc);
     zip.addFile("OEBPS/toc.ncx", tocNcx);
     fileEntries["OEBPS/toc.ncx"] = tocNcx;
-    const opfXml = this.generateOpf(project, sectionFiles, { coverFilename, coverMediaType });
+    const opfXml = this.generateOpf(project, sectionFiles, {
+      coverImage,
+      packagedImages,
+      packagedFonts,
+      includeTocInSpine
+    });
     zip.addFile("OEBPS/content.opf", opfXml);
     fileEntries["OEBPS/content.opf"] = opfXml;
     const buffer = zip.build();
-    const safeTitle = project.metadata.title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "");
+    const safeTitle = (project.metadata.title || "book").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "");
     const filename = `${safeTitle || "book"}.epub`;
     return {
       filename,
@@ -1607,20 +2027,77 @@ class EpubBuilder {
   </rootfiles>
 </container>`.trim();
   }
-  generateOpf(project, sections, coverInfo = {}) {
+  generateCoverXhtml(coverImage, project) {
+    const lang = this.escapeXml(project.metadata.language || "en");
+    const w = coverImage.width || 1600;
+    const h = coverImage.height || 2560;
+    return `<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops" lang="${lang}" xml:lang="${lang}">
+<head>
+  <meta charset="utf-8" />
+  <title>Cover</title>
+  <link rel="stylesheet" type="text/css" href="styles.css" />
+</head>
+<body epub:type="cover" class="cover-page-body">
+  <div class="svg-fullpage-cover">
+    <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="100%" height="100%" viewBox="0 0 ${w} ${h}" preserveAspectRatio="xMidYMid meet">
+      <image width="${w}" height="${h}" xlink:href="${coverImage.href}" href="${coverImage.href}" />
+    </svg>
+  </div>
+</body>
+</html>`.trim();
+  }
+  generateOpf(project, sections, opts) {
     const { metadata } = project;
+    const { coverImage, packagedImages, packagedFonts, includeTocInSpine } = opts;
     const modifiedTime = new Date().toISOString().replace(/\.\d+Z$/, "Z");
     const bookId = metadata.isbn13Ebook || metadata.isbn13Print || `urn:uuid:${project.id}`;
+    const titleFileAs = this.toFileAsTitle(metadata.title);
+    const prelimSubTypes = new Set(["title_page", "half_title", "copyright", "dedication", "epigraph"]);
+    const spineItems = [];
+    if (coverImage) {
+      spineItems.push(`<itemref idref="cover" linear="yes"/>`);
+    }
+    let insertedToc = false;
+    for (const s of sections) {
+      if (includeTocInSpine && !insertedToc && !prelimSubTypes.has(s.section.subType)) {
+        spineItems.push(`<itemref idref="nav"/>`);
+        insertedToc = true;
+      }
+      spineItems.push(`<itemref idref="${s.id}"/>`);
+    }
+    if (includeTocInSpine && !insertedToc) {
+      spineItems.push(`<itemref idref="nav"/>`);
+    }
+    const startSection = sections.find((s) => s.section.subType === "chapter") || sections.find((s) => s.section.type === "body") || sections.find((s) => s.section.subType === "prologue") || sections[0];
+    const guideRefs = [];
+    if (coverImage) {
+      guideRefs.push(`<reference type="cover" title="Cover" href="cover.xhtml"/>`);
+    }
+    guideRefs.push(`<reference type="toc" title="${this.escapeXml(project.theme?.toc?.title || "Table of Contents")}" href="toc.xhtml"/>`);
+    if (startSection) {
+      guideRefs.push(`<reference type="text" title="Start of Content" href="${startSection.filename}"/>`);
+    }
+    const creatorLines = (metadata.authors || []).map((a, idx) => {
+      const id = `creator-${idx}`;
+      const fileAs = this.toFileAsAuthor(a);
+      return `<dc:creator id="${id}">${this.escapeXml(a)}</dc:creator>
+    <meta refines="#${id}" property="role" scheme="marc:relators">aut</meta>${fileAs ? `
+    <meta refines="#${id}" property="file-as">${this.escapeXml(fileAs)}</meta>` : ""}`;
+    }).join(`
+    `);
+    const nonCoverImages = packagedImages.filter((img) => !coverImage || img.id !== coverImage.id);
     return `<?xml version="1.0" encoding="UTF-8"?>
 <package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="BookId">
   <metadata xmlns:dc="http://purl.org/dc/elements/1.1/">
     <dc:identifier id="BookId">${this.escapeXml(bookId)}</dc:identifier>
-    <dc:title>${this.escapeXml(metadata.title)}</dc:title>
+    <dc:title${titleFileAs ? ' id="book-title"' : ""}>${this.escapeXml(metadata.title)}</dc:title>${titleFileAs ? `
+    <meta refines="#book-title" property="file-as">${this.escapeXml(titleFileAs)}</meta>` : ""}
     <dc:language>${this.escapeXml(metadata.language || "en")}</dc:language>
     <meta property="dcterms:modified">${modifiedTime}</meta>
-    ${coverInfo.coverFilename ? `<meta name="cover" content="cover-image"/>` : ""}
-    ${metadata.authors.map((a) => `<dc:creator>${this.escapeXml(a)}</dc:creator>`).join(`
-    `)}
+    ${coverImage ? `<meta name="cover" content="${coverImage.id}"/>` : ""}
+    ${creatorLines}
     ${metadata.publisher ? `<dc:publisher>${this.escapeXml(metadata.publisher)}</dc:publisher>` : ""}
     ${metadata.publicationDate ? `<dc:date>${this.escapeXml(metadata.publicationDate)}</dc:date>` : ""}
     ${metadata.rights ? `<dc:rights>${this.escapeXml(metadata.rights)}</dc:rights>` : ""}
@@ -1637,63 +2114,138 @@ class EpubBuilder {
     <!-- EPUB 2 NCX Fallback -->
     <item id="ncx" href="toc.ncx" media-type="application/x-dtbncx+xml"/>
 
-    ${coverInfo.coverFilename ? `<!-- Amazon KDP / EPUB 3 Cover Image -->
-    <item id="cover-image" href="${coverInfo.coverFilename}" media-type="${coverInfo.coverMediaType || "image/jpeg"}" properties="cover-image"/>` : ""}
+    ${coverImage ? `<!-- Amazon KDP / EPUB 3 Cover -->
+    <item id="${coverImage.id}" href="${coverImage.href}" media-type="${coverImage.mediaType}" properties="cover-image"/>
+    <item id="cover" href="cover.xhtml" media-type="application/xhtml+xml" properties="svg"/>` : ""}
+
+    <!-- Packaged Images -->
+    ${nonCoverImages.map((img) => `<item id="${img.id}" href="${img.href}" media-type="${img.mediaType}"/>`).join(`
+    `)}
+
+    <!-- Embedded Fonts -->
+    ${packagedFonts.map((f) => `<item id="${f.id}" href="${f.href}" media-type="${f.mediaType}"/>`).join(`
+    `)}
 
     <!-- Section Documents -->
-    ${sections.map((s) => `<item id="${s.id}" href="${s.filename}" media-type="application/xhtml+xml"/>`).join(`
+    ${sections.map((s) => `<item id="${s.id}" href="${s.filename}" media-type="application/xhtml+xml"${s.hasSvg ? ' properties="svg"' : ""}/>`).join(`
     `)}
   </manifest>
 
   <spine toc="ncx">
-    ${sections.map((s) => `<itemref idref="${s.id}"/>`).join(`
+    ${spineItems.join(`
     `)}
   </spine>
-  ${coverInfo.coverFilename ? `
+
   <guide>
-    <reference type="cover" title="Cover" href="${coverInfo.coverFilename}"/>
-  </guide>` : ""}
+    ${guideRefs.join(`
+    `)}
+  </guide>
 </package>`.trim();
   }
-  generateNavXhtml(project, sections) {
-    const tocItems = sections.filter((s) => s.section.showInToc !== false);
+  buildTocTree(sections, includePartBreakers) {
+    const tocItems = sections.filter((s) => {
+      if (s.section.showInToc === false)
+        return false;
+      if (s.section.subType === "title_page" || s.section.subType === "copyright" || s.section.subType === "table_of_contents")
+        return false;
+      if (this.isPartSection(s.section) && !includePartBreakers)
+        return false;
+      return true;
+    });
+    const roots = [];
+    let currentPart = null;
+    for (const item of tocItems) {
+      if (includePartBreakers && this.isPartSection(item.section)) {
+        currentPart = { entry: item, isPart: true, children: [] };
+        roots.push(currentPart);
+      } else if (currentPart && !this.isBackmatterSection(item.section)) {
+        currentPart.children.push({ entry: item, isPart: false, children: [] });
+      } else {
+        currentPart = null;
+        roots.push({ entry: item, isPart: false, children: [] });
+      }
+    }
+    return roots;
+  }
+  isPartSection(sec) {
+    if (sec.subType === "part_banner")
+      return true;
+    return /^(part|book|act|volume)\b/i.test((sec.title || "").trim());
+  }
+  isBackmatterSection(sec) {
+    if (sec.type === "backmatter")
+      return true;
+    return /^(afterword|appendix|acknowledgments?|about the author|colophon|glossary|bibliography|index)\b/i.test((sec.title || "").toLowerCase().trim());
+  }
+  generateNavXhtml(project, sections, tocTree, hasCoverPage) {
+    const lang = this.escapeXml(project.metadata.language || "en");
+    const tocTitle = project.theme?.toc?.title || "Table of Contents";
+    const renderNodes = (nodes) => {
+      return nodes.map((node) => {
+        const cls = node.isPart ? ' class="toc-item toc-part"' : ' class="toc-item toc-chapter"';
+        if (node.children.length > 0) {
+          return `<li${cls}><a href="${node.entry.filename}">${this.escapeXml(node.entry.title)}</a>
+        <ol class="toc-sublist">
+          ${renderNodes(node.children)}
+        </ol>
+      </li>`;
+        }
+        return `<li${cls}><a href="${node.entry.filename}">${this.escapeXml(node.entry.title)}</a></li>`;
+      }).join(`
+      `);
+    };
+    const bodyStart = sections.find((s) => s.section.subType === "chapter") || sections.find((s) => s.section.type === "body") || sections.find((s) => s.section.subType === "prologue");
     return `<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE html>
-<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops" lang="${project.metadata.language || "en"}" xml:lang="${project.metadata.language || "en"}">
+<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops" lang="${lang}" xml:lang="${lang}">
 <head>
   <meta charset="utf-8" />
-  <title>Table of Contents</title>
+  <title>${this.escapeXml(tocTitle)}</title>
   <link rel="stylesheet" type="text/css" href="styles.css" />
 </head>
 <body epub:type="frontmatter">
   <nav epub:type="toc" id="toc">
-    <h1 class="toc-title">Table of Contents</h1>
-    <ol>
-      ${tocItems.map((s) => `<li><a href="${s.filename}">${this.escapeXml(s.title)}</a></li>`).join(`
-      `)}
+    <h1 class="toc-title">${this.escapeXml(tocTitle)}</h1>
+    <ol class="toc-list">
+      ${renderNodes(tocTree)}
     </ol>
   </nav>
 
   <nav epub:type="landmarks" hidden="hidden" style="display: none;">
     <h2>Landmarks</h2>
     <ol>
-      ${sections.find((s) => s.section.type === "body") ? `<li><a epub:type="bodymatter" href="${sections.find((s) => s.section.type === "body")?.filename || ""}">Start of Content</a></li>` : ""}
-      <li><a epub:type="toc" href="toc.xhtml">Table of Contents</a></li>
+      ${hasCoverPage ? `<li><a epub:type="cover" href="cover.xhtml">Cover</a></li>` : ""}
+      ${bodyStart ? `<li><a epub:type="bodymatter" href="${bodyStart.filename}">Start of Content</a></li>` : ""}
+      <li><a epub:type="toc" href="toc.xhtml">${this.escapeXml(tocTitle)}</a></li>
     </ol>
   </nav>
 </body>
 </html>`.trim();
   }
-  generateNcx(project, sections) {
+  generateNcx(project, tocTree, hasNestedToc) {
     const { metadata } = project;
     const bookId = metadata.isbn13Ebook || metadata.isbn13Print || `urn:uuid:${project.id}`;
-    const tocItems = sections.filter((s) => s.section.showInToc !== false);
     let playOrder = 1;
+    const renderNavPoints = (nodes, indent = "    ") => {
+      return nodes.map((node) => {
+        const currentOrder = playOrder++;
+        const childXml = node.children.length > 0 ? `
+${renderNavPoints(node.children, indent + "  ")}
+${indent}` : "";
+        return `${indent}<navPoint id="navPoint-${currentOrder}" playOrder="${currentOrder}">
+${indent}  <navLabel>
+${indent}    <text>${this.escapeXml(node.entry.title)}</text>
+${indent}  </navLabel>
+${indent}  <content src="${node.entry.filename}"/>${childXml}
+${indent}</navPoint>`;
+      }).join(`
+`);
+    };
     return `<?xml version="1.0" encoding="UTF-8"?>
 <ncx xmlns="http://www.daisy.org/z3986/2005/ncx/" version="2005-1">
   <head>
     <meta name="dtb:uid" content="${this.escapeXml(bookId)}"/>
-    <meta name="dtb:depth" content="1"/>
+    <meta name="dtb:depth" content="${hasNestedToc ? 2 : 1}"/>
     <meta name="dtb:totalPageCount" content="0"/>
     <meta name="dtb:maxPageNumber" content="0"/>
   </head>
@@ -1704,50 +2256,71 @@ class EpubBuilder {
     <text>${this.escapeXml(metadata.authors.join(", "))}</text>
   </docAuthor>
   <navMap>
-    ${tocItems.map((s) => {
-      const currentOrder = playOrder++;
-      return `
-    <navPoint id="navPoint-${currentOrder}" playOrder="${currentOrder}">
-      <navLabel>
-        <text>${this.escapeXml(s.title)}</text>
-      </navLabel>
-      <content src="${s.filename}"/>
-    </navPoint>`;
-    }).join(`
-    `)}
+${renderNavPoints(tocTree, "    ")}
   </navMap>
 </ncx>`.trim();
   }
-  generateSectionXhtml(section, project) {
+  generateSectionXhtml(section, project, packagedImages) {
     const { metadata } = project;
+    const lang = this.escapeXml(metadata.language || "en");
     const epubType = this.resolveEpubType(section.subType);
     const dropCapSetting = project.theme?.dropCaps;
     const isChapter = section.dropCap ?? section.type === "body";
     const isSmallCaps = dropCapSetting?.enabled && isChapter && dropCapSetting.style?.startsWith("smallcaps");
     const dropCapClass = isChapter ? isSmallCaps ? "has-drop-cap dropcap-smallcaps" : dropCapSetting?.style === "inline_bold" ? "has-drop-cap dropcap-inline" : "has-drop-cap dropcap-classic" : "";
-    let contentHtml = section.htmlContent;
+    let contentHtml = section.htmlContent || "";
+    let hasSvg = false;
+    const sb = project.theme?.sceneBreak;
+    const isBlankSceneBreak = sb?.type === "space" || sb?.glyph === "blank" || sb?.symbol !== undefined && !sb.symbol.trim();
+    const sceneBreakSymbol = isBlankSceneBreak ? "" : sb?.symbol || "* * *";
+    contentHtml = contentHtml.replace(/<hr\b[^>]*class=["'][^"']*scene-break[^"']*["'][^>]*\/?>/gi, () => {
+      if (isBlankSceneBreak) {
+        return '<div class="scene-break scene-break-space" role="separator" aria-label="Scene break">&#160;</div>';
+      }
+      return `<div class="scene-break" role="separator" aria-label="Scene break">${this.escapeXml(sceneBreakSymbol)}</div>`;
+    });
+    if (section.subType === "title_page") {
+      const textWithoutTags = contentHtml.replace(/<[^>]+>/g, "").trim();
+      const imgMatches = [...contentHtml.matchAll(/<img\b[^>]*\bsrc=["']([^"']+)["'][^>]*>/gi)];
+      if (!textWithoutTags && imgMatches.length === 1) {
+        const imgSrc = imgMatches[0][1];
+        const relHref = imgSrc.replace(/^\.\.\//, "");
+        const pkgImg = packagedImages.find((p) => p.href === relHref);
+        const w = pkgImg?.width || 1600;
+        const h = pkgImg?.height || 2560;
+        contentHtml = `<div class="svg-fullpage-cover">
+  <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="100%" height="100%" viewBox="0 0 ${w} ${h}" preserveAspectRatio="xMidYMid meet">
+    <image width="${w}" height="${h}" xlink:href="${imgSrc}" href="${imgSrc}" />
+  </svg>
+</div>`;
+        hasSvg = true;
+      }
+    }
     if (isSmallCaps && dropCapSetting) {
       const count = dropCapSetting.style?.includes("5") ? 5 : 3;
       const isBold = !!dropCapSetting.style?.includes("bold");
       contentHtml = this.wrapLeadInWords(contentHtml, count, isBold);
     }
-    return `<?xml version="1.0" encoding="UTF-8"?>
+    contentHtml = this.sanitizeHtmlForXhtml(contentHtml);
+    const headerHtml = this.sanitizeHtmlForXhtml(this.generateSectionHeader(section, project));
+    const xhtml = `<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE html>
-<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops" lang="${metadata.language || "en"}" xml:lang="${metadata.language || "en"}">
+<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops" lang="${lang}" xml:lang="${lang}">
 <head>
   <meta charset="utf-8" />
   <title>${this.escapeXml(section.title)}</title>
   <link rel="stylesheet" type="text/css" href="../styles.css" />
 </head>
-<body epub:type="${epubType}">
-  <section class="folio-section folio-section-${section.subType} ${dropCapClass}" epub:type="${epubType}">
-    ${this.generateSectionHeader(section, project)}
+<body epub:type="${epubType}"${hasSvg ? ' class="cover-page-body"' : ""}>
+  <section class="folio-section folio-section-${this.escapeXml(section.subType)} ${dropCapClass}" epub:type="${epubType}">
+    ${headerHtml}
     <div class="section-content">
       ${contentHtml}
     </div>
   </section>
 </body>
 </html>`.trim();
+    return { xhtml, hasSvg };
   }
   wrapLeadInWords(html, wordCount, isBold) {
     if (!html || !wordCount)
@@ -1774,7 +2347,7 @@ class EpubBuilder {
       if (listOpens > listCloses)
         continue;
       const trimmedInner = pInner.trim();
-      if (!trimmedInner || /^<(?:span\s+class="[^"]*(?:align-block|inset-text|no-indent-block)|figure\b|img\b|br\b)/i.test(trimmedInner)) {
+      if (!trimmedInner || /^<(?:span\s+class="[^"]*(?:align-block|inset-text|no-indent-block)|figure\b|img\b|br\b|svg\b)/i.test(trimmedInner)) {
         continue;
       }
       if (pInner.includes("chapter-lead-in-words"))
@@ -1851,11 +2424,16 @@ class EpubBuilder {
     }
     return html;
   }
-  generateSectionHeader(section, project) {
+  generateSectionHeader(section, _project) {
     if (section.showTitleInPrint === false)
       return "";
-    if (section.subType === "title_page" || section.subType === "copyright") {
+    if (section.subType === "title_page" || section.subType === "copyright" || section.subType === "table_of_contents") {
       return "";
+    }
+    if (section.subType === "part_banner") {
+      if (section.htmlContent && section.htmlContent.includes("part-banner-container")) {
+        return "";
+      }
     }
     return `
       <header class="section-header${section.headerArt ? " has-header-art" : ""}">
@@ -1902,8 +2480,620 @@ class EpubBuilder {
         return "chapter";
     }
   }
-  generateEpubStyles(project) {
-    return this.themeEngine.generateBaseStyles(project.theme);
+  generateEpubStyles(project, packagedFonts) {
+    const { typography, dropCaps, sceneBreak } = project.theme;
+    const bodyFont = typography.bodyFont || "Georgia, serif";
+    const headingFont = typography.headingFont || "sans-serif";
+    const insetFont = typography.insetFont || '"Courier Prime", monospace';
+    const headingFontSize = typography.headingFontSize || "1.75em";
+    const insetFontSize = typography.insetFontSize || "0.9em";
+    const lineHeight = typography.baseLineHeight || 1.45;
+    const isBlockStyle = typography.paragraphStyle === "block";
+    const textIndent = isBlockStyle ? "0" : typography.textIndent || "1.5em";
+    const paraSpacing = isBlockStyle ? typography.paragraphSpacing || "0.7em" : typography.paragraphSpacing || "0";
+    const chapterTopDrop = typography.chapterTopDrop || "0.5in";
+    const chapterTitleAlign = typography.chapterTitleAlign || "center";
+    const fontFaceCss = packagedFonts.map((f) => {
+      const formatStr = f.format ? ` format("${f.format}")` : "";
+      return `@font-face {
+  font-family: "${f.name}";
+  src: url("${f.href}")${formatStr};
+  font-weight: ${f.weight ?? "normal"};
+  font-style: ${f.style || "normal"};
+}`;
+    }).join(`
+
+`);
+    return `
+/* FolioForge EPUB 3 E-Reader Stylesheet (Static, Dark-Mode Safe) */
+${fontFaceCss}
+
+body {
+  font-family: ${bodyFont};
+  font-size: 1em;
+  line-height: ${lineHeight};
+  color: inherit;
+  background-color: transparent;
+  margin: 0;
+  padding: 0;
+  ${typography.justifyText ? "text-align: justify;" : "text-align: left;"}
+  ${typography.hyphenation ? "hyphens: auto; -webkit-hyphens: auto;" : "hyphens: none;"}
+  orphans: ${typography.orphans || 2};
+  widows: ${typography.widows || 2};
+}
+
+body.cover-page-body {
+  margin: 0;
+  padding: 0;
+  text-indent: 0;
+  text-align: center;
+}
+
+.svg-fullpage-cover {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  text-align: center;
+  text-indent: 0;
+}
+
+h1, h2, h3, h4 {
+  font-family: ${headingFont};
+  font-weight: 600;
+  line-height: 1.25;
+  text-align: center;
+  color: inherit;
+  break-after: avoid;
+  page-break-after: avoid;
+}
+
+.section-header {
+  padding-top: ${chapterTopDrop};
+  text-align: ${chapterTitleAlign};
+}
+
+.section-header.has-header-art {
+  padding-top: 0.35in;
+}
+
+.chapter-header-art {
+  display: block;
+  margin-bottom: 0.75em;
+  width: 100%;
+  text-align: center;
+}
+
+.chapter-header-art.align-left { text-align: left; }
+.chapter-header-art.align-right { text-align: right; }
+
+.chapter-header-art img,
+.chapter-header-art .folio-image {
+  display: inline-block;
+  max-width: 100%;
+  height: auto;
+}
+
+h1.chapter-title {
+  font-size: ${headingFontSize};
+  margin-top: 0.2em;
+  margin-bottom: 0.8em;
+  text-align: ${chapterTitleAlign};
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+h2.chapter-subtitle {
+  font-size: 0.95em;
+  font-style: italic;
+  font-weight: normal;
+  text-align: ${chapterTitleAlign};
+  margin-top: -0.4em;
+  margin-bottom: 1.8em;
+  opacity: 0.8;
+}
+
+h3 {
+  font-size: 1.15em;
+  margin-top: 1.6em;
+  margin-bottom: 0.6em;
+}
+
+/* Standard Paragraphs & Indentation Rules */
+p {
+  margin-top: 0;
+  margin-bottom: ${paraSpacing};
+  text-indent: ${textIndent};
+  color: inherit;
+}
+
+ul, ol {
+  font-family: ${bodyFont};
+  font-size: 1em;
+  line-height: ${lineHeight};
+  color: inherit;
+  margin-top: 0.6em;
+  margin-bottom: 0.8em;
+  padding-left: 1.8em;
+  text-indent: 0;
+}
+
+li {
+  font-size: 1em;
+  color: inherit;
+  margin-bottom: 0.25em;
+  text-indent: 0;
+}
+
+/* Tables & Footnotes */
+table.folio-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 1.2em 0;
+  font-size: 0.92em;
+  line-height: 1.35;
+  text-indent: 0;
+}
+table.folio-table th,
+table.folio-table td {
+  border-bottom: 1px solid currentColor;
+  padding: 0.4em 0.55em;
+  text-indent: 0;
+}
+table.folio-table th {
+  border-top: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  font-weight: 700;
+}
+table.folio-table .align-left { text-align: left; }
+table.folio-table .align-center { text-align: center; }
+table.folio-table .align-right { text-align: right; }
+
+sup.footnote-ref {
+  font-size: 0.72em;
+  line-height: 0;
+  vertical-align: super;
+}
+sup.footnote-ref a {
+  text-decoration: none;
+  color: inherit;
+}
+aside.section-footnotes {
+  margin-top: 2em;
+  font-size: 0.85em;
+  line-height: 1.4;
+}
+hr.footnotes-rule {
+  width: 32%;
+  border: none;
+  border-top: 1px solid currentColor;
+  opacity: 0.4;
+  margin: 0 0 0.8em 0;
+}
+aside.section-footnotes ol.footnotes-list {
+  padding-left: 1.4em;
+  margin: 0;
+}
+aside.section-footnotes li p {
+  text-indent: 0 !important;
+  margin-bottom: 0.35em;
+}
+
+/* Disable indent after chapter headers, subheadings, scene breaks, and blockquotes */
+.section-header + .section-content > p:first-child,
+.section-header + .section-content > .chapter-opening > p:first-child,
+.chapter-opening > p:first-child,
+h1 + p, h2 + p, h3 + p,
+hr + p, .scene-break + p, .plain-rule + p, blockquote + p,
+.paragraph-continuation {
+  text-indent: 0 !important;
+}
+
+/* Drop Caps & Small Capitals Chapter Opening */
+.has-drop-cap.dropcap-classic .chapter-opening > p:first-of-type::first-letter {
+  float: left;
+  font-size: 3.1em;
+  line-height: 0.85;
+  padding-top: 0.05em;
+  padding-right: ${dropCaps?.paddingRight || "0.08em"};
+  font-family: ${dropCaps?.font || bodyFont};
+  color: inherit;
+  font-weight: bold;
+}
+
+.has-drop-cap.dropcap-inline .chapter-opening > p:first-of-type::first-letter {
+  font-size: 1.45em;
+  line-height: 1;
+  font-weight: bold;
+  font-family: ${dropCaps?.font || bodyFont};
+  color: inherit;
+  letter-spacing: 0.03em;
+}
+
+.chapter-lead-in-words {
+  font-variant: small-caps;
+  letter-spacing: 0.04em;
+}
+
+.chapter-lead-in-words.lead-in-bold {
+  font-weight: 700;
+}
+
+/* Scene Breaks (E-reader native text separator) */
+.scene-break,
+div.scene-break {
+  display: block;
+  border: none;
+  margin: ${sceneBreak?.verticalSpace || "1.5em"} auto;
+  text-align: center;
+  text-indent: 0 !important;
+  font-size: 1em;
+  letter-spacing: 0.35em;
+  color: inherit;
+  opacity: 0.85;
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
+div.scene-break.scene-break-space {
+  min-height: 1.6em;
+  letter-spacing: normal;
+}
+
+hr.plain-rule {
+  display: block;
+  border: none;
+  border-top: 1px solid currentColor;
+  opacity: 0.35;
+  margin: 1.25em auto;
+  width: 65%;
+  height: 0;
+}
+
+/* Secondary / Inset Font (logs, letters, code, system UI) */
+.inset-text, pre, code {
+  font-family: ${insetFont};
+  font-size: ${insetFontSize};
+}
+
+p.no-indent,
+.no-indent,
+.no-indent-block,
+.no-indent-block p {
+  text-indent: 0 !important;
+}
+
+.align-left, .align-left p { text-align: left !important; text-indent: 0 !important; }
+.align-center, .align-center p { text-align: center !important; text-indent: 0 !important; }
+.align-right, .align-right p { text-align: right !important; text-indent: 0 !important; }
+
+.vpos-block {
+  margin-top: 1.2em;
+  margin-bottom: 1.2em;
+}
+.vpos-block.vpos-25 { margin-top: 12%; }
+.vpos-block.vpos-50 { margin-top: 28%; }
+.vpos-block.vpos-75 { margin-top: 42%; }
+
+.paragraph-spacer {
+  min-height: 1em;
+  margin: 0;
+  text-indent: 0 !important;
+}
+
+.page-break {
+  page-break-before: always;
+  break-before: page;
+}
+
+.text-uppercase { text-transform: uppercase; letter-spacing: 0.04em; }
+.text-smallcaps { font-variant: small-caps; letter-spacing: 0.04em; }
+.text-underline { text-decoration: underline; }
+
+figure.folio-figure {
+  margin: 1.2em auto;
+  text-align: center;
+  text-indent: 0;
+}
+
+figure.folio-figure img,
+img.folio-image {
+  max-width: 100%;
+  height: auto;
+}
+
+blockquote {
+  margin: 1.2em 1.6em;
+  font-style: italic;
+}
+blockquote p {
+  text-indent: 0 !important;
+  margin-bottom: 0.5em;
+}
+
+/* Frontmatter Specifics */
+.section-copyright p,
+.folio-section-copyright p {
+  font-size: 0.88em;
+  text-indent: 0 !important;
+  text-align: center;
+  margin-bottom: 0.75em;
+}
+
+.section-dedication p,
+.folio-section-dedication p {
+  text-indent: 0 !important;
+  text-align: center;
+  font-style: italic;
+  margin-top: 3em;
+}
+
+.part-banner-container {
+  text-align: center;
+  margin-top: 25%;
+}
+
+h1.part-banner-title {
+  font-family: ${headingFont};
+  font-size: ${headingFontSize};
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  text-align: center;
+}
+
+/* Clickable E-Reader Table of Contents (toc.xhtml) */
+nav#toc {
+  margin: 0;
+  padding: 0;
+}
+
+h1.toc-title {
+  font-family: ${headingFont};
+  font-size: ${headingFontSize};
+  text-align: center;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  margin-top: 1em;
+  margin-bottom: 1.4em;
+  break-after: avoid;
+  page-break-after: avoid;
+}
+
+nav#toc ol.toc-list,
+nav#toc ol.toc-sublist {
+  list-style: none !important;
+  list-style-type: none !important;
+  padding-left: 0;
+  margin: 0;
+  text-indent: 0;
+}
+
+nav#toc ol.toc-sublist {
+  padding-left: 1.25em;
+  margin-top: 0.35em;
+}
+
+nav#toc li.toc-item {
+  margin-bottom: 0.45em;
+  text-indent: 0;
+}
+
+nav#toc li.toc-part {
+  margin-top: 1.1em;
+  margin-bottom: 0.5em;
+  font-family: ${headingFont};
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+nav#toc li.toc-part > a {
+  text-transform: uppercase;
+}
+
+nav#toc a {
+  text-decoration: none;
+  color: inherit;
+}
+`.trim();
+  }
+  rewriteImagesInHtml(html, packageImageSource, warnings) {
+    if (!html)
+      return html;
+    return html.replace(/<img\b([^>]*?)src=(["'])([^"']+)\2([^>]*?)\/?>/gi, (full, pre, quote, src, post) => {
+      if (src.startsWith("../images/") || src.startsWith("images/")) {
+        return `<img${pre}src=${quote}${src}${quote}${post} />`;
+      }
+      const packaged = packageImageSource(src);
+      if (!packaged) {
+        if (src.startsWith("asset://")) {
+          warnings.push(`Missing image asset during EPUB export: ${src}`);
+        }
+        return full;
+      }
+      return `<img${pre}src=${quote}../${packaged.href}${quote}${post} />`;
+    });
+  }
+  resolveImageBytes(rawSrc, project) {
+    if (!rawSrc || typeof rawSrc !== "string")
+      return null;
+    if (rawSrc.startsWith("data:image/")) {
+      return this.decodeImageDataUrl(rawSrc);
+    }
+    if (rawSrc.startsWith("asset://") && project.assets) {
+      const cleanName = rawSrc.replace(/^asset:\/\/+/i, "").trim();
+      let decoded = cleanName;
+      try {
+        decoded = decodeURIComponent(cleanName);
+      } catch {
+        decoded = cleanName;
+      }
+      const tryKeys = [
+        rawSrc,
+        cleanName,
+        decoded,
+        decoded.replace(/\s+/g, "_"),
+        decoded.replace(/_/g, " "),
+        cleanName.replace(/_/g, " "),
+        cleanName.replace(/\s+/g, "_")
+      ];
+      for (const k of tryKeys) {
+        const val = project.assets[k];
+        if (typeof val === "string" && val.startsWith("data:image/")) {
+          return this.decodeImageDataUrl(val);
+        }
+      }
+      const lowerSet = new Set(tryKeys.map((k) => k.toLowerCase()));
+      for (const [assetKey, val] of Object.entries(project.assets)) {
+        if (lowerSet.has(assetKey.toLowerCase()) && typeof val === "string" && val.startsWith("data:image/")) {
+          return this.decodeImageDataUrl(val);
+        }
+      }
+    }
+    return null;
+  }
+  decodeImageDataUrl(dataUrl) {
+    const match = dataUrl.match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,([\s\S]+)$/);
+    if (!match)
+      return null;
+    const rawMime = match[1].toLowerCase();
+    const mediaType = rawMime === "image/jpg" ? "image/jpeg" : rawMime;
+    const extMap = {
+      "image/jpeg": "jpg",
+      "image/png": "png",
+      "image/webp": "webp",
+      "image/gif": "gif",
+      "image/svg+xml": "svg"
+    };
+    const ext = extMap[mediaType] || "png";
+    const bytes = this.base64ToBytes(match[2].replace(/\s+/g, ""));
+    return { bytes, mediaType, ext };
+  }
+  decodeFontDataUrl(dataUrl, hintFormat) {
+    const match = dataUrl.match(/^data:([^;,]+);base64,([\s\S]+)$/);
+    if (!match)
+      return null;
+    const rawMime = match[1].toLowerCase();
+    let ext = "ttf";
+    let format = hintFormat || "truetype";
+    let mediaType = "font/ttf";
+    if (rawMime.includes("woff2") || format === "woff2") {
+      ext = "woff2";
+      format = "woff2";
+      mediaType = "font/woff2";
+    } else if (rawMime.includes("woff") || format === "woff") {
+      ext = "woff";
+      format = "woff";
+      mediaType = "font/woff";
+    } else if (rawMime.includes("otf") || rawMime.includes("opentype") || format === "opentype") {
+      ext = "otf";
+      format = "opentype";
+      mediaType = "font/otf";
+    }
+    const bytes = this.base64ToBytes(match[2].replace(/\s+/g, ""));
+    return { bytes, mediaType, ext, format };
+  }
+  base64ToBytes(base64) {
+    if (typeof Buffer !== "undefined") {
+      return new Uint8Array(Buffer.from(base64, "base64"));
+    }
+    const bin = atob(base64);
+    const out = new Uint8Array(bin.length);
+    for (let i = 0;i < bin.length; i++) {
+      out[i] = bin.charCodeAt(i);
+    }
+    return out;
+  }
+  quickBytesDigest(bytes) {
+    let h = 2166136261;
+    const step = Math.max(1, Math.floor(bytes.length / 64));
+    for (let i = 0;i < bytes.length; i += step) {
+      h ^= bytes[i];
+      h = Math.imul(h, 16777619);
+    }
+    return (h >>> 0).toString(16);
+  }
+  getImageDimensions(bytes, mediaType) {
+    const fallback = { width: 1600, height: 2560 };
+    try {
+      if ((mediaType === "image/png" || bytes.length >= 24 && bytes[0] === 137 && bytes[1] === 80) && bytes.length >= 24) {
+        if (bytes[0] === 137 && bytes[1] === 80 && bytes[2] === 78 && bytes[3] === 71) {
+          const width = (bytes[16] << 24 | bytes[17] << 16 | bytes[18] << 8 | bytes[19]) >>> 0;
+          const height = (bytes[20] << 24 | bytes[21] << 16 | bytes[22] << 8 | bytes[23]) >>> 0;
+          if (width > 0 && height > 0)
+            return { width, height };
+        }
+      }
+      if (bytes.length >= 4 && bytes[0] === 255 && bytes[1] === 216) {
+        let offset = 2;
+        while (offset + 4 < bytes.length) {
+          if (bytes[offset] !== 255) {
+            offset++;
+            continue;
+          }
+          while (offset < bytes.length && bytes[offset] === 255)
+            offset++;
+          if (offset >= bytes.length)
+            break;
+          const marker = bytes[offset++];
+          if (marker === 217 || marker === 218)
+            break;
+          if (marker === 0 || marker === 1 || marker >= 208 && marker <= 215)
+            continue;
+          if (offset + 2 > bytes.length)
+            break;
+          const segLen = bytes[offset] << 8 | bytes[offset + 1];
+          if (marker >= 192 && marker <= 207 && marker !== 196 && marker !== 200 && marker !== 204) {
+            if (offset + 7 <= bytes.length) {
+              const height = bytes[offset + 3] << 8 | bytes[offset + 4];
+              const width = bytes[offset + 5] << 8 | bytes[offset + 6];
+              if (width > 0 && height > 0)
+                return { width, height };
+            }
+            break;
+          }
+          if (segLen < 2)
+            break;
+          offset += segLen;
+        }
+      }
+    } catch {}
+    return fallback;
+  }
+  sanitizeHtmlForXhtml(html) {
+    if (!html)
+      return "";
+    let out = html.replace(/&([a-zA-Z][a-zA-Z0-9]*);/g, (full, name) => {
+      if (XML_CORE_ENTITIES.has(name))
+        return full;
+      if (Object.prototype.hasOwnProperty.call(HTML_TO_XML_ENTITIES, name)) {
+        return HTML_TO_XML_ENTITIES[name];
+      }
+      return `&amp;${name};`;
+    });
+    out = out.replace(/&(?!(?:amp|lt|gt|quot|apos|#\d+|#x[0-9a-fA-F]+);)/g, "&amp;");
+    out = out.replace(/<(br|hr|img)(\b[^>]*?)>/gi, (m, tag, attrs) => {
+      if (/\/\s*>$/.test(m))
+        return m;
+      return `<${tag.toLowerCase()}${attrs} />`;
+    });
+    return out;
+  }
+  toFileAsAuthor(name) {
+    const trimmed = (name || "").trim();
+    if (!trimmed || trimmed.includes(","))
+      return trimmed;
+    const parts = trimmed.split(/\s+/);
+    if (parts.length < 2)
+      return trimmed;
+    const last = parts.pop();
+    return `${last}, ${parts.join(" ")}`;
+  }
+  toFileAsTitle(title) {
+    const trimmed = (title || "").trim();
+    const m = trimmed.match(/^(The|An|A)\s+(.+)$/i);
+    if (!m)
+      return "";
+    return `${m[2]}, ${m[1]}`;
   }
   escapeXml(str) {
     return (str || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&apos;");
