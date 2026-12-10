@@ -2473,6 +2473,27 @@ runTest('PerformanceAndUX', 'Supports debounced live typing, content-visibility,
   fs.unlinkSync(expectedMdPath);
 });
 
+runTest('EpubCoverOptimization', 'Supports non-destructive 1600x2560 cover downscale option on EPUB export and persists setting', () => {
+  const previewHtml = fs.readFileSync(path.join(rootDir, 'web-preview/index.html'), 'utf8');
+  assert(previewHtml.includes('id="cover-downscale-check"'), 'Missing #cover-downscale-check checkbox');
+  assert(previewHtml.includes('handleCoverDownscaleToggle'), 'Missing handleCoverDownscaleToggle handler');
+  assert(previewHtml.includes('function downscaleCoverDataUrl('), 'Missing downscaleCoverDataUrl helper');
+  assert(previewHtml.includes("downscaleCoverDataUrl(exportProj.metadata.coverImage, 1600, 2560, 0.85)"),
+    'handleExportEpub must downscale cover image on export copy when enabled');
+
+  const valFalse = validateAndNormalizeBookProject({
+    ...sampleProjectJson,
+    metadata: { ...sampleProjectJson.metadata, downscaleCoverOnExport: false }
+  });
+  assert(valFalse.project.metadata.downscaleCoverOnExport === false, 'Validator must preserve downscaleCoverOnExport: false');
+
+  const valTrue = validateAndNormalizeBookProject({
+    ...sampleProjectJson,
+    metadata: { ...sampleProjectJson.metadata, downscaleCoverOnExport: true }
+  });
+  assert(valTrue.project.metadata.downscaleCoverOnExport === true, 'Validator must preserve downscaleCoverOnExport: true');
+});
+
 console.log('\n====================================================');
 console.log(` Test Summary: ${passedCount} Passed, ${failedCount} Failed`);
 console.log('====================================================\n');

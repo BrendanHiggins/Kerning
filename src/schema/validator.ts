@@ -150,7 +150,8 @@ export function validateAndNormalizeBookProject(input: Partial<BookProject>): Va
     description: metaInput.description?.trim(),
     genres: metaInput.genres || [],
     keywords: metaInput.keywords || [],
-    coverImage: metaInput.coverImage
+    coverImage: metaInput.coverImage,
+    ...(typeof metaInput.downscaleCoverOnExport === 'boolean' ? { downscaleCoverOnExport: metaInput.downscaleCoverOnExport } : {})
   };
 
   // Validate Theme

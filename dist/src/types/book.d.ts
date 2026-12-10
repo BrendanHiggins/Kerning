@@ -37,6 +37,7 @@ export interface BookMetadata {
     genres?: string[];
     keywords?: string[];
     coverImage?: string;
+    downscaleCoverOnExport?: boolean;
 }
 export interface TrimDimensions {
     preset: TrimPreset;

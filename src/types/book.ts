@@ -73,6 +73,7 @@ export interface BookMetadata {
   genres?: string[];
   keywords?: string[];
   coverImage?: string; // Data URL or relative image file path
+  downscaleCoverOnExport?: boolean; // Downscale eBook cover to max 1600x2560 JPEG on EPUB export
 }
 
 export interface TrimDimensions {
