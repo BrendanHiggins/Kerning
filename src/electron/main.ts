@@ -825,10 +825,24 @@ ipcMain.handle('folioforge:export-pdf', async (_event, payload: { project: BookP
 
     if (!win) throw new Error('No active window to print');
 
-    // Generate Chromium PDF respecting CSS @page dimensions & print media
+    // Generate Chromium PDF respecting CSS @page trim dimensions with zero extra margin
+    const parseInches = (val?: string, fallback = 6): number => {
+      if (!val) return fallback;
+      const num = parseFloat(val);
+      if (!Number.isFinite(num) || num <= 0) return fallback;
+      return val.toLowerCase().includes('mm') ? num / 25.4 : num;
+    };
+    const trim = payload.project?.theme?.trim;
+    const bleedIn = trim?.bleed ? parseInches(trim.bleed, 0) : 0;
+    const pageWidthIn = parseInches(trim?.width, 6) + (bleedIn > 0 ? bleedIn : 0);
+    const pageHeightIn = parseInches(trim?.height, 9) + (bleedIn > 0 ? bleedIn * 2 : 0);
+
     const pdfBuffer = await win.webContents.printToPDF({
       preferCSSPageSize: true,
-      printBackground: true
+      printBackground: true,
+      scale: 1,
+      pageSize: { width: pageWidthIn, height: pageHeightIn },
+      margins: { top: 0, bottom: 0, left: 0, right: 0 }
     });
 
     const dir = path.dirname(targetPath);

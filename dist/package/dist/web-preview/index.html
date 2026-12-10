@@ -2507,29 +2507,97 @@
       margin-bottom: 0;
     }
 
+    body.printing-pdf .folio-pages-container .folio-page {
+      content-visibility: visible !important;
+      contain: none !important;
+    }
+
     @media print {
-      body { background: white !important; }
-      #sidebar, #canvas-toolbar, #desktop-toast { display: none !important; }
-      .workspace-area { display: block !important; height: auto !important; overflow: visible !important; }
-      #viewport { padding: 0 !important; background: transparent !important; overflow: visible !important; height: auto !important; }
-      .folio-pages-container { display: block !important; zoom: 1 !important; }
-      .folio-spread { display: contents !important; }
-      .folio-blank-page:not(.folio-intentional-blank) { display: none !important; }
-      .folio-blank-page.folio-intentional-blank .folio-blank-notice { display: none !important; }
-      .folio-page {
+      html, body {
+        display: block !important;
+        height: auto !important;
+        width: auto !important;
+        min-height: 0 !important;
+        overflow: visible !important;
+        background: white !important;
+        margin: 0 !important;
+        padding: 0 !important;
+      }
+      #sidebar, #canvas-toolbar, #desktop-toast, #splash-screen,
+      #pagination-measure-host, dialog {
+        display: none !important;
+      }
+      .workspace-area {
+        display: block !important;
+        height: auto !important;
+        width: auto !important;
+        overflow: visible !important;
+        position: static !important;
+      }
+      #viewport {
+        display: block !important;
+        padding: 0 !important;
+        margin: 0 !important;
+        background: white !important;
+        overflow: visible !important;
+        height: auto !important;
+        width: auto !important;
+        position: static !important;
+      }
+      .folio-pages-container,
+      body.view-mode-spread .folio-pages-container,
+      body.view-mode-single .folio-pages-container,
+      body.view-mode-dynamic .folio-pages-container {
+        display: block !important;
+        gap: 0 !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        max-width: none !important;
+        zoom: 1 !important;
+      }
+      .folio-spread {
+        display: block !important;
+        filter: none !important;
+        margin: 0 !important;
+        padding: 0 !important;
+      }
+      .folio-spread::before,
+      .folio-spread::after {
+        display: none !important;
+        content: none !important;
+      }
+      .folio-blank-page:not(.folio-intentional-blank) {
+        display: none !important;
+      }
+      .folio-blank-page.folio-intentional-blank {
+        background: #ffffff !important;
+        background-color: #ffffff !important;
+      }
+      .folio-blank-page.folio-intentional-blank .folio-blank-notice {
+        display: none !important;
+      }
+      .folio-page,
+      .folio-pages-container .folio-page,
+      .folio-spread .folio-left-page,
+      .folio-spread .folio-right-page {
         content-visibility: visible !important;
         contain: none !important;
         box-shadow: none !important;
+        border: none !important;
+        border-radius: 0 !important;
+        filter: none !important;
         margin: 0 !important;
+        overflow: hidden !important;
         page-break-after: always;
         break-after: page;
+        page-break-inside: avoid;
+        break-inside: avoid;
       }
       .folio-page:last-child,
       .folio-spread:last-child .folio-page:last-of-type {
         page-break-after: auto !important;
         break-after: auto !important;
       }
-      .folio-page-body { overflow: visible !important; }
     }
 
     /* Desktop Toast */
@@ -8872,83 +8940,8 @@ language: "${meta.language || 'en-US'}"
           size: ${printBleedEnabled ? `${(parseFloat(dim.width) + 0.125).toFixed(3)}in ${(parseFloat(dim.height) + 0.25).toFixed(3)}in` : `${dim.width} ${dim.height}`};
           marks: ${printBleedEnabled ? 'crop' : 'none'};
           bleed: ${printBleedEnabled ? '0.125in' : '0in'};
-          margin-top: ${currentTopMargin};
-          margin-bottom: ${currentBottomMargin};
-          @bottom-center {
-            content: counter(page);
-            font-family: ${currentFont};
-            font-size: 8.5pt;
-            color: #4b5563;
-            padding-bottom: 0.25in;
-          }
+          margin: 0;
         }
-        @page frontmatter-page {
-          @bottom-center {
-            content: counter(page, upper-roman);
-            font-family: ${currentFont};
-            font-size: 8.5pt;
-            color: #4b5563;
-            padding-bottom: 0.25in;
-          }
-        }
-        @page :left {
-          margin-left: ${currentOuter};
-          margin-right: ${currentGutter};
-          margin-top: ${currentTopMargin};
-          margin-bottom: ${currentBottomMargin};
-          @top-center {
-            ${versoContentRule}
-            font-family: ${effectiveHeaderFont};
-            font-size: ${currentHeaderFontSize};
-            letter-spacing: 0.12em;
-            text-transform: uppercase;
-            color: #4b5563;
-            padding-top: 0.22in;
-          }
-        }
-        @page :right {
-          margin-left: ${currentGutter};
-          margin-right: ${currentOuter};
-          margin-top: ${currentTopMargin};
-          margin-bottom: ${currentBottomMargin};
-          @top-center {
-            ${rectoContentRule}
-            font-family: ${effectiveHeaderFont};
-            font-size: ${currentHeaderFontSize};
-            letter-spacing: 0.12em;
-            text-transform: uppercase;
-            color: #4b5563;
-            padding-top: 0.22in;
-          }
-        }
-        @page :blank {
-          @top-center { content: none; }
-          @bottom-center { content: none; }
-        }
-        @page chapter-page:first {
-          @top-center { content: none; }
-          @bottom-center { content: none; }
-        }
-        @page unnumbered-page {
-          @top-center { content: none; }
-          @bottom-center { content: none; }
-        }
-        ${runningHeaderRuleAbove ? `
-        .pagedjs_margin-top-center,
-        .pagedjs_margin-top-left,
-        .pagedjs_margin-top-right {
-          border-top: 0.5pt solid #d1d5db;
-          padding-top: 4pt;
-        }
-        ` : ''}
-        ${footerPageNumberRule ? `
-        .pagedjs_margin-bottom-center,
-        .pagedjs_margin-bottom-left,
-        .pagedjs_margin-bottom-right {
-          border-top: 0.5pt solid #d1d5db;
-          padding-top: 4pt;
-        }
-        ` : ''}
       `;
     }
 
@@ -10177,20 +10170,28 @@ language: "${meta.language || 'en-US'}"
         syncMarkdownToProjectLive();
       }
       const proj = getCurrentProjectData();
+      const viewport = document.getElementById('viewport');
+      const prevScrollTop = viewport ? viewport.scrollTop : 0;
       const prevViewMode = currentViewMode;
       const prevWorkflowMode = currentWorkflowMode;
-      const needsTempPrintRender = (prevViewMode === 'markdown' || prevViewMode === 'kindle');
+      const needsTempPrintRender = (prevViewMode !== 'single');
 
+      document.body.classList.add('printing-pdf');
       if (needsTempPrintRender) {
         currentWorkflowMode = 'publish';
         currentViewMode = 'single';
         document.body.classList.add('workflow-publish');
-        document.body.classList.remove('workflow-edit', 'view-mode-markdown', 'view-mode-kindle', 'spread-mode');
+        document.body.classList.remove('workflow-edit', 'view-mode-markdown', 'view-mode-kindle', 'view-mode-spread', 'view-mode-dynamic', 'spread-mode');
         document.body.classList.add('view-mode-single');
+        const container = document.getElementById('book-content');
+        if (container) container.className = 'folio-pages-container view-single';
         renderBookPages(proj);
-        updatePrintStylesheet();
-        await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
       }
+      updatePrintStylesheet();
+      if (document.fonts && document.fonts.ready) {
+        await document.fonts.ready.catch(() => {});
+      }
+      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
 
       try {
         if (window.folioforgeNative && window.folioforgeNative.isElectron) {
@@ -10213,6 +10214,7 @@ language: "${meta.language || 'en-US'}"
           window.print();
         }
       } finally {
+        document.body.classList.remove('printing-pdf');
         if (needsTempPrintRender) {
           currentWorkflowMode = prevWorkflowMode;
           currentViewMode = prevViewMode;
@@ -10220,7 +10222,11 @@ language: "${meta.language || 'en-US'}"
           document.body.classList.toggle('workflow-edit', prevWorkflowMode === 'edit');
           document.body.classList.remove('view-mode-single', 'view-mode-spread', 'view-mode-dynamic', 'view-mode-kindle', 'view-mode-markdown', 'spread-mode');
           document.body.classList.add(`view-mode-${prevViewMode}`);
+          if (prevViewMode === 'spread') document.body.classList.add('spread-mode');
+          const container = document.getElementById('book-content');
+          if (container) container.className = `folio-pages-container view-${prevViewMode}`;
           renderBookPages(proj);
+          if (viewport) viewport.scrollTop = prevScrollTop;
         }
       }
     }

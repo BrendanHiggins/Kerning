@@ -2405,13 +2405,17 @@ runTest('PrintGuardrails', 'Fixes PDF mode switch, trailing blank page, recto in
   const mainTs = fs.readFileSync(path.join(rootDir, 'src/electron/main.ts'), 'utf8');
   const preloadTs = fs.readFileSync(path.join(rootDir, 'src/electron/preload.ts'), 'utf8');
 
-  // View-mode temporary single-page print switch
-  assert(previewHtml.includes("needsTempPrintRender = (prevViewMode === 'markdown' || prevViewMode === 'kindle')") && previewHtml.includes("currentViewMode = 'single'"),
-    'handlePrintOrExportPdf must temporarily switch to single print view when exporting from markdown/kindle');
+  // View-mode temporary single-page print switch & full document print resets
+  assert(previewHtml.includes("needsTempPrintRender = (prevViewMode !== 'single')") && previewHtml.includes("currentViewMode = 'single'"),
+    'handlePrintOrExportPdf must temporarily switch to flat single print view when exporting from any other view');
+  assert(previewHtml.includes("html, body {") && previewHtml.includes("overflow: visible !important;") && previewHtml.includes(".folio-spread::before"),
+    '@media print must unlock html, body scroll/flex clipping and hide spread spine dividers');
   assert(previewHtml.includes("page-break-after: auto !important;"),
     '@media print must prevent trailing blank page on .folio-page:last-child');
   assert(previewHtml.includes("folio-intentional-blank"),
     'Pagination must insert .folio-intentional-blank verso pages for pageBreakBefore: right');
+  assert(previewHtml.includes(".folio-blank-page.folio-intentional-blank {") && previewHtml.includes("background: #ffffff !important;"),
+    '@media print must force intentionally blank pages to pure white (#ffffff)');
   assert(previewHtml.includes('id="print-bleed-check"') && previewHtml.includes('function togglePrintBleed('),
     'Print sidebar must expose 0.125in bleed toggle');
   assert(previewHtml.includes("window.addEventListener('beforeunload'"),
@@ -2420,6 +2424,8 @@ runTest('PrintGuardrails', 'Fixes PDF mode switch, trailing blank page, recto in
     'preload.ts exportPdf must forward projectFilePath');
   assert(mainTs.includes("path.dirname(activeProjectFilePath)"),
     'main.ts folioforge:export-pdf must default save dialog to project directory');
+  assert(mainTs.includes("margins: { top: 0, bottom: 0, left: 0, right: 0 }"),
+    'main.ts folioforge:export-pdf must pass zero print margins so CSS page shells are not double-indented');
 });
 
 runTest('PerformanceAndUX', 'Supports debounced live typing, content-visibility, sectionOverrides round-trip, recovery & preflight', () => {

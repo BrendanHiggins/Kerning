@@ -1,12 +1,12 @@
 {
   "success": true,
-  "timestamp": "2026-12-10T04:03:25.984Z",
-  "runtime": "node",
+  "timestamp": "2026-12-10T05:23:42.920Z",
+  "runtime": "bun",
   "artifacts": [
     {
       "name": "Kerning Core Bundle",
       "path": "E:\\GitHub\\press-work\\dist\\bun\\kerning-core.js",
-      "sizeBytes": 752
+      "sizeBytes": 12660372
     },
     {
       "name": "Kerning CLI Executable",
@@ -36,7 +36,7 @@
     {
       "name": "Studio HTML Preview",
       "path": "E:\\GitHub\\press-work\\dist\\web-preview\\index.html",
-      "sizeBytes": 474983
+      "sizeBytes": 475072
     }
   ]
 }
