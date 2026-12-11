@@ -44,6 +44,7 @@ export interface TrimDimensions {
     width: string;
     height: string;
     bleed?: string;
+    bleedEnabled?: boolean;
 }
 export interface MarginSettings {
     inner: string;
@@ -74,6 +75,7 @@ export interface TypographyTheme {
     paragraphStyle?: 'indented' | 'block';
     chapterTopDrop?: string;
     chapterTitleAlign?: 'center' | 'left' | 'right';
+    chapterTitleUnderline?: boolean;
     justifyText: boolean;
     hyphenation: boolean;
     orphans: number;
@@ -167,6 +169,7 @@ export interface BookProject {
     theme: BookTheme;
     sections: BookSection[];
     manuscript?: ManuscriptReference;
+    autoSaveDisabled?: boolean;
     sectionOverrides?: Record<string, Record<string, any>>;
     assets?: Record<string, string>;
 }

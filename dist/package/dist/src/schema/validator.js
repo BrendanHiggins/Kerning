@@ -21,7 +21,8 @@ export function createDefaultTheme(preset = 'us_trade_6x9') {
             preset,
             width: trimData.width,
             height: trimData.height,
-            bleed: '0.125in'
+            bleed: '0in',
+            bleedEnabled: false
         },
         margins: {
             inner: '0.85in', // Binding gutter
@@ -146,7 +147,8 @@ export function validateAndNormalizeBookProject(input) {
                 preset,
                 width: input.theme.trim?.width || defaultForPreset.trim.width,
                 height: input.theme.trim?.height || defaultForPreset.trim.height,
-                bleed: input.theme.trim?.bleed || defaultForPreset.trim.bleed
+                bleed: input.theme.trim?.bleedEnabled ? (input.theme.trim?.bleed || '0.125in') : '0in',
+                ...(typeof input.theme.trim?.bleedEnabled === 'boolean' ? { bleedEnabled: input.theme.trim.bleedEnabled } : {})
             },
             margins: {
                 inner: input.theme.margins?.inner || defaultForPreset.margins.inner,
@@ -254,6 +256,9 @@ export function validateAndNormalizeBookProject(input) {
             path: String(manuscript.path || ''),
             ...(manuscript.absolutePath ? { absolutePath: String(manuscript.absolutePath) } : {})
         };
+    }
+    if (typeof input.autoSaveDisabled === 'boolean') {
+        project.autoSaveDisabled = input.autoSaveDisabled;
     }
     if (input.assets && typeof input.assets === 'object') {
         project.assets = { ...input.assets };

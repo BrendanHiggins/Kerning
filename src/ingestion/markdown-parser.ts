@@ -47,7 +47,16 @@ export class MarkdownParser {
     const sections = this.segmentSections(bodyText);
 
     const theme = createDefaultTheme();
-    if (parsedMeta.headerRule === 'above' || parsedMeta.headerRule === 'true' || parsedMeta.headerRule === true || parsedMeta['header-rule'] === 'above' || parsedMeta['header-rule'] === 'true' || parsedMeta['header-rule'] === true) {
+    if (
+      parsedMeta.headerRule === 'above' ||
+      parsedMeta.headerRule === 'below' ||
+      parsedMeta.headerRule === 'true' ||
+      parsedMeta.headerRule === true ||
+      parsedMeta['header-rule'] === 'above' ||
+      parsedMeta['header-rule'] === 'below' ||
+      parsedMeta['header-rule'] === 'true' ||
+      parsedMeta['header-rule'] === true
+    ) {
       theme.runningHeaders.ruleAbove = true;
     }
     if (parsedMeta.footerRule === 'true' || parsedMeta.footerRule === true || parsedMeta['footer-rule'] === 'true' || parsedMeta['footer-rule'] === true) {

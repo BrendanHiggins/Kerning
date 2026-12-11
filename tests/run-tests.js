@@ -2426,6 +2426,20 @@ runTest('PrintGuardrails', 'Fixes PDF mode switch, trailing blank page, recto in
     'main.ts folioforge:export-pdf must default save dialog to project directory');
   assert(mainTs.includes("margins: { top: 0, bottom: 0, left: 0, right: 0 }"),
     'main.ts folioforge:export-pdf must pass zero print margins so CSS page shells are not double-indented');
+  assert(createDefaultTheme('us_trade_6x9').trim.bleed === '0in' && createDefaultTheme('us_trade_6x9').trim.bleedEnabled === false,
+    'createDefaultTheme must keep print bleed off by default to preserve exact 6x9 KDP trim size');
+  assert(previewHtml.includes("project.theme?.trim?.bleedEnabled === true"),
+    'renderProject must treat print bleed as explicit opt-in via bleedEnabled === true');
+  assert(previewHtml.includes("padding: 0.28in 16px 0.06in 16px;"),
+    '.folio-page-header must position running headers safely inside the top print margin');
+  assert(previewHtml.includes("padding: 0.06in 16px 0.28in 16px;"),
+    '.folio-page-footer must position page numbers safely inside the bottom print margin');
+  assert(mainTs.includes("trim?.bleedEnabled"),
+    'main.ts folioforge:export-pdf must gate extra bleed dimensions on trim.bleedEnabled');
+  assert(previewHtml.includes("if (!arabicStarted || section.startArabicNumbering) rIndex++;"),
+    'paginateSectionList must not consume Arabic Page 1 on a blank verso inserted before Arabic numbering starts');
+  assert(previewHtml.includes("activeAlignClasses") && previewHtml.includes("isSilentHeaderSection") && previewHtml.includes("'dedication'"),
+    'extractContentBlocks must unwrap align-block divs and createPageShell must suppress headers on dedication/epigraph and opening pages');
 });
 
 runTest('PerformanceAndUX', 'Supports debounced live typing, content-visibility, sectionOverrides round-trip, recovery & preflight', () => {
@@ -2498,6 +2512,67 @@ runTest('EpubCoverOptimization', 'Supports non-destructive 1600x2560 cover downs
     metadata: { ...sampleProjectJson.metadata, downscaleCoverOnExport: true }
   });
   assert(valTrue.project.metadata.downscaleCoverOnExport === true, 'Validator must preserve downscaleCoverOnExport: true');
+});
+
+runTest('StudioUXFeatures', 'Supports edit-to-preview scroll sync, 60s silent auto-save toggle, chapter title underline, and dividing line below header', () => {
+  const previewHtml = fs.readFileSync(path.join(rootDir, 'web-preview/index.html'), 'utf8');
+
+  // 1. Edit -> Preview scroll restoration
+  assert(previewHtml.includes('function captureMarkdownScrollAnchor(') && previewHtml.includes('function scrollPreviewToEditAnchor('),
+    'Studio must implement captureMarkdownScrollAnchor and scrollPreviewToEditAnchor');
+  assert(previewHtml.includes("pendingEditAnchor = captureMarkdownScrollAnchor()") && previewHtml.includes("scrollPreviewToEditAnchor(pendingEditAnchor)"),
+    'setViewMode must capture and restore editing position when returning from markdown edit mode');
+
+  // 2. 60s silent auto-save + Disable Auto-Save checkbox
+  assert(previewHtml.includes('id="disable-autosave-check"') && previewHtml.includes('function toggleAutoSaveDisabled('),
+    'Project sidebar must expose per-project Disable Auto-Save checkbox');
+  assert(previewHtml.includes('async function performSilentAutoSave(') && previewHtml.includes('window.__kerningAutoSaveTimer') && previewHtml.includes('60000'),
+    'Studio must register 60s performSilentAutoSave background interval');
+
+  const valAutoOff = validateAndNormalizeBookProject({
+    ...sampleProjectJson,
+    autoSaveDisabled: true
+  });
+  assert(valAutoOff.project.autoSaveDisabled === true, 'Validator must preserve autoSaveDisabled: true');
+
+  // 3. Chapter title underline checkbox & CSS + Dividing Line Below Header
+  assert(previewHtml.includes('id="chapter-title-underline-check"') && previewHtml.includes('function toggleChapterTitleUnderline('),
+    'Chapter & Paragraph Layout section must expose Underline Chapter Titles checkbox');
+  assert(!previewHtml.includes('id="header-underline-check"'),
+    'Running Headers section must not expose removed Underline Running Header checkbox');
+  assert(previewHtml.includes('--chapter-title-decoration') && previewHtml.includes('text-decoration: var(--chapter-title-decoration, none)'),
+    'Studio CSS must style h1.chapter-title with --chapter-title-decoration');
+  assert(previewHtml.includes('Dividing Line Below Header'),
+    'Running Headers section must label the header dividing line as Dividing Line Below Header');
+  const headerInnerIdx = previewHtml.indexOf("inner.className = 'folio-header-inner'");
+  assert(headerInnerIdx !== -1, 'Studio createPageShell must create folio-header-inner');
+  const headerSlice = previewHtml.slice(headerInnerIdx, headerInnerIdx + 450);
+  const textAppendIdx = headerSlice.indexOf('inner.appendChild(textDiv)');
+  const ruleAppendIdx = headerSlice.indexOf('inner.appendChild(rule)');
+  assert(textAppendIdx !== -1 && ruleAppendIdx !== -1 && textAppendIdx < ruleAppendIdx,
+    'Studio createPageShell must append header rule after header text so dividing line appears below header');
+
+  const valUnderline = validateAndNormalizeBookProject({
+    ...sampleProjectJson,
+    theme: {
+      ...sampleProjectJson.theme,
+      typography: {
+        ...sampleProjectJson.theme.typography,
+        chapterTitleUnderline: true
+      }
+    }
+  });
+  assert(valUnderline.project.theme.typography.chapterTitleUnderline === true,
+    'Validator must preserve typography.chapterTitleUnderline: true');
+
+  const underlineThemeCss = new ThemeEngine().generateBaseStyles(valUnderline.project.theme);
+  assert(underlineThemeCss.includes('--chapter-title-decoration: underline') && underlineThemeCss.includes('text-decoration: underline'),
+    'ThemeEngine must emit text-decoration: underline for chapter titles when chapterTitleUnderline is true');
+
+  const underlineEpub = new EpubBuilder().build(valUnderline.project);
+  const underlineEpubCss = underlineEpub.fileEntries['OEBPS/styles.css'] || '';
+  assert(underlineEpubCss.includes('text-decoration: underline'),
+    'EpubBuilder styles.css must emit text-decoration: underline for h1.chapter-title when chapterTitleUnderline is true');
 });
 
 console.log('\n====================================================');

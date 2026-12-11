@@ -34,7 +34,7 @@
       "preset": "us_trade_6x9",
       "width": "6.0in",
       "height": "9.0in",
-      "bleed": "0.125in"
+      "bleed": "0in"
     },
     "margins": {
       "inner": "0.85in",

@@ -81,6 +81,7 @@ export interface TrimDimensions {
   width: string;  // e.g. "5.5in" or "139.7mm"
   height: string; // e.g. "8.5in" or "215.9mm"
   bleed?: string; // e.g. "0.125in" or "3.175mm"
+  bleedEnabled?: boolean; // Explicit opt-in for KDP 0.125" full-bleed PDF export (default false)
 }
 
 export interface MarginSettings {
@@ -114,6 +115,7 @@ export interface TypographyTheme {
   paragraphStyle?: 'indented' | 'block';
   chapterTopDrop?: string;   // e.g. '0.5in'
   chapterTitleAlign?: 'center' | 'left' | 'right';
+  chapterTitleUnderline?: boolean;
   justifyText: boolean;   // true for classic trade book justification
   hyphenation: boolean;   // true for automatic hyphenation
   orphans: number;        // default: 2
@@ -146,7 +148,7 @@ export interface RunningHeadersSettings {
   versoContent: 'book_title' | 'author_name' | 'chapter_title' | 'custom' | 'none';
   versoCustomText?: string;
   showRule: boolean;      // Subtle horizontal rule under header
-  ruleAbove?: boolean;    // Subtle horizontal rule above running header
+  ruleAbove?: boolean;    // Subtle horizontal rule below running header
   rulePosition?: 'above' | 'below' | 'both' | 'none';
   font?: string;
   fontSize?: string;      // e.g. '8.5pt'
@@ -216,6 +218,7 @@ export interface BookProject {
   theme: BookTheme;
   sections: BookSection[];
   manuscript?: ManuscriptReference; // External Markdown manuscript linked to this project
+  autoSaveDisabled?: boolean;       // Per-project opt-out for 60s automatic background saving
   sectionOverrides?: Record<string, Record<string, any>>; // Compact per-section overrides for slim projects
   assets?: Record<string, string>;  // Embedded image assets keyed by filename
 }

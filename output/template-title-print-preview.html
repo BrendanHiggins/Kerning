@@ -24,6 +24,7 @@
   --para-spacing: 0em;
   --chapter-top-drop: 0.5in;
   --chapter-title-align: center;
+  --chapter-title-decoration: none;
   --drop-cap-color: #1e293b;
   --scene-break-symbol: "* * *";
 }
@@ -100,6 +101,7 @@ h1.chapter-title {
   text-align: var(--chapter-title-align, center);
   letter-spacing: 0.05em;
   text-transform: uppercase;
+  
 }
 
 h2.chapter-subtitle {
@@ -659,7 +661,7 @@ figure.folio-figure img.folio-image {
 @page {
   size: 6.0in 9.0in;
   marks: crop;
-  bleed: 0.125in;
+  bleed: 0in;
   margin-top: 0.75in;
   margin-bottom: 0.75in;
 

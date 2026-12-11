@@ -51,6 +51,7 @@ ${fontFaceCss}
   --para-spacing: ${typography.paragraphStyle === 'block' ? (typography.paragraphSpacing || '0.7em') : (typography.paragraphSpacing || '0em')};
   --chapter-top-drop: ${typography.chapterTopDrop || '0.5in'};
   --chapter-title-align: ${typography.chapterTitleAlign || 'center'};
+  --chapter-title-decoration: ${typography.chapterTitleUnderline ? 'underline' : 'none'};
   --drop-cap-color: ${dropCaps.color || '#111827'};
   --scene-break-symbol: "${sceneBreak.type === 'symbol' ? (sceneBreak.symbol || '* * *') : '***'}";
 }
@@ -127,6 +128,7 @@ h1.chapter-title {
   text-align: var(--chapter-title-align, center);
   letter-spacing: 0.05em;
   text-transform: uppercase;
+  ${typography.chapterTitleUnderline ? 'text-decoration: underline;\n  text-underline-offset: 4px;\n  text-decoration-thickness: 1.25px;' : ''}
 }
 
 h2.chapter-subtitle {

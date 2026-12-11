@@ -23,7 +23,8 @@ function createDefaultTheme(preset = "us_trade_6x9") {
       preset,
       width: trimData.width,
       height: trimData.height,
-      bleed: "0.125in"
+      bleed: "0in",
+      bleedEnabled: false
     },
     margins: {
       inner: "0.85in",
@@ -145,7 +146,8 @@ function validateAndNormalizeBookProject(input) {
         preset,
         width: input.theme.trim?.width || defaultForPreset.trim.width,
         height: input.theme.trim?.height || defaultForPreset.trim.height,
-        bleed: input.theme.trim?.bleed || defaultForPreset.trim.bleed
+        bleed: input.theme.trim?.bleedEnabled ? input.theme.trim?.bleed || "0.125in" : "0in",
+        ...typeof input.theme.trim?.bleedEnabled === "boolean" ? { bleedEnabled: input.theme.trim.bleedEnabled } : {}
       },
       margins: {
         inner: input.theme.margins?.inner || defaultForPreset.margins.inner,
@@ -247,6 +249,9 @@ function validateAndNormalizeBookProject(input) {
       path: String(manuscript.path || ""),
       ...manuscript.absolutePath ? { absolutePath: String(manuscript.absolutePath) } : {}
     };
+  }
+  if (typeof input.autoSaveDisabled === "boolean") {
+    project.autoSaveDisabled = input.autoSaveDisabled;
   }
   if (input.assets && typeof input.assets === "object") {
     project.assets = { ...input.assets };
@@ -406,7 +411,7 @@ class MarkdownParser {
       metadata.description = parsedMeta.description;
     const sections = this.segmentSections(bodyText);
     const theme = createDefaultTheme();
-    if (parsedMeta.headerRule === "above" || parsedMeta.headerRule === "true" || parsedMeta.headerRule === true || parsedMeta["header-rule"] === "above" || parsedMeta["header-rule"] === "true" || parsedMeta["header-rule"] === true) {
+    if (parsedMeta.headerRule === "above" || parsedMeta.headerRule === "below" || parsedMeta.headerRule === "true" || parsedMeta.headerRule === true || parsedMeta["header-rule"] === "above" || parsedMeta["header-rule"] === "below" || parsedMeta["header-rule"] === "true" || parsedMeta["header-rule"] === true) {
       theme.runningHeaders.ruleAbove = true;
     }
     if (parsedMeta.footerRule === "true" || parsedMeta.footerRule === true || parsedMeta["footer-rule"] === "true" || parsedMeta["footer-rule"] === true) {
@@ -896,6 +901,7 @@ ${fontFaceCss}
   --para-spacing: ${typography.paragraphStyle === "block" ? typography.paragraphSpacing || "0.7em" : typography.paragraphSpacing || "0em"};
   --chapter-top-drop: ${typography.chapterTopDrop || "0.5in"};
   --chapter-title-align: ${typography.chapterTitleAlign || "center"};
+  --chapter-title-decoration: ${typography.chapterTitleUnderline ? "underline" : "none"};
   --drop-cap-color: ${dropCaps.color || "#111827"};
   --scene-break-symbol: "${sceneBreak.type === "symbol" ? sceneBreak.symbol || "* * *" : "***"}";
 }
@@ -972,6 +978,9 @@ h1.chapter-title {
   text-align: var(--chapter-title-align, center);
   letter-spacing: 0.05em;
   text-transform: uppercase;
+  ${typography.chapterTitleUnderline ? `text-decoration: underline;
+  text-underline-offset: 4px;
+  text-decoration-thickness: 1.25px;` : ""}
 }
 
 h2.chapter-subtitle {
@@ -2582,6 +2591,8 @@ h1.chapter-title {
   text-align: ${chapterTitleAlign};
   letter-spacing: 0.05em;
   text-transform: uppercase;
+  ${typography.chapterTitleUnderline ? `text-decoration: underline;
+  text-underline-offset: 4px;` : ""}
 }
 
 h2.chapter-subtitle {

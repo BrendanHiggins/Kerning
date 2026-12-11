@@ -1022,6 +1022,7 @@ h1.chapter-title {
   text-align: ${chapterTitleAlign};
   letter-spacing: 0.05em;
   text-transform: uppercase;
+  ${typography.chapterTitleUnderline ? 'text-decoration: underline;\n  text-underline-offset: 4px;' : ''}
 }
 
 h2.chapter-subtitle {

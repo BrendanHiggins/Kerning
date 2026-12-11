@@ -833,7 +833,8 @@ ipcMain.handle('folioforge:export-pdf', async (_event, payload: { project: BookP
       return val.toLowerCase().includes('mm') ? num / 25.4 : num;
     };
     const trim = payload.project?.theme?.trim;
-    const bleedIn = trim?.bleed ? parseInches(trim.bleed, 0) : 0;
+    const isBleedActive = Boolean(trim?.bleedEnabled);
+    const bleedIn = isBleedActive ? parseInches(trim?.bleed || '0.125in', 0.125) : 0;
     const pageWidthIn = parseInches(trim?.width, 6) + (bleedIn > 0 ? bleedIn : 0);
     const pageHeightIn = parseInches(trim?.height, 9) + (bleedIn > 0 ? bleedIn * 2 : 0);
 
