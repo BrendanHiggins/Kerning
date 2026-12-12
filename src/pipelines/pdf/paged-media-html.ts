@@ -8,6 +8,7 @@
 
 import { BookProject, BookSection } from '../../types/book.js';
 import { CssPagedMediaCompiler } from '../../engine/css-paged-media.js';
+import { hyphenateHtml } from '../../engine/hyphenator.js';
 
 export interface PagedMediaHtmlOptions {
   includePagedJsScript?: boolean;
@@ -270,17 +271,49 @@ ${sectionsHtml}
   }
 
   private generateSectionsHtml(project: BookProject): string {
-    const { sections } = project;
+    const omitTocInPdf = project.theme?.toc?.omitInPdf === true;
+    const sections = (project.sections || []).filter(sec => {
+      if (omitTocInPdf && sec.subType === 'table_of_contents') return false;
+      return true;
+    });
     let isFirstBodySection = true;
 
     const dropCapSetting = project.theme?.dropCaps;
+    const forcePartRecto = project.theme?.pageNumbers?.forcePartRecto ?? true;
+    const forceChapterRecto = project.theme?.pageNumbers?.forceChapterRecto ?? false;
+    const hyphenationEnabled = project.theme?.typography?.hyphenation !== false;
+    const overrides = (project as any).sectionOverrides || {};
+    const nonHyphenatedSubTypes = new Set([
+      'title_page',
+      'copyright',
+      'part_banner',
+      'table_of_contents',
+      'half_title',
+      'dedication'
+    ]);
 
     return sections.map(section => {
-      const breakClass = section.pageBreakBefore === 'right'
+      const ovKey = `${section.subType || ''}:${section.title || ''}`;
+      const explicitOverride = overrides[ovKey]?.pageBreakBefore || overrides[section.id]?.pageBreakBefore;
+      let effectiveBreak: string;
+      if (explicitOverride && explicitOverride !== 'auto') {
+        effectiveBreak = explicitOverride;
+      } else if (section.pageBreakBefore === 'left') {
+        effectiveBreak = 'left';
+      } else if (section.subType === 'part_banner') {
+        effectiveBreak = forcePartRecto ? 'right' : 'always';
+      } else if (section.type === 'body') {
+        effectiveBreak = forceChapterRecto ? 'right' : 'always';
+      } else {
+        effectiveBreak = section.pageBreakBefore || 'always';
+      }
+
+      const afterPartClass = (section.subType === 'part_banner' && forcePartRecto) ? 'section-break-after-right' : '';
+      const breakClass = (effectiveBreak === 'right'
         ? 'section-break-right'
-        : section.pageBreakBefore === 'always'
+        : effectiveBreak === 'always'
         ? 'section-break-always'
-        : '';
+        : '') + (afterPartClass ? ` ${afterPartClass}` : '');
 
       const isChapter = section.dropCap ?? (section.type === 'body');
       const isSmallCaps = dropCapSetting?.enabled && isChapter && dropCapSetting.style?.startsWith('smallcaps');
@@ -302,6 +335,9 @@ ${sectionsHtml}
         const count = dropCapSetting.style?.includes('5') ? 5 : 3;
         const isBold = !!dropCapSetting.style?.includes('bold');
         content = this.wrapLeadInWords(content, count, isBold);
+      }
+      if (hyphenationEnabled && content && !nonHyphenatedSubTypes.has(section.subType || '')) {
+        content = hyphenateHtml(content);
       }
 
       return `

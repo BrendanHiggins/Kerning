@@ -1,17 +1,17 @@
 {
   "success": true,
-  "timestamp": "2026-12-11T05:39:16.912Z",
+  "timestamp": "2026-12-12T04:16:34.722Z",
   "runtime": "bun",
   "artifacts": [
     {
       "name": "Kerning Core Bundle",
       "path": "E:\\GitHub\\press-work\\dist\\bun\\kerning-core.js",
-      "sizeBytes": 12661064
+      "sizeBytes": 12681222
     },
     {
       "name": "Kerning CLI Executable",
       "path": "E:\\GitHub\\press-work\\dist\\bun\\kerning-cli.js",
-      "sizeBytes": 133768
+      "sizeBytes": 153893
     },
     {
       "name": "Electron Main Process",
@@ -36,7 +36,7 @@
     {
       "name": "Studio HTML Preview",
       "path": "E:\\GitHub\\press-work\\dist\\web-preview\\index.html",
-      "sizeBytes": 487556
+      "sizeBytes": 518472
     }
   ]
 }

@@ -42,6 +42,7 @@ ${fontFaceCss}
   --inset-font-size: ${typography.insetFontSize || '9.5pt'};
   --header-font-size: ${runningHeaders?.fontSize || '8.5pt'};
   --base-line-height: ${typography.baseLineHeight};
+  --body-letter-spacing: ${typography.letterSpacing || '0em'};
   --text-indent: ${typography.paragraphStyle === 'block' ? '0em' : typography.textIndent};
   --para-spacing: ${typography.paragraphStyle === 'block' ? (typography.paragraphSpacing || '0.7em') : (typography.paragraphSpacing || '0em')};
   --chapter-top-drop: ${typography.chapterTopDrop || '0.5in'};
@@ -60,9 +61,11 @@ body {
   margin: 0;
   padding: 0;
   text-rendering: optimizeLegibility;
+  font-kerning: normal;
   font-variant-numeric: proportional-nums;
-  ${typography.justifyText ? 'text-align: justify;' : 'text-align: left;'}
-  ${typography.hyphenation ? 'hyphens: auto; -webkit-hyphens: auto;' : 'hyphens: none;'}
+  text-align: left;
+  hyphens: none;
+  -webkit-hyphens: none;
   orphans: ${typography.orphans};
   widows: ${typography.widows};
 }
@@ -73,6 +76,8 @@ h1, h2, h3, h4 {
   font-weight: 600;
   line-height: 1.25;
   text-align: center;
+  hyphens: none;
+  -webkit-hyphens: none;
   break-after: avoid;
   page-break-after: avoid;
 }
@@ -147,6 +152,11 @@ p {
   margin-top: 0;
   margin-bottom: var(--para-spacing, 0);
   text-indent: var(--text-indent);
+  letter-spacing: var(--body-letter-spacing, 0em);
+  font-kerning: normal;
+  font-feature-settings: "kern" 1, "liga" 1;
+  ${typography.justifyText ? 'text-align: justify;' : 'text-align: left;'}
+  ${typography.hyphenation ? 'hyphens: auto; -webkit-hyphens: auto;' : 'hyphens: none; -webkit-hyphens: none;'}
 }
 
 /* Unordered & Ordered Lists */
@@ -328,6 +338,8 @@ p:has(> .align-block)::first-letter,
 p:has(> .inset-text)::first-letter,
 .no-indent-block p::first-letter,
 .no-indent-block::first-letter,
+.keep-together-block p::first-letter,
+.keep-together-block::first-letter,
 p.no-indent::first-letter,
 p:has(> .no-indent-block)::first-letter,
 .vpos-block p::first-letter,
@@ -419,6 +431,13 @@ hr:not(.scene-break) + p {
 blockquote, .inset-text, pre, code {
   font-family: var(--inset-font);
   font-size: var(--inset-font-size, 9.5pt);
+  font-style: normal;
+  text-align: left;
+  hyphens: none;
+  -webkit-hyphens: none;
+  font-variant-ligatures: none;
+  font-feature-settings: "liga" 0;
+  letter-spacing: 0;
 }
 
 blockquote {
@@ -427,13 +446,29 @@ blockquote {
   border: none;
   background: transparent;
   font-style: normal;
-  break-inside: avoid;
-  page-break-inside: avoid;
+  text-align: left;
+  hyphens: none;
+  -webkit-hyphens: none;
+  break-inside: auto;
+  page-break-inside: auto;
+  orphans: 2;
+  widows: 2;
 }
 
 blockquote p {
   text-indent: 0;
   margin-bottom: 0.5em;
+  text-align: left;
+  hyphens: none;
+  -webkit-hyphens: none;
+  font-style: normal;
+}
+
+.keep-together-block {
+  display: block;
+  width: 100%;
+  break-inside: avoid !important;
+  page-break-inside: avoid !important;
 }
 
 /* 1-Line Vertical Spacer Breaks (Single backslash \ in manuscript) */
@@ -478,7 +513,14 @@ p:has(> .no-indent-block) {
   text-indent: 0 !important;
 }
 .align-right, .align-right p { text-align: right !important; text-indent: 0 !important; }
-.align-justify, .align-justify p { text-align: justify !important; }
+.align-justify,
+.align-justify p,
+.align-justify blockquote,
+.align-justify blockquote p,
+blockquote.align-justify,
+blockquote.align-justify p {
+  text-align: justify !important;
+}
 
 .vpos-block {
   display: block;
@@ -570,6 +612,14 @@ figure.folio-figure img.folio-image {
   letter-spacing: 0.08em;
   break-after: avoid;
   page-break-after: avoid;
+}
+
+.toc-container,
+.toc-list,
+.toc-entry {
+  text-align: left;
+  hyphens: none;
+  -webkit-hyphens: none;
 }
 
 .toc-list {
@@ -687,6 +737,8 @@ figure.folio-figure img.folio-image {
   text-indent: 0 !important;
   margin-bottom: 0.8em;
   text-align: left;
+  hyphens: none;
+  -webkit-hyphens: none;
 }
 
 .section-dedication,

@@ -39,6 +39,7 @@ export function createDefaultTheme(preset = 'us_trade_6x9') {
             headingFontSize: '18pt',
             insetFontSize: '9.5pt',
             baseLineHeight: 1.45,
+            letterSpacing: '0em',
             textIndent: '1.5em',
             paragraphSpacing: '0em',
             paragraphStyle: 'indented',
@@ -78,11 +79,14 @@ export function createDefaultTheme(preset = 'us_trade_6x9') {
             frontmatterFormat: 'roman',
             bodyFormat: 'arabic',
             startOnFirstChapter: true,
-            suppressOnFirstPageOfSection: true
+            suppressOnFirstPageOfSection: true,
+            forcePartRecto: true,
+            forceChapterRecto: false
         },
         toc: {
             enabled: true,
             includePartBreakers: true,
+            omitInPdf: false,
             title: 'Contents'
         }
     };
@@ -160,6 +164,7 @@ export function validateAndNormalizeBookProject(input) {
                 ...defaultForPreset.typography,
                 ...(input.theme.typography || {}),
                 baseLineHeight: input.theme.typography?.baseLineHeight ?? input.theme.typography?.lineHeight ?? defaultForPreset.typography.baseLineHeight,
+                letterSpacing: input.theme.typography?.letterSpacing ?? defaultForPreset.typography.letterSpacing,
                 textIndent: input.theme.typography?.textIndent ?? input.theme.typography?.paragraphIndent ?? defaultForPreset.typography.textIndent
             },
             dropCaps: {
@@ -179,11 +184,18 @@ export function validateAndNormalizeBookProject(input) {
             },
             pageNumbers: {
                 ...defaultForPreset.pageNumbers,
-                ...(input.theme.pageNumbers || {})
+                ...(input.theme.pageNumbers || {}),
+                forcePartRecto: typeof input.theme.pageNumbers?.forcePartRecto === 'boolean'
+                    ? input.theme.pageNumbers.forcePartRecto
+                    : (defaultForPreset.pageNumbers.forcePartRecto ?? true),
+                forceChapterRecto: typeof input.theme.pageNumbers?.forceChapterRecto === 'boolean'
+                    ? input.theme.pageNumbers.forceChapterRecto
+                    : (defaultForPreset.pageNumbers.forceChapterRecto ?? false)
             },
             toc: {
                 enabled: (input.theme.toc?.enabled !== undefined ? input.theme.toc.enabled : defaultForPreset.toc?.enabled) ?? true,
                 includePartBreakers: (input.theme.toc?.includePartBreakers !== undefined ? input.theme.toc.includePartBreakers : defaultForPreset.toc?.includePartBreakers) ?? true,
+                omitInPdf: (input.theme.toc?.omitInPdf !== undefined ? input.theme.toc.omitInPdf : defaultForPreset.toc?.omitInPdf) ?? false,
                 title: input.theme.toc?.title || defaultForPreset.toc?.title || 'Contents'
             },
             customCss: input.theme.customCss || ''

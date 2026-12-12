@@ -110,6 +110,7 @@ export interface TypographyTheme {
   headingFontSize?: string; // e.g. '18pt'
   insetFontSize?: string;   // e.g. '9.5pt'
   baseLineHeight: number; // e.g. 1.45
+  letterSpacing?: string; // e.g. '0em', '-0.01em', '0.01em' (body prose tracking)
   textIndent: string;     // First line indent e.g. '1.5em'
   paragraphSpacing?: string; // e.g. '0em' or '0.7em'
   paragraphStyle?: 'indented' | 'block';
@@ -162,11 +163,14 @@ export interface PageNumberSettings {
   startOnFirstChapter: boolean;                  // Reset to page 1 at chapter 1
   suppressOnFirstPageOfSection: boolean;         // Hide on chapter title pages
   showRule?: boolean;                            // Subtle horizontal rule above page number in footer
+  forcePartRecto?: boolean;                      // Force Part/Book dividers onto right page (recto) + blank verso behind
+  forceChapterRecto?: boolean;                   // Force chapters onto right page (recto)
 }
 
 export interface TocSettings {
   enabled: boolean;
   includePartBreakers: boolean;
+  omitInPdf?: boolean;
   title?: string;
 }
 

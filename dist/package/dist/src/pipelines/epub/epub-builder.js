@@ -820,8 +820,9 @@ body {
   background-color: transparent;
   margin: 0;
   padding: 0;
-  ${typography.justifyText ? 'text-align: justify;' : 'text-align: left;'}
-  ${typography.hyphenation ? 'hyphens: auto; -webkit-hyphens: auto;' : 'hyphens: none;'}
+  text-align: left;
+  hyphens: none;
+  -webkit-hyphens: none;
   orphans: ${typography.orphans || 2};
   widows: ${typography.widows || 2};
 }
@@ -910,6 +911,8 @@ p {
   margin-bottom: ${paraSpacing};
   text-indent: ${textIndent};
   color: inherit;
+  ${typography.justifyText ? 'text-align: justify;' : 'text-align: left;'}
+  ${typography.hyphenation ? 'hyphens: auto; -webkit-hyphens: auto;' : 'hyphens: none; -webkit-hyphens: none;'}
 }
 
 ul, ol {
@@ -1056,9 +1059,13 @@ hr.plain-rule {
 }
 
 /* Secondary / Inset Font (logs, letters, code, system UI) */
-.inset-text, pre, code {
+blockquote, .inset-text, pre, code {
   font-family: ${insetFont};
   font-size: ${insetFontSize};
+  font-style: normal;
+  text-align: left;
+  hyphens: none;
+  -webkit-hyphens: none;
 }
 
 p.no-indent,
@@ -1071,6 +1078,19 @@ p.no-indent,
 .align-left, .align-left p { text-align: left !important; text-indent: 0 !important; }
 .align-center, .align-center p { text-align: center !important; text-indent: 0 !important; }
 .align-right, .align-right p { text-align: right !important; text-indent: 0 !important; }
+.align-justify,
+.align-justify p,
+.align-justify blockquote,
+.align-justify blockquote p,
+blockquote.align-justify,
+blockquote.align-justify p {
+  text-align: justify !important;
+}
+
+.keep-together-block {
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
 
 .vpos-block {
   margin-top: 1.2em;
@@ -1109,11 +1129,22 @@ img.folio-image {
 
 blockquote {
   margin: 1.2em 1.6em;
-  font-style: italic;
+  font-family: ${insetFont};
+  font-size: ${insetFontSize};
+  font-style: normal;
+  text-align: left;
+  hyphens: none;
+  -webkit-hyphens: none;
+  break-inside: auto;
+  page-break-inside: auto;
 }
 blockquote p {
   text-indent: 0 !important;
   margin-bottom: 0.5em;
+  text-align: left;
+  hyphens: none;
+  -webkit-hyphens: none;
+  font-style: normal;
 }
 
 /* Frontmatter Specifics */

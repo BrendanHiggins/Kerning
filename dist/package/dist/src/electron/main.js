@@ -728,13 +728,19 @@ ipcMain.handle('folioforge:save-markdown', async (event, payload) => {
         return { canceled: false, error: err.message };
     }
 });
+function formatExportDate(date = new Date()) {
+    const mm = String(date.getMonth() + 1).padStart(2, '0');
+    const dd = String(date.getDate()).padStart(2, '0');
+    const yyyy = date.getFullYear();
+    return `${mm}-${dd}-${yyyy}`;
+}
 ipcMain.handle('folioforge:export-epub', async (_event, payload) => {
     try {
         let targetPath = payload.targetPath;
         const activeProjectFilePath = payload.projectFilePath || lastOpenedFilePath || undefined;
         if (!targetPath) {
             const win = mainWindow || BrowserWindow.getFocusedWindow() || undefined;
-            const defaultName = `${desktopBridge.slugify(payload.project.metadata?.title || 'novel')}.epub`;
+            const defaultName = `${desktopBridge.slugify(payload.project.metadata?.title || 'novel')}-${formatExportDate()}.epub`;
             const defaultDir = activeProjectFilePath ? path.dirname(activeProjectFilePath) : path.join(rootDir, 'output');
             if (!activeProjectFilePath && !fs.existsSync(defaultDir)) {
                 fs.mkdirSync(defaultDir, { recursive: true });
@@ -771,7 +777,7 @@ ipcMain.handle('folioforge:export-pdf', async (_event, payload) => {
         const win = mainWindow || BrowserWindow.getFocusedWindow() || undefined;
         const activeProjectFilePath = payload.projectFilePath || lastOpenedFilePath || undefined;
         if (!targetPath) {
-            const defaultName = `${desktopBridge.slugify(payload.project.metadata?.title || 'novel')}-press-ready.pdf`;
+            const defaultName = `${desktopBridge.slugify(payload.project.metadata?.title || 'novel')}-${formatExportDate()}.pdf`;
             const defaultDir = activeProjectFilePath ? path.dirname(activeProjectFilePath) : path.join(rootDir, 'output');
             if (!activeProjectFilePath && !fs.existsSync(defaultDir)) {
                 fs.mkdirSync(defaultDir, { recursive: true });

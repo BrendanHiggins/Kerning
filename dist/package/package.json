@@ -2,7 +2,7 @@
   "name": "kerning-desktop",
   "productName": "Kerning",
   "desktopName": "kerning.desktop",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Kerning Desktop Studio — The Easy Book Formatter: Long-form Book Layout & Multi-Format Publishing",
   "main": "dist/electron/main.js",
   "type": "module",

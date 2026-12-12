@@ -263,6 +263,11 @@ section.section-break-right {
   page-break-before: right;
 }
 
+section.section-break-after-right {
+  break-after: right;
+  page-break-after: right;
+}
+
 section.section-break-always {
   break-before: page;
   page-break-before: always;

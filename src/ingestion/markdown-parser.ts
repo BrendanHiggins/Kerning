@@ -195,7 +195,7 @@ export class MarkdownParser {
         headerArt,
         htmlContent,
         markdownContent: rawContent,
-        pageBreakBefore: type === 'body' ? 'right' : 'always',
+        pageBreakBefore: subType === 'part_banner' ? 'right' : 'always',
         dropCap: isChapter,
         showInToc,
         showTitleInPrint: subType !== 'part_banner' ? showTitleInPrint : false
@@ -285,11 +285,14 @@ export class MarkdownParser {
       return `@@KERNINGFN:${info.num}@@`;
     });
 
-    // Keep multi-paragraph content inside paired alignment, no-indent, or vertical-position blocks together
+    // Keep multi-paragraph content inside paired alignment, no-indent, keep-together, or vertical-position blocks together
     preMd = preMd.replace(
-      /(\[(?:top|middle|bottom|pos:\d+%?|center-(?:top|0%?|25%?|middle|50%?|75%?|bottom|100%?)|left|center|right|justify|no[-_]?indent|flush(?:-left)?)\])([\s\S]*?)(\[\/(?:top|middle|bottom|pos(?::\d+%?)?|center(?:-(?:top|0%?|25%?|middle|50%?|75%?|bottom|100%?))?|left|center|right|justify|no[-_]?indent|flush(?:-left)?)\])/gi,
+      /(\[(?:top|middle|bottom|pos:\d+%?|center-(?:top|0%?|25%?|middle|50%?|75%?|bottom|100%?)|left|center|right|justify|no[-_]?indent|flush(?:-left)?|keep[-_]?together|no[-_]?break|keep)\])([\s\S]*?)(\[\/(?:top|middle|bottom|pos(?::\d+%?)?|center(?:-(?:top|0%?|25%?|middle|50%?|75%?|bottom|100%?))?|left|center|right|justify|no[-_]?indent|flush(?:-left)?|keep[-_]?together|no[-_]?break|keep)\])/gi,
       (_m, open, inner, close) => {
-        const joined = inner.trim().replace(/\r?\n\r?\n/g, '<br /><br />\n');
+        const isKeep = /^\[(?:keep[-_]?together|no[-_]?break|keep)\]$/i.test(open);
+        const joined = isKeep
+          ? inner.trim().replace(/\r?\n\r?\n+/g, '\n@@KERNING_PARA_BREAK@@\n')
+          : inner.trim().replace(/\r?\n\r?\n/g, '<br /><br />\n');
         return `${open}${joined}${close}`;
       }
     );
@@ -385,6 +388,29 @@ export class MarkdownParser {
         const quoteContent = quoteLines.join('\n');
         htmlBlocks.push(`<blockquote><p>${this.inlineMarkdown(quoteContent, true)}</p></blockquote>`);
         continue;
+      }
+
+      // Check for keep-together / no-break block wrapper ([keep-together], [no-break], [nobreak], [keep])
+      const keepTogetherMatch = para.match(/^\[(keep[-_]?together|no[-_]?break|keep)\]([\s\S]*)\[\/(?:keep[-_]?together|no[-_]?break|keep)\]$/i);
+      if (keepTogetherMatch) {
+        const restoredInner = keepTogetherMatch[2]
+          .replace(/@@KERNING_PARA_BREAK@@/g, '\n\n')
+          .trim();
+        const innerHtml = this.markdownToSemanticHtml(restoredInner, subType, sectionKey);
+        htmlBlocks.push(`<div class="keep-together-block">${innerHtml}</div>`);
+        continue;
+      }
+
+      // Check for alignment wrapper around blockquotes (e.g. [justify]\n> ...\n[/justify])
+      const alignBlockMatch = para.match(/^\[(left|center|right|justify)\]([\s\S]*)\[\/\1\]$/i);
+      if (alignBlockMatch) {
+        const alignKind = alignBlockMatch[1].toLowerCase();
+        const alignInner = alignBlockMatch[2].replace(/<br \/><br \/>/g, '\n\n').trim();
+        if (/^\s*>/m.test(alignInner)) {
+          const innerHtml = this.markdownToSemanticHtml(alignInner, subType, sectionKey);
+          htmlBlocks.push(`<div class="align-block align-${alignKind}">${innerHtml}</div>`);
+          continue;
+        }
       }
 
       // Check for no-indent block wrapper ([no-indent], [noindent], [no_indent], [flush], [flush-left])

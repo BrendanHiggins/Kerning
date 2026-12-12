@@ -104,7 +104,7 @@ export class SemanticNormalizer {
      */
     normalizeParagraphs(html) {
         // Convert generic <div> blocks to <p> if they don't carry semantic Kerning classes
-        html = html.replace(/<div(?![^>]*\bclass="(?:vpos-block|align-block|no-indent-block|page-break|title-page-container|part-banner-container|section-copyright|section-dedication))[^>]*>(.*?)<\/div>/gis, '$1');
+        html = html.replace(/<div(?![^>]*\bclass="(?:vpos-block|align-block|no-indent-block|keep-together-block|page-break|title-page-container|part-banner-container|section-copyright|section-dedication))[^>]*>(.*?)<\/div>/gis, '$1');
         // Ensure non-empty lines outside block tags are wrapped in <p>
         const lines = html.split('\n');
         const resultLines = [];

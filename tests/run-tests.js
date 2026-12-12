@@ -30,6 +30,8 @@ import {
   DocxImporter,
   ThemeEngine,
   CssPagedMediaCompiler,
+  hyphenateWord,
+  hyphenateHtml,
   ZipPackager,
   EpubBuilder,
   PagedMediaHtmlGenerator,
@@ -2573,6 +2575,169 @@ runTest('StudioUXFeatures', 'Supports edit-to-preview scroll sync, 60s silent au
   const underlineEpubCss = underlineEpub.fileEntries['OEBPS/styles.css'] || '';
   assert(underlineEpubCss.includes('text-decoration: underline'),
     'EpubBuilder styles.css must emit text-decoration: underline for h1.chapter-title when chapterTitleUnderline is true');
+
+  // 4. Sidebar Preflight Check button removed & default export filenames use booktitle-date
+  assert(!previewHtml.includes('<span>Preflight Check</span>'),
+    'Sidebar publish actions must not include removed Preflight Check button');
+  const electronMainTs = fs.readFileSync(path.join(rootDir, 'src/electron/main.ts'), 'utf8');
+  assert(
+    electronMainTs.includes('function formatExportDate(') &&
+    electronMainTs.includes('}-${formatExportDate()}.epub`') &&
+    electronMainTs.includes('}-${formatExportDate()}.pdf`') &&
+    !electronMainTs.includes('-press-ready.pdf'),
+    'Electron export handlers must default to booktitle-MM-DD-YYYY.{epub,pdf}'
+  );
+});
+
+runTest('Hyphenator', 'Inserts English soft hyphens in prose while skipping short, caps, URLs, blockquotes & code', () => {
+  const SHY = '\u00AD';
+  const hyphIntel = hyphenateWord('intelligence');
+  assert(hyphIntel.includes(SHY) && hyphIntel.replace(/\u00AD/g, '') === 'intelligence',
+    `Expected soft hyphens in "intelligence", got ${JSON.stringify(hyphIntel)}`);
+  assert(hyphenateWord('Hello') === 'Hello', 'Short words (<6 chars) must remain untouched');
+  assert(hyphenateWord('QUANTUM') === 'QUANTUM', 'ALL-CAPS words must remain untouched');
+  assert(hyphenateWord('PRV-4') === 'PRV-4', 'Code tokens with digits/hyphens must remain untouched');
+  assert(hyphenateWord('https://example.com') === 'https://example.com', 'URLs must remain untouched');
+
+  const inputHtml = [
+    '<p>Intelligence agencies monitored electromagnetic transmissions immediately.</p>',
+    '<blockquote><p>DETECTION WARP COORDINATES: QUANTUM AUTHORIZATION ACCEPTED</p></blockquote>',
+    '<h1>CHAPTER TELEMETRY CONFIGURATION</h1>',
+    '<p>Use <span class="inset-text">transmission_buffer</span> and <code>calibration_matrix</code> carefully.</p>',
+    '<div class="section-copyright"><p>Unauthorized reproduction prohibited.</p></div>'
+  ].join('\n');
+  const outHtml = hyphenateHtml(inputHtml);
+  assert(outHtml.includes(`In${SHY}tel${SHY}li${SHY}gence`), 'Prose <p> words must be soft-hyphenated');
+  assert(outHtml.includes('<blockquote><p>DETECTION WARP COORDINATES: QUANTUM AUTHORIZATION ACCEPTED</p></blockquote>'),
+    'Blockquotes must never be hyphenated');
+  assert(outHtml.includes('<h1>CHAPTER TELEMETRY CONFIGURATION</h1>'), 'Headings must never be hyphenated');
+  assert(outHtml.includes('<span class="inset-text">transmission_buffer</span>'), '.inset-text spans must never be hyphenated');
+  assert(outHtml.includes('<code>calibration_matrix</code>'), '<code> spans must never be hyphenated');
+  assert(outHtml.includes('<div class="section-copyright"><p>Unauthorized reproduction prohibited.</p></div>'),
+    '.section-copyright blocks must never be hyphenated');
+});
+
+runTest('KeepTogetherAndJustification', 'Supports [keep-together]/[no-break], non-inherited justification, and breakable blockquotes', () => {
+  const md = [
+    '# Chapter 1: Test',
+    '',
+    'Normal paragraph text here.',
+    '',
+    '[keep-together]',
+    '> LINE ONE',
+    '> LINE TWO',
+    '[/keep-together]',
+    '',
+    '[no-break]',
+    'Keep these sentences together on one page.',
+    '[/no-break]',
+    '',
+    '[justify]',
+    '> Deliberately justified inset quote here.',
+    '[/justify]'
+  ].join('\n');
+
+  const parsed = new MarkdownParser().parseToProject(md, { title: 'Test' });
+  const ch1 = parsed.sections.find(s => s.subType === 'chapter');
+  assert(ch1 !== undefined, 'Expected Chapter 1 section');
+  assert(ch1.htmlContent.includes('<div class="keep-together-block"><blockquote>'),
+    '[keep-together] wrapping a blockquote must produce <div class="keep-together-block"><blockquote>');
+  assert((ch1.htmlContent.match(/keep-together-block/g) || []).length >= 2,
+    '[no-break] alias must also produce keep-together-block');
+  assert(ch1.htmlContent.includes('<div class="align-block align-justify"><blockquote>'),
+    '[justify] wrapping a blockquote must produce <div class="align-block align-justify"><blockquote>');
+
+  const defTheme = createDefaultTheme();
+  const baseCss = new ThemeEngine().generateBaseStyles(defTheme);
+  assert(baseCss.includes('body {') && !/body\s*\{[^}]*text-align:\s*justify/.test(baseCss),
+    'ThemeEngine body rule must NOT inherit text-align: justify');
+  assert(/blockquote\s*\{[^}]*text-align:\s*left;[^}]*break-inside:\s*auto;/s.test(baseCss),
+    'ThemeEngine blockquote must default to text-align: left and break-inside: auto');
+  assert(baseCss.includes('.keep-together-block') && baseCss.includes('break-inside: avoid !important;'),
+    'ThemeEngine must enforce break-inside: avoid !important on .keep-together-block');
+  assert(baseCss.includes('.align-justify blockquote'),
+    'ThemeEngine must allow explicit .align-justify to justify wrapped blockquotes');
+
+  const epub = new EpubBuilder().build({ ...sampleProjectJson, theme: defTheme });
+  const epubCss = epub.fileEntries['OEBPS/styles.css'] || '';
+  assert(!/body\s*\{[^}]*text-align:\s*justify/.test(epubCss),
+    'EpubBuilder body rule must NOT inherit text-align: justify');
+  assert(/blockquote\s*\{[^}]*text-align:\s*left;[^}]*break-inside:\s*auto;/s.test(epubCss),
+    'EpubBuilder blockquote must default to left-aligned and break-inside: auto');
+
+  const previewHtml = fs.readFileSync(path.join(rootDir, 'web-preview/index.html'), 'utf8');
+  assert(previewHtml.includes("!child.classList.contains('keep-together-block')"),
+    'web-preview extractContentBlocks must protect keep-together-block divs from unwrapping');
+  assert(previewHtml.includes('blockquote-split-head') && previewHtml.includes('blockquote-split-tail'),
+    'web-preview pagination must support splitting overflowing blockquotes');
+});
+
+runTest('PaginationAndOmitTocInPdf', 'Supports forcePartRecto, forceChapterRecto, omitInPdf, copyright number suppression, and tracking', () => {
+  const defTheme = createDefaultTheme();
+  assert(defTheme.pageNumbers.forcePartRecto === true, 'Default forcePartRecto must be true');
+  assert(defTheme.pageNumbers.forceChapterRecto === false, 'Default forceChapterRecto must be false');
+  assert(defTheme.toc?.omitInPdf === false, 'Default toc.omitInPdf must be false');
+  assert(defTheme.typography.letterSpacing === '0em', 'Default typography.letterSpacing must be 0em');
+
+  const md = [
+    '# PART ONE',
+    '',
+    '# Prologue',
+    '',
+    'Intelligence systems monitored the perimeter immediately.',
+    '',
+    '# Chapter 1: Arrival',
+    '',
+    'Transmission confirmed.'
+  ].join('\n');
+  const proj = new MarkdownParser().parseToProject(md, { title: 'Arbiter' });
+  proj.sections.unshift({
+    id: 'sec-toc',
+    type: 'frontmatter',
+    subType: 'table_of_contents',
+    title: 'Contents',
+    htmlContent: '',
+    pageBreakBefore: 'right',
+    showInToc: false,
+    showTitleInPrint: false
+  });
+  proj.theme.toc = { enabled: true, includePartBreakers: true, omitInPdf: true, title: 'Contents' };
+  proj.theme.pageNumbers.forcePartRecto = true;
+  proj.theme.pageNumbers.forceChapterRecto = false;
+
+  const pdfHtml = new PagedMediaHtmlGenerator().generate(proj, { enablePreviewToolbar: false, includePagedJsScript: false });
+  assert(!pdfHtml.includes('folio-section-table_of_contents'),
+    'PagedMediaHtmlGenerator must omit table_of_contents section when toc.omitInPdf is true');
+  assert(pdfHtml.includes('folio-section-part_banner') && pdfHtml.includes('section-break-after-right'),
+    'PagedMediaHtmlGenerator must emit section-break-after-right on part_banner when forcePartRecto is true');
+  const sec3Always = pdfHtml.match(/<section id="sec-3"[^>]*>/)?.[0] || '';
+  assert(sec3Always.includes('section-break-always'),
+    `PagedMediaHtmlGenerator must emit section-break-always on chapters when forceChapterRecto is false (got: ${sec3Always})`);
+  assert(pdfHtml.includes('\u00AD'),
+    'PagedMediaHtmlGenerator must inject soft hyphens into prose when typography.hyphenation is true');
+
+  proj.theme.pageNumbers.forceChapterRecto = true;
+  const pdfHtmlRectoCh = new PagedMediaHtmlGenerator().generate(proj, { enablePreviewToolbar: false, includePagedJsScript: false });
+  const sec3Recto = pdfHtmlRectoCh.match(/<section id="sec-3"[^>]*>/)?.[0] || '';
+  assert(sec3Recto.includes('section-break-right'),
+    `PagedMediaHtmlGenerator must emit section-break-right on chapters when forceChapterRecto is true (got: ${sec3Recto})`);
+
+  // EPUB must STILL generate its TOC even when toc.omitInPdf is true
+  const epub = new EpubBuilder().build(proj);
+  assert(Boolean(epub.fileEntries['OEBPS/toc.xhtml']),
+    'EpubBuilder must keep EPUB TOC intact even when toc.omitInPdf is true');
+
+  const previewHtml = fs.readFileSync(path.join(rootDir, 'web-preview/index.html'), 'utf8');
+  assert(previewHtml.includes('id="force-part-recto-check"') && previewHtml.includes('id="force-chapter-recto-check"'),
+    'Studio sidebar must expose forcePartRecto and forceChapterRecto checkboxes');
+  assert(previewHtml.includes('id="toc-omit-pdf-check"') && previewHtml.includes('function toggleTocOmitInPdf('),
+    'Studio sidebar must expose Omit TOC on PDF Export checkbox and handler');
+  assert(previewHtml.includes('id="letterspacing-val"') && previewHtml.includes('function stepLetterSpacing('),
+    'Studio sidebar must expose Letter Spacing (Tracking) stepper');
+  assert(previewHtml.includes("section.subType !== 'copyright' && section.subType !== 'half_title'"),
+    'Studio createPageShell must suppress page numbers on copyright and half_title pages');
+  assert(previewHtml.includes('function maybeInsertBlankVersoAfterPartBanner('),
+    'Studio paginateSectionList must insert intentional blank verso after part_banner when forcePartRecto is enabled');
 });
 
 console.log('\n====================================================');

@@ -70,6 +70,7 @@ export interface TypographyTheme {
     headingFontSize?: string;
     insetFontSize?: string;
     baseLineHeight: number;
+    letterSpacing?: string;
     textIndent: string;
     paragraphSpacing?: string;
     paragraphStyle?: 'indented' | 'block';
@@ -118,10 +119,13 @@ export interface PageNumberSettings {
     startOnFirstChapter: boolean;
     suppressOnFirstPageOfSection: boolean;
     showRule?: boolean;
+    forcePartRecto?: boolean;
+    forceChapterRecto?: boolean;
 }
 export interface TocSettings {
     enabled: boolean;
     includePartBreakers: boolean;
+    omitInPdf?: boolean;
     title?: string;
 }
 export interface BookTheme {

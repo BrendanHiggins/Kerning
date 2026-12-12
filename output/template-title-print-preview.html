@@ -20,6 +20,7 @@
   --inset-font-size: 9.5pt;
   --header-font-size: 8.5pt;
   --base-line-height: 1.45;
+  --body-letter-spacing: 0em;
   --text-indent: 1.5em;
   --para-spacing: 0em;
   --chapter-top-drop: 0.5in;
@@ -38,9 +39,11 @@ body {
   margin: 0;
   padding: 0;
   text-rendering: optimizeLegibility;
+  font-kerning: normal;
   font-variant-numeric: proportional-nums;
-  text-align: justify;
-  hyphens: auto; -webkit-hyphens: auto;
+  text-align: left;
+  hyphens: none;
+  -webkit-hyphens: none;
   orphans: 2;
   widows: 2;
 }
@@ -51,6 +54,8 @@ h1, h2, h3, h4 {
   font-weight: 600;
   line-height: 1.25;
   text-align: center;
+  hyphens: none;
+  -webkit-hyphens: none;
   break-after: avoid;
   page-break-after: avoid;
 }
@@ -125,6 +130,11 @@ p {
   margin-top: 0;
   margin-bottom: var(--para-spacing, 0);
   text-indent: var(--text-indent);
+  letter-spacing: var(--body-letter-spacing, 0em);
+  font-kerning: normal;
+  font-feature-settings: "kern" 1, "liga" 1;
+  text-align: justify;
+  hyphens: auto; -webkit-hyphens: auto;
 }
 
 /* Unordered & Ordered Lists */
@@ -271,6 +281,8 @@ p:has(> .align-block)::first-letter,
 p:has(> .inset-text)::first-letter,
 .no-indent-block p::first-letter,
 .no-indent-block::first-letter,
+.keep-together-block p::first-letter,
+.keep-together-block::first-letter,
 p.no-indent::first-letter,
 p:has(> .no-indent-block)::first-letter,
 .vpos-block p::first-letter,
@@ -362,6 +374,13 @@ hr:not(.scene-break) + p {
 blockquote, .inset-text, pre, code {
   font-family: var(--inset-font);
   font-size: var(--inset-font-size, 9.5pt);
+  font-style: normal;
+  text-align: left;
+  hyphens: none;
+  -webkit-hyphens: none;
+  font-variant-ligatures: none;
+  font-feature-settings: "liga" 0;
+  letter-spacing: 0;
 }
 
 blockquote {
@@ -370,13 +389,29 @@ blockquote {
   border: none;
   background: transparent;
   font-style: normal;
-  break-inside: avoid;
-  page-break-inside: avoid;
+  text-align: left;
+  hyphens: none;
+  -webkit-hyphens: none;
+  break-inside: auto;
+  page-break-inside: auto;
+  orphans: 2;
+  widows: 2;
 }
 
 blockquote p {
   text-indent: 0;
   margin-bottom: 0.5em;
+  text-align: left;
+  hyphens: none;
+  -webkit-hyphens: none;
+  font-style: normal;
+}
+
+.keep-together-block {
+  display: block;
+  width: 100%;
+  break-inside: avoid !important;
+  page-break-inside: avoid !important;
 }
 
 /* 1-Line Vertical Spacer Breaks (Single backslash  in manuscript) */
@@ -421,7 +456,14 @@ p:has(> .no-indent-block) {
   text-indent: 0 !important;
 }
 .align-right, .align-right p { text-align: right !important; text-indent: 0 !important; }
-.align-justify, .align-justify p { text-align: justify !important; }
+.align-justify,
+.align-justify p,
+.align-justify blockquote,
+.align-justify blockquote p,
+blockquote.align-justify,
+blockquote.align-justify p {
+  text-align: justify !important;
+}
 
 .vpos-block {
   display: block;
@@ -513,6 +555,14 @@ figure.folio-figure img.folio-image {
   letter-spacing: 0.08em;
   break-after: avoid;
   page-break-after: avoid;
+}
+
+.toc-container,
+.toc-list,
+.toc-entry {
+  text-align: left;
+  hyphens: none;
+  -webkit-hyphens: none;
 }
 
 .toc-list {
@@ -630,6 +680,8 @@ figure.folio-figure img.folio-image {
   text-indent: 0 !important;
   margin-bottom: 0.8em;
   text-align: left;
+  hyphens: none;
+  -webkit-hyphens: none;
 }
 
 .section-dedication,
@@ -794,6 +846,11 @@ section.folio-section {
 section.section-break-right {
   break-before: right;
   page-break-before: right;
+}
+
+section.section-break-after-right {
+  break-after: right;
+  page-break-after: right;
 }
 
 section.section-break-always {
@@ -1092,7 +1149,7 @@ section.folio-section-part_banner {
       
 
     <!-- Section: Book 1: Lorem Ipsum (body/part_banner) -->
-    <section id="sec-part-1" class="folio-section folio-section-part_banner folio-section-type-body folio-first-body-chapter section-break-right ">
+    <section id="sec-part-1" class="folio-section folio-section-part_banner folio-section-type-body folio-first-body-chapter section-break-right section-break-after-right ">
       
       <div class="section-content">
         <div class="part-banner-container"><h1 class="part-banner-title">Book 1: Lorem Ipsum</h1><p class="part-banner-content">Dolor sit amet, consectetur adipiscing elit</p></div>
@@ -1101,7 +1158,7 @@ section.folio-section-part_banner {
       
 
     <!-- Section: Chapter 1: Lorem Ipsum (body/chapter) -->
-    <section id="sec-chapter-1" class="folio-section folio-section-chapter folio-section-type-body  section-break-right has-drop-cap dropcap-classic">
+    <section id="sec-chapter-1" class="folio-section folio-section-chapter folio-section-type-body  section-break-always has-drop-cap dropcap-classic">
       
       <header class="section-header">
         
@@ -1109,13 +1166,13 @@ section.folio-section-part_banner {
         
       </header>
       <div class="section-content">
-        <div class="chapter-opening"><p>Lorem ipsum dolor sit amet, consectetur adipiscing elit. Vivamus lacinia odio vitae vestibulum vestibulum. Cras venenatis euismod malesuada. Nulla facilisi. Pellentesque habitant morbi tristique senectus et netus et malesuada fames ac turpis egestas. Mauris convallis hendrerit mi sed porta.</p><p>Duis sit amet orci et lectus dictum vehicula a non nisi. Integer vitae leo vel lectus varius sollicitudin at sed sem. Aliquam erat volutpat. Ut aliquam diam ac dictum dictum. Integer porta ipsum non sapien tincidunt venenatis.</p><p>Curabitur arcu erat, accumsan id imperdiet et, porttitor at sem. Proin eget tortor risus. Curabitur aliquet quam id dui posuere blandit. Vivamus magna justo, lacinia eget consectetur sed, convallis at tellus.</p><hr class="scene-break" /><p>Nulla quis lorem ut libero malesuada feugiat. Curabitur non nulla sit amet nisl tempus convallis quis ac lectus. Vivamus suscipit tortor eget felis porttitor volutpat. Mauris blandit aliquet elit, eget tincidunt nibh pulvinar a.</p><p>Pellentesque in ipsum id orci porta dapibus. Sed porttitor lectus nibh. Vestibulum ac diam sit amet quam vehicula elementum sed sit amet dui. Donec sollicitudin molestie malesuada.</p></div>
+        <div class="chapter-opening"><p>Lorem ipsum dolor sit amet, con­sec­tetur adipi­sc­ing elit. Vivamus lacinia odio vitae vestibulum vestibulum. Cras venenatis eui­smod malesuada. Nulla facilisi. Pel­len­tes­que habit­ant morbi tri­stique senec­tus et netus et malesuada fames ac tur­pis ege­stas. Mauris con­val­lis hen­drerit mi sed porta.</p><p>Duis sit amet orci et lec­tus dic­tum vehicula a non nisi. Integer vitae leo vel lec­tus varius sol­licitudin at sed sem. Aliquam erat volut­pat. Ut aliquam diam ac dic­tum dic­tum. Integer porta ipsum non sapien tin­cidunt venenatis.</p><p>Curabitur arcu erat, accum­san id imper­diet et, por­ttitor at sem. Proin eget tor­tor risus. Curabitur aliquet quam id dui posuere blan­dit. Vivamus magna justo, lacinia eget con­sec­tetur sed, con­val­lis at tel­lus.</p><hr class="scene-break" /><p>Nulla quis lorem ut libero malesuada feugiat. Curabitur non nulla sit amet nisl tem­pus con­val­lis quis ac lec­tus. Vivamus suscipit tor­tor eget felis por­ttitor volut­pat. Mauris blan­dit aliquet elit, eget tin­cidunt nibh pul­vinar a.</p><p>Pel­len­tes­que in ipsum id orci porta dapibus. Sed por­ttitor lec­tus nibh. Vestibulum ac diam sit amet quam vehicula elemen­tum sed sit amet dui. Donec sol­licitudin mole­stie malesuada.</p></div>
       </div>
     </section>
       
 
     <!-- Section: Chapter 2: Dolor Sit Amet (body/chapter) -->
-    <section id="sec-chapter-2" class="folio-section folio-section-chapter folio-section-type-body  section-break-right has-drop-cap dropcap-classic">
+    <section id="sec-chapter-2" class="folio-section folio-section-chapter folio-section-type-body  section-break-always has-drop-cap dropcap-classic">
       
       <header class="section-header">
         
@@ -1123,7 +1180,7 @@ section.folio-section-part_banner {
         
       </header>
       <div class="section-content">
-        <div class="chapter-opening"><p>At vero eos et accusamus et iusto odio dignissimos ducimus qui blanditiis praesentium voluptatum deleniti atque corrupti quos dolores et quas molestias excepturi sint occaecati cupiditate non provident.</p><p>Similique sunt in culpa qui officia deserunt mollitia animi, id est laborum et dolorum fuga. Et harum quidem rerum facilis est et expedita distinctio. Nam libero tempore, cum soluta nobis est eligendi optio cumque nihil impedit quo minus id quod maxime placeat facere possimus.</p><blockquote><p>01001001 01001110 01010011: Terminal subsystem 09 online. Automated telemetry scan indicates orbital parameters are nominal. All core log entries verified and archived.</p></blockquote><p>Omnis voluptas assumenda est, omnis dolor repellendus. Temporibus autem quibusdam et aut officiis debitis aut rerum necessitatibus saepe eveniet ut et voluptates repudiandae sint et molestiae non recusandae.</p></div>
+        <div class="chapter-opening"><p>At vero eos et accusamus et iusto odio dig­nis­simos ducimus qui blan­ditiis praesen­tium volup­tatum deleniti atque cor­rupti quos dolores et quas mole­stias excep­turi sint occaecati cupiditate non provid­ent.</p><p>Similique sunt in culpa qui officia deserunt mol­litia animi, id est laborum et dolorum fuga. Et harum quidem rerum facilis est et expedita dis­tin­ctio. Nam libero tem­pore, cum soluta nobis est eligendi optio cum­que nihil impedit quo minus id quod maxime placeat facere pos­simus.</p><blockquote><p>01001001 01001110 01010011: Terminal subsystem 09 online. Automated telemetry scan indicates orbital parameters are nominal. All core log entries verified and archived.</p></blockquote><p>Omnis volup­tas assumenda est, omnis dolor repel­len­dus. Tem­poribus autem quibus­dam et aut officiis debitis aut rerum neces­sitatibus saepe eveniet ut et volup­tates repudian­dae sint et mole­stiae non recusan­dae.</p></div>
       </div>
     </section>
       
@@ -1137,7 +1194,7 @@ section.folio-section-part_banner {
         
       </header>
       <div class="section-content">
-        <p>Lorem ipsum dolor sit amet, consectetur adipiscing elit. Praesent sapien massa, convallis a pellentesque nec, egestas non nisi. Mauris blandit aliquet elit, eget tincidunt nibh pulvinar a.</p><p>Nulla porttitor accumsan tincidunt. Curabitur arcu erat, accumsan id imperdiet et, porttitor at sem. Vivamus magna justo, lacinia eget consectetur sed, convallis at tellus.</p>
+        <p>Lorem ipsum dolor sit amet, con­sec­tetur adipi­sc­ing elit. Praes­ent sapien massa, con­val­lis a pel­len­tes­que nec, ege­stas non nisi. Mauris blan­dit aliquet elit, eget tin­cidunt nibh pul­vinar a.</p><p>Nulla por­ttitor accum­san tin­cidunt. Curabitur arcu erat, accum­san id imper­diet et, por­ttitor at sem. Vivamus magna justo, lacinia eget con­sec­tetur sed, con­val­lis at tel­lus.</p>
       </div>
     </section>
       
@@ -1151,7 +1208,7 @@ section.folio-section-part_banner {
         
       </header>
       <div class="section-content">
-        <p>Brendan Higgins is an author and engineer. Lorem ipsum dolor sit amet, consectetur adipiscing elit. Proin eget tortor risus. Vivamus magna justo, lacinia eget consectetur sed, convallis at tellus.</p><p>Vestibulum ante ipsum primis in faucibus orci luctus et ultrices posuere cubilia curae; Donec velit neque, auctor sit amet aliquam vel, ullamcorper sit amet ligula.</p>
+        <p>Bren­dan Hig­gins is an author and engineer. Lorem ipsum dolor sit amet, con­sec­tetur adipi­sc­ing elit. Proin eget tor­tor risus. Vivamus magna justo, lacinia eget con­sec­tetur sed, con­val­lis at tel­lus.</p><p>Vestibulum ante ipsum primis in faucibus orci luc­tus et ultrices posuere cubilia curae; Donec velit neque, auc­tor sit amet aliquam vel, ullam­cor­per sit amet ligula.</p>
       </div>
     </section>
       

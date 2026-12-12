@@ -12,6 +12,7 @@ export * from './ingestion/gdocs-importer.js';
 export * from './ingestion/docx-importer.js';
 export * from './engine/theme-engine.js';
 export * from './engine/css-paged-media.js';
+export * from './engine/hyphenator.js';
 export * from './pipelines/epub/zip-packager.js';
 export * from './pipelines/epub/epub-builder.js';
 export * from './pipelines/pdf/paged-media-html.js';

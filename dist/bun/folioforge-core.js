@@ -251489,6 +251489,7 @@ function createDefaultTheme(preset = "us_trade_6x9") {
       headingFontSize: "18pt",
       insetFontSize: "9.5pt",
       baseLineHeight: 1.45,
+      letterSpacing: "0em",
       textIndent: "1.5em",
       paragraphSpacing: "0em",
       paragraphStyle: "indented",
@@ -251528,11 +251529,14 @@ function createDefaultTheme(preset = "us_trade_6x9") {
       frontmatterFormat: "roman",
       bodyFormat: "arabic",
       startOnFirstChapter: true,
-      suppressOnFirstPageOfSection: true
+      suppressOnFirstPageOfSection: true,
+      forcePartRecto: true,
+      forceChapterRecto: false
     },
     toc: {
       enabled: true,
       includePartBreakers: true,
+      omitInPdf: false,
       title: "Contents"
     }
   };
@@ -251607,6 +251611,7 @@ function validateAndNormalizeBookProject(input) {
         ...defaultForPreset.typography,
         ...input.theme.typography || {},
         baseLineHeight: input.theme.typography?.baseLineHeight ?? input.theme.typography?.lineHeight ?? defaultForPreset.typography.baseLineHeight,
+        letterSpacing: input.theme.typography?.letterSpacing ?? defaultForPreset.typography.letterSpacing,
         textIndent: input.theme.typography?.textIndent ?? input.theme.typography?.paragraphIndent ?? defaultForPreset.typography.textIndent
       },
       dropCaps: {
@@ -251624,11 +251629,14 @@ function validateAndNormalizeBookProject(input) {
       },
       pageNumbers: {
         ...defaultForPreset.pageNumbers,
-        ...input.theme.pageNumbers || {}
+        ...input.theme.pageNumbers || {},
+        forcePartRecto: typeof input.theme.pageNumbers?.forcePartRecto === "boolean" ? input.theme.pageNumbers.forcePartRecto : defaultForPreset.pageNumbers.forcePartRecto ?? true,
+        forceChapterRecto: typeof input.theme.pageNumbers?.forceChapterRecto === "boolean" ? input.theme.pageNumbers.forceChapterRecto : defaultForPreset.pageNumbers.forceChapterRecto ?? false
       },
       toc: {
         enabled: (input.theme.toc?.enabled !== undefined ? input.theme.toc.enabled : defaultForPreset.toc?.enabled) ?? true,
         includePartBreakers: (input.theme.toc?.includePartBreakers !== undefined ? input.theme.toc.includePartBreakers : defaultForPreset.toc?.includePartBreakers) ?? true,
+        omitInPdf: (input.theme.toc?.omitInPdf !== undefined ? input.theme.toc.omitInPdf : defaultForPreset.toc?.omitInPdf) ?? false,
         title: input.theme.toc?.title || defaultForPreset.toc?.title || "Contents"
       },
       customCss: input.theme.customCss || ""
@@ -251777,7 +251785,7 @@ class SemanticNormalizer {
     return text.replace(/<span[^>]*>(.*?)<\/span>/gi, "$1").replace(/&nbsp;/g, " ");
   }
   normalizeParagraphs(html) {
-    html = html.replace(/<div(?![^>]*\bclass="(?:vpos-block|align-block|no-indent-block|page-break|title-page-container|part-banner-container|section-copyright|section-dedication))[^>]*>(.*?)<\/div>/gis, "$1");
+    html = html.replace(/<div(?![^>]*\bclass="(?:vpos-block|align-block|no-indent-block|keep-together-block|page-break|title-page-container|part-banner-container|section-copyright|section-dedication))[^>]*>(.*?)<\/div>/gis, "$1");
     const lines = html.split(`
 `);
     const resultLines = [];
@@ -251962,7 +251970,7 @@ class MarkdownParser {
         headerArt,
         htmlContent,
         markdownContent: rawContent,
-        pageBreakBefore: type === "body" ? "right" : "always",
+        pageBreakBefore: subType === "part_banner" ? "right" : "always",
         dropCap: isChapter,
         showInToc,
         showTitleInPrint: subType !== "part_banner" ? showTitleInPrint : false
@@ -252046,8 +252054,11 @@ class MarkdownParser {
       }
       return `@@KERNINGFN:${info.num}@@`;
     });
-    preMd = preMd.replace(/(\[(?:top|middle|bottom|pos:\d+%?|center-(?:top|0%?|25%?|middle|50%?|75%?|bottom|100%?)|left|center|right|justify|no[-_]?indent|flush(?:-left)?)\])([\s\S]*?)(\[\/(?:top|middle|bottom|pos(?::\d+%?)?|center(?:-(?:top|0%?|25%?|middle|50%?|75%?|bottom|100%?))?|left|center|right|justify|no[-_]?indent|flush(?:-left)?)\])/gi, (_m, open, inner, close) => {
-      const joined = inner.trim().replace(/\r?\n\r?\n/g, `<br /><br />
+    preMd = preMd.replace(/(\[(?:top|middle|bottom|pos:\d+%?|center-(?:top|0%?|25%?|middle|50%?|75%?|bottom|100%?)|left|center|right|justify|no[-_]?indent|flush(?:-left)?|keep[-_]?together|no[-_]?break|keep)\])([\s\S]*?)(\[\/(?:top|middle|bottom|pos(?::\d+%?)?|center(?:-(?:top|0%?|25%?|middle|50%?|75%?|bottom|100%?))?|left|center|right|justify|no[-_]?indent|flush(?:-left)?|keep[-_]?together|no[-_]?break|keep)\])/gi, (_m, open, inner, close) => {
+      const isKeep = /^\[(?:keep[-_]?together|no[-_]?break|keep)\]$/i.test(open);
+      const joined = isKeep ? inner.trim().replace(/\r?\n\r?\n+/g, `
+@@KERNING_PARA_BREAK@@
+`) : inner.trim().replace(/\r?\n\r?\n/g, `<br /><br />
 `);
       return `${open}${joined}${close}`;
     });
@@ -252135,6 +252146,27 @@ class MarkdownParser {
 `);
         htmlBlocks.push(`<blockquote><p>${this.inlineMarkdown(quoteContent, true)}</p></blockquote>`);
         continue;
+      }
+      const keepTogetherMatch = para.match(/^\[(keep[-_]?together|no[-_]?break|keep)\]([\s\S]*)\[\/(?:keep[-_]?together|no[-_]?break|keep)\]$/i);
+      if (keepTogetherMatch) {
+        const restoredInner = keepTogetherMatch[2].replace(/@@KERNING_PARA_BREAK@@/g, `
+
+`).trim();
+        const innerHtml = this.markdownToSemanticHtml(restoredInner, subType, sectionKey);
+        htmlBlocks.push(`<div class="keep-together-block">${innerHtml}</div>`);
+        continue;
+      }
+      const alignBlockMatch = para.match(/^\[(left|center|right|justify)\]([\s\S]*)\[\/\1\]$/i);
+      if (alignBlockMatch) {
+        const alignKind = alignBlockMatch[1].toLowerCase();
+        const alignInner = alignBlockMatch[2].replace(/<br \/><br \/>/g, `
+
+`).trim();
+        if (/^\s*>/m.test(alignInner)) {
+          const innerHtml = this.markdownToSemanticHtml(alignInner, subType, sectionKey);
+          htmlBlocks.push(`<div class="align-block align-${alignKind}">${innerHtml}</div>`);
+          continue;
+        }
       }
       const noIndentMatch = para.match(/^\[(no[-_]?indent|flush(?:-left)?)\]([\s\S]*)\[\/\1\]$/i);
       if (noIndentMatch) {
@@ -252718,6 +252750,7 @@ ${fontFaceCss}
   --inset-font-size: ${typography.insetFontSize || "9.5pt"};
   --header-font-size: ${runningHeaders?.fontSize || "8.5pt"};
   --base-line-height: ${typography.baseLineHeight};
+  --body-letter-spacing: ${typography.letterSpacing || "0em"};
   --text-indent: ${typography.paragraphStyle === "block" ? "0em" : typography.textIndent};
   --para-spacing: ${typography.paragraphStyle === "block" ? typography.paragraphSpacing || "0.7em" : typography.paragraphSpacing || "0em"};
   --chapter-top-drop: ${typography.chapterTopDrop || "0.5in"};
@@ -252736,9 +252769,11 @@ body {
   margin: 0;
   padding: 0;
   text-rendering: optimizeLegibility;
+  font-kerning: normal;
   font-variant-numeric: proportional-nums;
-  ${typography.justifyText ? "text-align: justify;" : "text-align: left;"}
-  ${typography.hyphenation ? "hyphens: auto; -webkit-hyphens: auto;" : "hyphens: none;"}
+  text-align: left;
+  hyphens: none;
+  -webkit-hyphens: none;
   orphans: ${typography.orphans};
   widows: ${typography.widows};
 }
@@ -252749,6 +252784,8 @@ h1, h2, h3, h4 {
   font-weight: 600;
   line-height: 1.25;
   text-align: center;
+  hyphens: none;
+  -webkit-hyphens: none;
   break-after: avoid;
   page-break-after: avoid;
 }
@@ -252825,6 +252862,11 @@ p {
   margin-top: 0;
   margin-bottom: var(--para-spacing, 0);
   text-indent: var(--text-indent);
+  letter-spacing: var(--body-letter-spacing, 0em);
+  font-kerning: normal;
+  font-feature-settings: "kern" 1, "liga" 1;
+  ${typography.justifyText ? "text-align: justify;" : "text-align: left;"}
+  ${typography.hyphenation ? "hyphens: auto; -webkit-hyphens: auto;" : "hyphens: none; -webkit-hyphens: none;"}
 }
 
 /* Unordered & Ordered Lists */
@@ -253006,6 +253048,8 @@ p:has(> .align-block)::first-letter,
 p:has(> .inset-text)::first-letter,
 .no-indent-block p::first-letter,
 .no-indent-block::first-letter,
+.keep-together-block p::first-letter,
+.keep-together-block::first-letter,
 p.no-indent::first-letter,
 p:has(> .no-indent-block)::first-letter,
 .vpos-block p::first-letter,
@@ -253097,6 +253141,13 @@ hr:not(.scene-break) + p {
 blockquote, .inset-text, pre, code {
   font-family: var(--inset-font);
   font-size: var(--inset-font-size, 9.5pt);
+  font-style: normal;
+  text-align: left;
+  hyphens: none;
+  -webkit-hyphens: none;
+  font-variant-ligatures: none;
+  font-feature-settings: "liga" 0;
+  letter-spacing: 0;
 }
 
 blockquote {
@@ -253105,13 +253156,29 @@ blockquote {
   border: none;
   background: transparent;
   font-style: normal;
-  break-inside: avoid;
-  page-break-inside: avoid;
+  text-align: left;
+  hyphens: none;
+  -webkit-hyphens: none;
+  break-inside: auto;
+  page-break-inside: auto;
+  orphans: 2;
+  widows: 2;
 }
 
 blockquote p {
   text-indent: 0;
   margin-bottom: 0.5em;
+  text-align: left;
+  hyphens: none;
+  -webkit-hyphens: none;
+  font-style: normal;
+}
+
+.keep-together-block {
+  display: block;
+  width: 100%;
+  break-inside: avoid !important;
+  page-break-inside: avoid !important;
 }
 
 /* 1-Line Vertical Spacer Breaks (Single backslash  in manuscript) */
@@ -253156,7 +253223,14 @@ p:has(> .no-indent-block) {
   text-indent: 0 !important;
 }
 .align-right, .align-right p { text-align: right !important; text-indent: 0 !important; }
-.align-justify, .align-justify p { text-align: justify !important; }
+.align-justify,
+.align-justify p,
+.align-justify blockquote,
+.align-justify blockquote p,
+blockquote.align-justify,
+blockquote.align-justify p {
+  text-align: justify !important;
+}
 
 .vpos-block {
   display: block;
@@ -253248,6 +253322,14 @@ figure.folio-figure img.folio-image {
   letter-spacing: 0.08em;
   break-after: avoid;
   page-break-after: avoid;
+}
+
+.toc-container,
+.toc-list,
+.toc-entry {
+  text-align: left;
+  hyphens: none;
+  -webkit-hyphens: none;
 }
 
 .toc-list {
@@ -253365,6 +253447,8 @@ figure.folio-figure img.folio-image {
   text-indent: 0 !important;
   margin-bottom: 0.8em;
   text-align: left;
+  hyphens: none;
+  -webkit-hyphens: none;
 }
 
 .section-dedication,
@@ -253614,6 +253698,11 @@ section.section-break-right {
   page-break-before: right;
 }
 
+section.section-break-after-right {
+  break-after: right;
+  page-break-after: right;
+}
+
 section.section-break-always {
   break-before: page;
   page-break-before: always;
@@ -253674,6 +253763,597 @@ ${theme?.pageNumbers?.showRule ? `
   escapeCssString(str) {
     return (str || "").replace(/\\/g, "\\\\").replace(/"/g, "\\\"");
   }
+}
+// src/engine/hyphenator.ts
+var SOFT_HYPHEN = "­";
+var VOWELS = new Set(["a", "e", "i", "o", "u", "y"]);
+var INSEPARABLE_CLUSTERS = new Set([
+  "ch",
+  "sh",
+  "th",
+  "ph",
+  "wh",
+  "ck",
+  "gh",
+  "ng",
+  "qu",
+  "dg",
+  "bl",
+  "br",
+  "cl",
+  "cr",
+  "dr",
+  "fl",
+  "fr",
+  "gl",
+  "gr",
+  "pl",
+  "pr",
+  "sc",
+  "sk",
+  "sl",
+  "sm",
+  "sn",
+  "sp",
+  "st",
+  "sw",
+  "tr",
+  "tw",
+  "wr",
+  "scr",
+  "shr",
+  "spl",
+  "spr",
+  "str",
+  "thr",
+  "sch",
+  "chr",
+  "phr",
+  "thr"
+]);
+var PREFIXES = [
+  "counter",
+  "electro",
+  "pseudo",
+  "intro",
+  "macro",
+  "micro",
+  "multi",
+  "super",
+  "trans",
+  "ultra",
+  "under",
+  "hyper",
+  "inter",
+  "anti",
+  "auto",
+  "over",
+  "post",
+  "semi",
+  "non",
+  "pre",
+  "sub",
+  "tele",
+  "dis",
+  "mis",
+  "out",
+  "un",
+  "re",
+  "de",
+  "en",
+  "em",
+  "in",
+  "im"
+];
+var SUFFIXES = [
+  "ization",
+  "isation",
+  "ational",
+  "fulness",
+  "lessness",
+  "ousness",
+  "ibility",
+  "ability",
+  "ography",
+  "ology",
+  "metry",
+  "sphere",
+  "scope",
+  "atious",
+  "itious",
+  "ative",
+  "itive",
+  "ement",
+  "iness",
+  "ation",
+  "ition",
+  "ution",
+  "sion",
+  "tion",
+  "ment",
+  "ness",
+  "less",
+  "able",
+  "ible",
+  "ical",
+  "ious",
+  "eous",
+  "uous",
+  "ally",
+  "fully",
+  "ingly",
+  "ward",
+  "wise",
+  "ship",
+  "hood",
+  "like",
+  "some",
+  "ence",
+  "ance",
+  "ant",
+  "ent",
+  "ing",
+  "est",
+  "ism",
+  "ist",
+  "ity",
+  "ize",
+  "ise",
+  "ous",
+  "ive",
+  "ary",
+  "ory",
+  "ful"
+];
+var EXCEPTION_MAP = {
+  through: "through",
+  thought: "thought",
+  thoughts: "thoughts",
+  though: "though",
+  although: "al-though",
+  against: "against",
+  enough: "enough",
+  brougham: "brougham",
+  straight: "straight",
+  strength: "strength",
+  length: "length",
+  breathe: "breathe",
+  breathing: "breath-ing",
+  people: "peo-ple",
+  because: "be-cause",
+  between: "be-tween",
+  before: "be-fore",
+  behind: "be-hind",
+  around: "around",
+  should: "should",
+  would: "would",
+  could: "could",
+  friend: "friend",
+  friends: "friends",
+  change: "change",
+  changed: "changed",
+  changing: "chang-ing",
+  strange: "strange",
+  stranger: "stran-ger",
+  strangers: "stran-gers",
+  please: "please",
+  someone: "some-one",
+  something: "some-thing",
+  somewhere: "some-where",
+  everyone: "ev-ery-one",
+  everything: "ev-ery-thing",
+  everywhere: "ev-ery-where",
+  nothing: "noth-ing",
+  anything: "any-thing",
+  another: "an-other",
+  together: "to-geth-er",
+  without: "with-out",
+  within: "with-in",
+  instead: "in-stead",
+  towards: "to-wards",
+  already: "al-ready",
+  perhaps: "per-haps",
+  whether: "wheth-er",
+  neither: "nei-ther",
+  further: "fur-ther",
+  mother: "moth-er",
+  father: "fa-ther",
+  brother: "broth-er",
+  sister: "sis-ter",
+  daughter: "daugh-ter",
+  shoulder: "shoul-der",
+  shoulders: "shoul-ders",
+  window: "win-dow",
+  windows: "win-dows",
+  shadow: "shad-ow",
+  shadows: "shad-ows",
+  follow: "fol-low",
+  followed: "fol-lowed",
+  following: "fol-low-ing",
+  moment: "mo-ment",
+  moments: "mo-ments",
+  second: "sec-ond",
+  seconds: "sec-onds",
+  minute: "min-ute",
+  minutes: "min-utes",
+  silence: "si-lence",
+  silent: "si-lent",
+  silently: "si-lent-ly",
+  sudden: "sud-den",
+  suddenly: "sud-den-ly",
+  slowly: "slow-ly",
+  quickly: "quick-ly",
+  quietly: "qui-et-ly",
+  different: "dif-fer-ent",
+  difference: "dif-fer-ence",
+  important: "im-por-tant",
+  possible: "pos-si-ble",
+  possibly: "pos-si-bly",
+  impossible: "im-pos-si-ble",
+  probable: "prob-a-ble",
+  probably: "prob-a-bly",
+  actually: "ac-tu-ally",
+  certain: "cer-tain",
+  certainly: "cer-tain-ly",
+  remember: "re-mem-ber",
+  remembered: "re-mem-bered",
+  question: "ques-tion",
+  questions: "ques-tions",
+  answer: "an-swer",
+  answered: "an-swered",
+  understand: "un-der-stand",
+  understanding: "un-der-stand-ing",
+  continue: "con-tin-ue",
+  continued: "con-tin-ued",
+  continuing: "con-tin-u-ing",
+  appear: "ap-pear",
+  appeared: "ap-peared",
+  disappear: "dis-ap-pear",
+  disappeared: "dis-ap-peared",
+  whisper: "whis-per",
+  whispered: "whis-pered",
+  whispering: "whis-per-ing",
+  morning: "morn-ing",
+  evening: "eve-ning",
+  tonight: "to-night",
+  tomorrow: "to-mor-row",
+  yesterday: "yes-ter-day",
+  government: "gov-ern-ment",
+  intelligence: "in-tel-li-gence",
+  intelligent: "in-tel-li-gent",
+  monitoring: "mon-i-tor-ing",
+  monitored: "mon-i-tored",
+  dominated: "dom-i-nated",
+  dominating: "dom-i-nat-ing",
+  punishment: "pun-ish-ment",
+  information: "in-for-ma-tion",
+  communication: "com-mu-ni-ca-tion",
+  communications: "com-mu-ni-ca-tions",
+  transmission: "trans-mis-sion",
+  transmissions: "trans-mis-sions",
+  consciousness: "con-scious-ness",
+  surveillance: "sur-veil-lance",
+  atmosphere: "at-mos-phere",
+  atmospheric: "at-mos-pher-ic",
+  temperature: "tem-per-a-ture",
+  immediately: "im-me-di-ate-ly",
+  unfortunately: "un-for-tu-nate-ly",
+  approximately: "ap-prox-i-mate-ly",
+  extraordinary: "ex-traor-di-nary",
+  civilization: "civ-i-li-za-tion",
+  civilizations: "civ-i-li-za-tions",
+  infrastructure: "in-fra-struc-ture",
+  electromagnetic: "elec-tro-mag-net-ic",
+  chronological: "chron-o-log-i-cal",
+  authorization: "au-tho-ri-za-tion",
+  reconnaissance: "re-con-nais-sance",
+  observation: "ob-ser-va-tion",
+  observations: "ob-ser-va-tions",
+  assessment: "as-sess-ment",
+  deployment: "de-ploy-ment",
+  residential: "res-i-den-tial",
+  destruction: "de-struc-tion",
+  evacuation: "evac-u-a-tion",
+  perimeter: "pe-rim-e-ter",
+  trajectory: "tra-jec-tory",
+  velocity: "ve-loc-i-ty",
+  protocol: "pro-to-col",
+  protocols: "pro-to-cols",
+  secondary: "sec-ond-ary",
+  frequency: "fre-quen-cy",
+  frequencies: "fre-quen-cies",
+  artificial: "ar-ti-fi-cial",
+  mechanical: "me-chan-i-cal",
+  electronic: "elec-tron-ic",
+  electronics: "elec-tron-ics",
+  biological: "bi-o-log-i-cal",
+  psychological: "psy-cho-log-i-cal",
+  technological: "tech-no-log-i-cal",
+  technology: "tech-nol-o-gy",
+  international: "in-ter-na-tion-al",
+  environmental: "en-vi-ron-men-tal",
+  environment: "en-vi-ron-ment",
+  neighborhood: "neigh-bor-hood",
+  relationship: "re-la-tion-ship",
+  relationships: "re-la-tion-ships",
+  responsibility: "re-spon-si-bil-i-ty",
+  automatically: "au-to-mat-i-cal-ly",
+  simultaneously: "si-mul-ta-ne-ous-ly",
+  characteristic: "char-ac-ter-is-tic",
+  characteristics: "char-ac-ter-is-tics",
+  designation: "des-ig-na-tion",
+  coordinator: "co-or-di-na-tor",
+  planetary: "plan-e-tary",
+  galactic: "ga-lac-tic",
+  gravity: "grav-i-ty",
+  gravitational: "grav-i-ta-tion-al",
+  signature: "sig-na-ture",
+  signatures: "sig-na-tures",
+  interference: "in-ter-fer-ence",
+  navigation: "nav-i-ga-tion",
+  propulsion: "pro-pul-sion",
+  calibration: "cal-i-bra-tion",
+  calibrated: "cal-i-brat-ed",
+  interference_pattern: "in-ter-fer-ence",
+  resilience: "re-sil-ience",
+  population: "pop-u-la-tion",
+  military: "mil-i-tary",
+  authority: "au-thor-i-ty",
+  authorities: "au-thor-i-ties",
+  everything_else: "ev-ery-thing",
+  hospital: "hos-pi-tal",
+  building: "build-ing",
+  buildings: "build-ings",
+  attention: "at-ten-tion",
+  condition: "con-di-tion",
+  conditions: "con-di-tions",
+  direction: "di-rec-tion",
+  directions: "di-rec-tions",
+  expression: "ex-pres-sion",
+  impression: "im-pres-sion",
+  confusion: "con-fu-sion",
+  decision: "de-ci-sion",
+  decisions: "de-ci-sions",
+  distance: "dis-tance",
+  distances: "dis-tances",
+  presence: "pres-ence",
+  existence: "ex-is-tence",
+  experience: "ex-pe-ri-ence",
+  experienced: "ex-pe-ri-enced",
+  movement: "move-ment",
+  movements: "move-ments",
+  statement: "state-ment",
+  instrument: "in-stru-ment",
+  instruments: "in-stru-ments",
+  experiment: "ex-per-i-ment",
+  department: "de-part-ment",
+  comfortable: "com-fort-able",
+  uncomfortable: "un-com-fort-able",
+  significant: "sig-nif-i-cant",
+  significantly: "sig-nif-i-cant-ly",
+  particular: "par-tic-u-lar",
+  particularly: "par-tic-u-lar-ly",
+  especially: "es-pe-cial-ly",
+  eventually: "even-tu-ally",
+  originally: "orig-i-nal-ly",
+  completely: "com-plete-ly",
+  obviously: "ob-vi-ous-ly",
+  carefully: "care-ful-ly",
+  desperately: "des-per-ate-ly",
+  reluctantly: "re-luc-tant-ly",
+  unexpectedly: "un-ex-pect-ed-ly",
+  everything2: "ev-ery-thing"
+};
+function isVowel(ch) {
+  return VOWELS.has(ch.toLowerCase());
+}
+function applyExceptionBreaks(originalWord, patterned) {
+  if (!patterned.includes("-"))
+    return originalWord;
+  const parts = patterned.split("-");
+  let offset = 0;
+  const out = [];
+  for (let i = 0;i < parts.length; i++) {
+    const segLen = parts[i].length;
+    out.push(originalWord.slice(offset, offset + segLen));
+    offset += segLen;
+  }
+  return out.join(SOFT_HYPHEN);
+}
+function heuristicBreakIndices(lower) {
+  const n = lower.length;
+  const rawBreaks = new Set;
+  for (const pre of PREFIXES) {
+    if (lower.startsWith(pre) && pre.length >= 3 && n - pre.length >= 3) {
+      const nextCh = lower[pre.length];
+      if (!isVowel(pre[pre.length - 1]) || !isVowel(nextCh)) {
+        rawBreaks.add(pre.length);
+      }
+    }
+  }
+  for (const suf of SUFFIXES) {
+    if (lower.endsWith(suf) && suf.length >= 3 && n - suf.length >= 3) {
+      const idx = n - suf.length;
+      if ((suf === "tion" || suf === "sion") && !isVowel(lower[idx - 1]) && lower[idx - 1] !== "n" && lower[idx - 1] !== "r" && lower[idx - 1] !== "s") {
+        rawBreaks.add(idx);
+      } else {
+        rawBreaks.add(idx);
+      }
+      if (suf === "ation" && idx >= 3 && isVowel(lower[idx - 1]) === false) {
+        if (n - 4 >= 3)
+          rawBreaks.add(n - 4);
+      }
+    }
+  }
+  let i = 0;
+  while (i < n) {
+    while (i < n && !isVowel(lower[i]))
+      i++;
+    while (i < n && isVowel(lower[i]))
+      i++;
+    const cStart = i;
+    while (i < n && !isVowel(lower[i]))
+      i++;
+    const cEnd = i;
+    const cLen = cEnd - cStart;
+    const hasFollowingVowel = cEnd < n;
+    if (!hasFollowingVowel || cStart === 0)
+      continue;
+    const remainder = lower.slice(cEnd);
+    const isSilentEnding = remainder === "e" || remainder === "ed" || remainder === "es";
+    if (isSilentEnding && cLen <= 1)
+      continue;
+    if ((remainder === "e" || remainder === "es") && cLen >= 2 && lower[cEnd - 1] === "l") {
+      const preL = cEnd - 2;
+      if (preL >= 3 && n - preL >= 3) {
+        if (lower[preL - 1] === lower[preL]) {
+          rawBreaks.add(preL);
+        } else {
+          rawBreaks.add(preL);
+        }
+      }
+      continue;
+    }
+    if (cLen === 2) {
+      const pair = lower.slice(cStart, cEnd);
+      if (pair[0] === pair[1]) {
+        rawBreaks.add(cStart + 1);
+      } else if (!INSEPARABLE_CLUSTERS.has(pair)) {
+        rawBreaks.add(cStart + 1);
+      } else {
+        if (cStart >= 3 && n - cStart >= 3) {
+          rawBreaks.add(cStart);
+        }
+      }
+    } else if (cLen >= 3) {
+      const last3 = lower.slice(cEnd - 3, cEnd);
+      const last2 = lower.slice(cEnd - 2, cEnd);
+      if (cLen >= 4 && INSEPARABLE_CLUSTERS.has(last3)) {
+        rawBreaks.add(cEnd - 3);
+      } else if (INSEPARABLE_CLUSTERS.has(last2)) {
+        rawBreaks.add(cEnd - 2);
+      } else {
+        rawBreaks.add(cStart + 1);
+      }
+    }
+  }
+  const sorted = Array.from(rawBreaks).filter((idx) => idx >= 3 && n - idx >= 3).sort((a, b) => a - b);
+  const filtered = [];
+  let last = 0;
+  for (const idx of sorted) {
+    if (idx - last >= 2) {
+      filtered.push(idx);
+      last = idx;
+    }
+  }
+  return filtered;
+}
+function hyphenateWord(word) {
+  if (!word || word.length < 6)
+    return word;
+  if (word.includes(SOFT_HYPHEN) || word.includes("-") || word.includes("–") || word.includes("—")) {
+    return word;
+  }
+  if (/https?:\/\/|www\.|@/i.test(word))
+    return word;
+  if (/\d/.test(word))
+    return word;
+  const match = word.match(/^([^A-Za-z]*)([A-Za-z]+)([^A-Za-z]*)$/);
+  if (!match)
+    return word;
+  const [, leading, core, trailing] = match;
+  if (core.length < 6)
+    return word;
+  if (core === core.toUpperCase())
+    return word;
+  if (/[a-z][A-Z]/.test(core))
+    return word;
+  const lower = core.toLowerCase();
+  const mapped = EXCEPTION_MAP[lower];
+  if (mapped !== undefined) {
+    const applied = applyExceptionBreaks(core, mapped);
+    return `${leading}${applied}${trailing}`;
+  }
+  const indices = heuristicBreakIndices(lower);
+  if (indices.length === 0)
+    return word;
+  let result = "";
+  let prev = 0;
+  for (const idx of indices) {
+    result += core.slice(prev, idx) + SOFT_HYPHEN;
+    prev = idx;
+  }
+  result += core.slice(prev);
+  return `${leading}${result}${trailing}`;
+}
+var SKIP_TAGS = new Set([
+  "blockquote",
+  "pre",
+  "code",
+  "h1",
+  "h2",
+  "h3",
+  "h4",
+  "h5",
+  "h6",
+  "script",
+  "style",
+  "svg",
+  "table",
+  "th",
+  "td"
+]);
+var SKIP_CLASS_RE = /\b(?:inset-text|toc-container|toc-list|toc-entry|section-copyright|title-page-container|part-banner-container|chapter-title|chapter-subtitle|no-hyphen|section-dedication)\b/i;
+function hyphenateHtml(html) {
+  if (!html)
+    return html;
+  const tokens = html.split(/(<[^>]+>)/g);
+  const skipStack = [];
+  let output = "";
+  for (const tok of tokens) {
+    if (!tok)
+      continue;
+    if (tok.startsWith("<") && tok.endsWith(">")) {
+      output += tok;
+      const isSelfClosing = tok.endsWith("/>") || /^<(?:br|hr|img|meta|link|input)\b/i.test(tok);
+      const closeMatch = tok.match(/^<\/([a-zA-Z0-9:-]+)/);
+      if (closeMatch) {
+        const tag = closeMatch[1].toLowerCase();
+        for (let i = skipStack.length - 1;i >= 0; i--) {
+          if (skipStack[i] === tag) {
+            skipStack.splice(i, 1);
+            break;
+          }
+        }
+        continue;
+      }
+      if (!isSelfClosing && !tok.startsWith("<!")) {
+        const openMatch = tok.match(/^<([a-zA-Z0-9:-]+)/);
+        if (openMatch) {
+          const tag = openMatch[1].toLowerCase();
+          const classMatch = tok.match(/\bclass\s*=\s*(?:"([^"]*)"|'([^']*)')/i);
+          const classVal = classMatch ? classMatch[1] ?? classMatch[2] ?? "" : "";
+          if (SKIP_TAGS.has(tag) || SKIP_CLASS_RE.test(classVal)) {
+            skipStack.push(tag);
+          } else if (skipStack.length > 0 && skipStack[skipStack.length - 1] === tag) {
+            skipStack.push(tag);
+          }
+        }
+      }
+      continue;
+    }
+    if (skipStack.length > 0) {
+      output += tok;
+      continue;
+    }
+    const hyphenated = tok.replace(/(&[a-zA-Z0-9#]+;)|([A-Za-z]{6,})/g, (full, entity, alphaWord) => {
+      if (entity)
+        return entity;
+      return hyphenateWord(alphaWord);
+    });
+    output += hyphenated;
+  }
+  return output;
 }
 // src/pipelines/epub/zip-packager.ts
 import * as zlib from "zlib";
@@ -254631,8 +255311,9 @@ body {
   background-color: transparent;
   margin: 0;
   padding: 0;
-  ${typography.justifyText ? "text-align: justify;" : "text-align: left;"}
-  ${typography.hyphenation ? "hyphens: auto; -webkit-hyphens: auto;" : "hyphens: none;"}
+  text-align: left;
+  hyphens: none;
+  -webkit-hyphens: none;
   orphans: ${typography.orphans || 2};
   widows: ${typography.widows || 2};
 }
@@ -254722,6 +255403,8 @@ p {
   margin-bottom: ${paraSpacing};
   text-indent: ${textIndent};
   color: inherit;
+  ${typography.justifyText ? "text-align: justify;" : "text-align: left;"}
+  ${typography.hyphenation ? "hyphens: auto; -webkit-hyphens: auto;" : "hyphens: none; -webkit-hyphens: none;"}
 }
 
 ul, ol {
@@ -254868,9 +255551,13 @@ hr.plain-rule {
 }
 
 /* Secondary / Inset Font (logs, letters, code, system UI) */
-.inset-text, pre, code {
+blockquote, .inset-text, pre, code {
   font-family: ${insetFont};
   font-size: ${insetFontSize};
+  font-style: normal;
+  text-align: left;
+  hyphens: none;
+  -webkit-hyphens: none;
 }
 
 p.no-indent,
@@ -254883,6 +255570,19 @@ p.no-indent,
 .align-left, .align-left p { text-align: left !important; text-indent: 0 !important; }
 .align-center, .align-center p { text-align: center !important; text-indent: 0 !important; }
 .align-right, .align-right p { text-align: right !important; text-indent: 0 !important; }
+.align-justify,
+.align-justify p,
+.align-justify blockquote,
+.align-justify blockquote p,
+blockquote.align-justify,
+blockquote.align-justify p {
+  text-align: justify !important;
+}
+
+.keep-together-block {
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
 
 .vpos-block {
   margin-top: 1.2em;
@@ -254921,11 +255621,22 @@ img.folio-image {
 
 blockquote {
   margin: 1.2em 1.6em;
-  font-style: italic;
+  font-family: ${insetFont};
+  font-size: ${insetFontSize};
+  font-style: normal;
+  text-align: left;
+  hyphens: none;
+  -webkit-hyphens: none;
+  break-inside: auto;
+  page-break-inside: auto;
 }
 blockquote p {
   text-indent: 0 !important;
   margin-bottom: 0.5em;
+  text-align: left;
+  hyphens: none;
+  -webkit-hyphens: none;
+  font-style: normal;
 }
 
 /* Frontmatter Specifics */
@@ -255464,11 +256175,43 @@ ${sectionsHtml}
 </html>`;
   }
   generateSectionsHtml(project) {
-    const { sections } = project;
+    const omitTocInPdf = project.theme?.toc?.omitInPdf === true;
+    const sections = (project.sections || []).filter((sec) => {
+      if (omitTocInPdf && sec.subType === "table_of_contents")
+        return false;
+      return true;
+    });
     let isFirstBodySection = true;
     const dropCapSetting = project.theme?.dropCaps;
+    const forcePartRecto = project.theme?.pageNumbers?.forcePartRecto ?? true;
+    const forceChapterRecto = project.theme?.pageNumbers?.forceChapterRecto ?? false;
+    const hyphenationEnabled = project.theme?.typography?.hyphenation !== false;
+    const overrides = project.sectionOverrides || {};
+    const nonHyphenatedSubTypes = new Set([
+      "title_page",
+      "copyright",
+      "part_banner",
+      "table_of_contents",
+      "half_title",
+      "dedication"
+    ]);
     return sections.map((section) => {
-      const breakClass = section.pageBreakBefore === "right" ? "section-break-right" : section.pageBreakBefore === "always" ? "section-break-always" : "";
+      const ovKey = `${section.subType || ""}:${section.title || ""}`;
+      const explicitOverride = overrides[ovKey]?.pageBreakBefore || overrides[section.id]?.pageBreakBefore;
+      let effectiveBreak;
+      if (explicitOverride && explicitOverride !== "auto") {
+        effectiveBreak = explicitOverride;
+      } else if (section.pageBreakBefore === "left") {
+        effectiveBreak = "left";
+      } else if (section.subType === "part_banner") {
+        effectiveBreak = forcePartRecto ? "right" : "always";
+      } else if (section.type === "body") {
+        effectiveBreak = forceChapterRecto ? "right" : "always";
+      } else {
+        effectiveBreak = section.pageBreakBefore || "always";
+      }
+      const afterPartClass = section.subType === "part_banner" && forcePartRecto ? "section-break-after-right" : "";
+      const breakClass = (effectiveBreak === "right" ? "section-break-right" : effectiveBreak === "always" ? "section-break-always" : "") + (afterPartClass ? ` ${afterPartClass}` : "");
       const isChapter = section.dropCap ?? section.type === "body";
       const isSmallCaps = dropCapSetting?.enabled && isChapter && dropCapSetting.style?.startsWith("smallcaps");
       const dropCapClass = isChapter && dropCapSetting?.enabled !== false ? isSmallCaps ? "has-drop-cap dropcap-smallcaps" : dropCapSetting?.style === "inline_bold" ? "has-drop-cap dropcap-inline" : "has-drop-cap dropcap-classic" : "";
@@ -255485,6 +256228,9 @@ ${sectionsHtml}
         const count = dropCapSetting.style?.includes("5") ? 5 : 3;
         const isBold = !!dropCapSetting.style?.includes("bold");
         content = this.wrapLeadInWords(content, count, isBold);
+      }
+      if (hyphenationEnabled && content && !nonHyphenatedSubTypes.has(section.subType || "")) {
+        content = hyphenateHtml(content);
       }
       return `
     <!-- Section: ${this.escapeHtml(section.title)} (${section.type}/${section.subType}) -->
@@ -256505,6 +257251,8 @@ class DesktopBridge {
 export {
   validateAndNormalizeBookProject,
   renderPdfWithPuppeteer,
+  hyphenateWord,
+  hyphenateHtml,
   createDefaultTheme,
   createDefaultMetadata,
   calculateCrc32,
@@ -256521,4 +257269,4 @@ export {
   CssPagedMediaCompiler
 };
 
-//# debugId=03DF8BAE409DCEAB64756E2164756E21
+//# debugId=0B9FDA5C010118FD64756E2164756E21
