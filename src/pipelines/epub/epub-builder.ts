@@ -1259,8 +1259,9 @@ figure.folio-figure {
 }
 
 figure.folio-figure img,
-img.folio-image {
-  max-width: 100%;
+img.folio-image,
+figure.folio-figure.is-oversized img.folio-image {
+  max-width: 100% !important;
   height: auto;
 }
 

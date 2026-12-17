@@ -2105,6 +2105,11 @@ runTest('PaginationEngine', 'Splits long TOC lists and multi-line <br> blocks ac
   const bailoutIdx = previewHtml.indexOf('if (existingContent.length > 0) {\n                    break; // Move block to next page', pagStart);
   assert(ulSplitIdx > pagStart && bailoutIdx > ulSplitIdx, 'UL/OL splitting must run before non-empty page bailout');
 
+  // Verify remainingSpace uses getRemainingBodySpace (not scrollHeight on non-overflowing bodyEl) and split paragraphs justify cleanly
+  assert(previewHtml.includes('function getRemainingBodySpace('), 'PaginationEngine must define getRemainingBodySpace helper');
+  assert(!previewHtml.includes('maxBodyHeight - bodyEl.scrollHeight'), 'PaginationEngine must not compute remainingSpace via bodyEl.scrollHeight');
+  assert(previewHtml.includes('.paragraph-split-head') && previewHtml.includes('text-align-last: justify;'), 'Studio CSS must justify the bottom line of split paragraph heads');
+
   // Verify PDF theme-engine CSS prevents orphaned TOC titles/part headers
   const tocTitleCssIdx = themeEngineTs.indexOf('.toc-title {');
   const tocListCssIdx = themeEngineTs.indexOf('.toc-list {');
@@ -2586,6 +2591,52 @@ runTest('StudioUXFeatures', 'Supports edit-to-preview scroll sync, 60s silent au
     electronMainTs.includes('}-${formatExportDate()}.pdf`') &&
     !electronMainTs.includes('-press-ready.pdf'),
     'Electron export handlers must default to booktitle-MM-DD-YYYY.{epub,pdf}'
+  );
+
+  // 5. Chapters & Sections current-page indicator & direct page jump
+  assert(
+    previewHtml.includes('id="page-jump-bar"') &&
+    previewHtml.includes('id="current-page-input"') &&
+    previewHtml.includes('id="current-page-total"') &&
+    previewHtml.includes('function getLeftmostVisiblePage(') &&
+    previewHtml.includes('function jumpToPage(') &&
+    previewHtml.includes('function handlePageJumpKeyDown(') &&
+    previewHtml.includes('pageEl.dataset.pageNumber'),
+    'Studio Chapters & Sections panel must include live current-page display and direct page jump'
+  );
+
+  // 6. Oversized (>100%) centered image scaling in print/PDF while clamping EPUB/Kindle safely
+  const imgProj = new MarkdownParser().parseToProject(
+    '# Title Page\n\n![Title Art|150%|center](asset://title.png)\n\n# Chapter 1\n\n![Body Art|80%|center](asset://body.png)\n'
+  );
+  const titleHtml = imgProj.sections.find(s => s.subType === 'title_page')?.htmlContent || '';
+  const bodyHtml = imgProj.sections.find(s => s.subType === 'chapter')?.htmlContent || '';
+  assert(
+    titleHtml.includes('is-oversized') && titleHtml.includes('width: 150%') && titleHtml.includes('max-width: none;'),
+    'MarkdownParser must emit is-oversized and max-width: none for >100% images'
+  );
+  assert(
+    !bodyHtml.includes('is-oversized') && bodyHtml.includes('width: 80%') && bodyHtml.includes('max-width: 100%;'),
+    'MarkdownParser must keep <=100% images non-oversized with max-width: 100%'
+  );
+
+  const imgThemeCss = new ThemeEngine().generateBaseStyles(sampleProjectJson.theme);
+  assert(
+    imgThemeCss.includes('figure.folio-figure.is-oversized.align-center') && imgThemeCss.includes('max-width: none !important;'),
+    'ThemeEngine must center oversized print images symmetrically with max-width: none !important'
+  );
+
+  const imgEpub = new EpubBuilder().build(imgProj);
+  const imgEpubCss = imgEpub.fileEntries['OEBPS/styles.css'] || '';
+  assert(
+    imgEpubCss.includes('figure.folio-figure.is-oversized img.folio-image') && imgEpubCss.includes('max-width: 100% !important;'),
+    'EpubBuilder styles.css must clamp oversized images to 100% for e-readers'
+  );
+  assert(
+    previewHtml.includes('figure.folio-figure.is-oversized.align-center') &&
+    previewHtml.includes('.title-page-container img.folio-image') &&
+    previewHtml.includes('.kindle-reading-area figure.folio-figure.is-oversized img.folio-image'),
+    'Studio CSS must center oversized images, relax title-page height cap, and clamp Kindle preview safely'
   );
 });
 

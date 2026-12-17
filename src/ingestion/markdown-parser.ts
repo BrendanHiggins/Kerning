@@ -527,7 +527,11 @@ export class MarkdownParser {
       }
     }
     const src = rawSrc.trim().replace(/"/g, '&quot;');
-    return `<figure class="folio-figure align-${align}"><img class="folio-image" src="${src}" alt="${alt}" style="width: ${width}; max-width: 100%;" /></figure>`;
+    const pctMatch = width.match(/^(\d+(?:\.\d+)?)%$/);
+    const isOversized = Boolean(pctMatch && parseFloat(pctMatch[1]) > 100);
+    const maxWidthCss = isOversized ? 'none' : '100%';
+    const oversizedClass = isOversized ? ' is-oversized' : '';
+    return `<figure class="folio-figure align-${align}${oversizedClass}"><img class="folio-image" src="${src}" alt="${alt}" style="width: ${width}; max-width: ${maxWidthCss};" /></figure>`;
   }
 
   private renderChapterHeaderArt(rawMeta: string, rawSrc: string): string {
@@ -547,7 +551,11 @@ export class MarkdownParser {
       }
     }
     const src = rawSrc.trim().replace(/"/g, '&quot;');
-    return `<div class="chapter-header-art align-${align}"><img class="folio-image chapter-header-img" src="${src}" alt="${alt}" style="width: ${width}; max-width: 100%;" /></div>`;
+    const pctMatch = width.match(/^(\d+(?:\.\d+)?)%$/);
+    const isOversized = Boolean(pctMatch && parseFloat(pctMatch[1]) > 100);
+    const maxWidthCss = isOversized ? 'none' : '100%';
+    const oversizedClass = isOversized ? ' is-oversized' : '';
+    return `<div class="chapter-header-art align-${align}${oversizedClass}"><img class="folio-image chapter-header-img" src="${src}" alt="${alt}" style="width: ${width}; max-width: ${maxWidthCss};" /></div>`;
   }
 
   /**

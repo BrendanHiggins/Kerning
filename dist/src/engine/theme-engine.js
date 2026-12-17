@@ -561,6 +561,32 @@ figure.folio-figure img.folio-image {
   height: auto;
   display: inline-block;
 }
+figure.folio-figure.is-oversized {
+  overflow: visible;
+}
+figure.folio-figure.is-oversized.align-center {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+figure.folio-figure.is-oversized.align-left {
+  display: flex;
+  justify-content: flex-start;
+}
+figure.folio-figure.is-oversized.align-right {
+  display: flex;
+  justify-content: flex-end;
+}
+figure.folio-figure.is-oversized img.folio-image,
+.chapter-header-art.is-oversized img.folio-image {
+  max-width: none !important;
+  max-height: none;
+  flex-shrink: 0;
+}
+.section-title_page img.folio-image,
+.title-page-container img.folio-image {
+  max-height: none;
+}
 
 /* Part Banner / Section Breakers (Isolated Centered Page) */
 .section-part_banner,

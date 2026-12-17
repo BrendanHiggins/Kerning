@@ -249,6 +249,86 @@
     }
 
     /* Chapters List Component */
+    .page-jump-bar {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 8px;
+      margin-bottom: 8px;
+      background: rgba(19, 20, 27, 0.7);
+      border: 1px solid var(--border-color);
+      border-radius: 6px;
+    }
+
+    .page-jump-label {
+      font-size: 11px;
+      color: #94a3b8;
+      font-weight: 500;
+      user-select: none;
+    }
+
+    #page-jump-bar input#current-page-input.page-jump-input {
+      width: 56px !important;
+      min-width: 56px !important;
+      max-width: 56px !important;
+      height: 24px !important;
+      min-height: 24px !important;
+      padding: 0 6px !important;
+      margin: 0 !important;
+      line-height: 22px !important;
+      font-size: 11.5px !important;
+      box-sizing: border-box !important;
+      font-weight: 600;
+      text-align: center;
+      background: #13141b;
+      border: 1px solid var(--border-color);
+      border-radius: 4px;
+      color: #f3f4f6;
+      font-variant-numeric: tabular-nums;
+      outline: none;
+      flex-shrink: 0;
+    }
+
+    #page-jump-bar input#current-page-input.page-jump-input:focus {
+      border-color: var(--accent-cyan, #525f7a);
+      box-shadow: 0 0 0 1px rgba(82, 95, 122, 0.45);
+    }
+
+    .page-jump-total {
+      font-size: 11px;
+      color: #64748b;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+      flex: 1;
+    }
+
+    #page-jump-bar button.page-jump-go-btn {
+      width: auto !important;
+      height: 24px !important;
+      min-height: 24px !important;
+      padding: 0 10px !important;
+      margin: 0 !important;
+      line-height: 22px !important;
+      font-size: 11px;
+      font-weight: 600;
+      background: #2d3548;
+      color: #e2e8f0;
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      border-radius: 4px;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    #page-jump-bar button.page-jump-go-btn:hover {
+      background: #525f7a;
+      color: #ffffff;
+    }
+
+    body.view-mode-markdown #page-jump-bar,
+    body.view-mode-kindle #page-jump-bar {
+      display: none;
+    }
+
     .chapters-list {
       display: flex;
       flex-direction: column;
@@ -1919,6 +1999,11 @@
       text-indent: 0 !important;
     }
 
+    .folio-page-body > p.paragraph-split-head:not(.align-left):not(.align-center):not(.align-right) {
+      text-align-last: justify;
+      margin-bottom: 0 !important;
+    }
+
     /* Classic Drop Cap (2 lines tall) */
     .has-drop-cap:not(.dropcap-inline):not(.dropcap-smallcaps) .chapter-opening > p:first-of-type::first-letter,
     .has-drop-cap.dropcap-classic .chapter-opening > p:first-of-type::first-letter,
@@ -2548,6 +2633,38 @@
       height: auto;
       display: inline-block;
       object-fit: contain;
+    }
+    figure.folio-figure.is-oversized {
+      overflow: visible;
+    }
+    figure.folio-figure.is-oversized.align-center {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+    }
+    figure.folio-figure.is-oversized.align-left {
+      display: flex;
+      justify-content: flex-start;
+    }
+    figure.folio-figure.is-oversized.align-right {
+      display: flex;
+      justify-content: flex-end;
+    }
+    figure.folio-figure.is-oversized img.folio-image,
+    .chapter-header-art.is-oversized img.folio-image {
+      max-width: none !important;
+      max-height: none;
+      flex-shrink: 0;
+    }
+    .folio-section-title_page img.folio-image,
+    .section-title_page img.folio-image,
+    .title-page-container img.folio-image {
+      max-height: none;
+    }
+    .kindle-reading-area figure.folio-figure.is-oversized img.folio-image,
+    .kindle-reading-area .chapter-header-art.is-oversized img.folio-image {
+      max-width: 100% !important;
+      width: 100% !important;
     }
 
     /* Frontmatter Specifics (Copyright, Dedication, Epigraph, Title Page) */
@@ -3242,6 +3359,17 @@
           </div>
         </div>
         <div class="sidebar-section-body">
+          <div id="page-jump-bar" class="page-jump-bar">
+            <span class="page-jump-label">Page</span>
+            <input type="text" id="current-page-input" class="page-jump-input" value="1"
+              aria-label="Current page number"
+              title="Current page (left page in dual/dynamic view). Type a page number (e.g. 62 or V) and press Enter to jump."
+              onfocus="this.select()"
+              onkeydown="handlePageJumpKeyDown(event)"
+              onblur="syncCurrentPageInputFromState()" />
+            <span id="current-page-total" class="page-jump-total">/ 1</span>
+            <button type="button" id="page-jump-go-btn" class="page-jump-go-btn" onmousedown="event.preventDefault()" onclick="jumpToPageFromInput()" title="Jump to entered page">Go</button>
+          </div>
           <div id="chapters-list" class="chapters-list">
           </div>
         </div>
@@ -6588,10 +6716,183 @@ Lorem ipsum dolor sit amet, consectetur adipiscing elit. Proin eget tortor risus
     }
 
     let currentActiveChapterId = null;
+    let currentVisiblePageNumber = '1';
+    let currentVisiblePageTotal = '1';
     let suppressScrollSpyUntil = 0;
     let viewportScrollSpyRaf = null;
     let markdownScrollSpyRaf = null;
     let markdownSectionAnchorCache = null;
+
+    function syncCurrentPageInputFromState() {
+      const input = document.getElementById('current-page-input');
+      const totalEl = document.getElementById('current-page-total');
+      if (input && document.activeElement !== input) {
+        input.value = currentVisiblePageNumber || '1';
+      }
+      if (totalEl) {
+        totalEl.textContent = `/ ${currentVisiblePageTotal || '1'}`;
+      }
+    }
+
+    function setCurrentPageDisplay(pageNumber, totalLabel, physicalCount, forceInput = false) {
+      if (pageNumber !== undefined && pageNumber !== null && String(pageNumber).trim() !== '') {
+        currentVisiblePageNumber = String(pageNumber);
+      }
+      if (totalLabel !== undefined && totalLabel !== null && String(totalLabel).trim() !== '') {
+        currentVisiblePageTotal = String(totalLabel);
+      }
+      const input = document.getElementById('current-page-input');
+      const totalEl = document.getElementById('current-page-total');
+      if (input && (forceInput || document.activeElement !== input)) {
+        input.value = currentVisiblePageNumber;
+      }
+      if (totalEl) {
+        totalEl.textContent = `/ ${currentVisiblePageTotal}`;
+        if (physicalCount) {
+          totalEl.title = `${physicalCount} total physical pages (including frontmatter)`;
+        }
+      }
+    }
+
+    function getLeftmostVisiblePage(viewport, container) {
+      if (!viewport || !container) return null;
+      const allPages = Array.from(container.querySelectorAll('.folio-page[data-page-index]'));
+      if (allPages.length === 0) return null;
+
+      if (viewport.scrollTop <= 8) {
+        return { page: allPages[0], allPages };
+      }
+
+      if (viewport.scrollHeight > viewport.clientHeight + 8 &&
+          viewport.scrollTop + viewport.clientHeight >= viewport.scrollHeight - 8) {
+        const lastPage = allPages[allPages.length - 1];
+        const lastTop = lastPage.getBoundingClientRect().top;
+        let leftMostBottom = lastPage;
+        for (let i = allPages.length - 2; i >= 0; i--) {
+          const r = allPages[i].getBoundingClientRect();
+          if (Math.abs(r.top - lastTop) <= 24) {
+            leftMostBottom = allPages[i];
+          } else {
+            break;
+          }
+        }
+        return { page: leftMostBottom, allPages };
+      }
+
+      const viewportRect = viewport.getBoundingClientRect();
+      const triggerY = viewportRect.top + Math.min(140, Math.max(48, viewportRect.height * 0.22));
+      let firstVisiblePage = null;
+      let activeRowTop = null;
+      let activeRowFirstPage = null;
+
+      for (const page of allPages) {
+        const r = page.getBoundingClientRect();
+        if (!firstVisiblePage && r.bottom > viewportRect.top + 20) {
+          firstVisiblePage = page;
+        }
+        if (r.top <= triggerY) {
+          if (activeRowTop === null || r.top > activeRowTop + 24) {
+            activeRowTop = r.top;
+            activeRowFirstPage = page;
+          }
+        } else if (firstVisiblePage && r.top > triggerY + 20) {
+          break;
+        }
+      }
+
+      return { page: activeRowFirstPage || firstVisiblePage || allPages[0], allPages };
+    }
+
+    function handlePageJumpKeyDown(e) {
+      if (!e) return;
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        jumpToPageFromInput();
+      } else if (e.key === 'Escape') {
+        e.preventDefault();
+        syncCurrentPageInputFromState();
+        e.target.blur();
+      }
+    }
+
+    function jumpToPageFromInput() {
+      const input = document.getElementById('current-page-input');
+      if (!input) return;
+      jumpToPage(input.value);
+    }
+
+    function jumpToPage(rawQuery) {
+      const q = String(rawQuery || '').trim();
+      if (!q) {
+        syncCurrentPageInputFromState();
+        return;
+      }
+      if (currentViewMode === 'markdown' || currentViewMode === 'kindle') {
+        showToast('Switch to Print / Dual Spread / Dynamic preview to jump by page');
+        syncCurrentPageInputFromState();
+        return;
+      }
+
+      const viewport = document.getElementById('viewport');
+      const container = document.getElementById('book-content');
+      if (!viewport || !container) return;
+
+      const allPages = Array.from(container.querySelectorAll('.folio-page[data-page-index]'));
+      if (allPages.length === 0) return;
+
+      const qLower = q.toLowerCase();
+      let targetPage = allPages.find(p => (p.dataset.pageNumber || '').toLowerCase() === qLower) || null;
+
+      if (!targetPage && /^\d+$/.test(q)) {
+        const reqNum = parseInt(q, 10);
+        if (reqNum >= 1) {
+          const arabicPages = allPages.filter(p => /^\d+$/.test(p.dataset.pageNumber || ''));
+          if (arabicPages.length > 0 && reqNum > parseInt(arabicPages[arabicPages.length - 1].dataset.pageNumber, 10)) {
+            targetPage = allPages[allPages.length - 1];
+          } else {
+            const idx = Math.min(allPages.length, Math.max(1, reqNum)) - 1;
+            targetPage = allPages[idx];
+          }
+        }
+      }
+
+      if (!targetPage) {
+        showToast(`Page "${q}" not found`);
+        syncCurrentPageInputFromState();
+        return;
+      }
+
+      suppressScrollSpyUntil = Date.now() + 750;
+      const spreadParent = (currentViewMode === 'spread') ? targetPage.closest('.folio-spread') : null;
+      const scrollTarget = spreadParent || targetPage;
+      const vpRect = viewport.getBoundingClientRect();
+      const elRect = scrollTarget.getBoundingClientRect();
+      const targetTop = Math.max(0, viewport.scrollTop + (elRect.top - vpRect.top) - 24);
+      if (typeof viewport.scrollTo === 'function') {
+        viewport.scrollTo({ top: targetTop, behavior: 'smooth' });
+      } else {
+        viewport.scrollTop = targetTop;
+      }
+
+      targetPage.classList.remove('jump-target');
+      void targetPage.offsetWidth;
+      targetPage.classList.add('jump-target');
+
+      const lastPage = allPages[allPages.length - 1];
+      const totalLabel = lastPage?.dataset.pageNumber || String(allPages.length);
+      const targetLabel = targetPage.dataset.pageNumber || targetPage.dataset.pageIndex || q;
+      setCurrentPageDisplay(targetLabel, totalLabel, allPages.length, true);
+
+      const input = document.getElementById('current-page-input');
+      if (input && document.activeElement === input) {
+        input.blur();
+      }
+
+      if (targetPage.dataset.sectionId) {
+        setActiveChapterInList(targetPage.dataset.sectionId, { scrollBehavior: 'smooth', expandPart: true });
+      }
+      showToast(`Jumped to page ${targetLabel}`);
+    }
 
     function setActiveChapterInList(sectionId, options = {}) {
       if (!sectionId) return;
@@ -6649,6 +6950,18 @@ Lorem ipsum dolor sit amet, consectetur adipiscing elit. Proin eget tortor risus
       const viewport = document.getElementById('viewport');
       const container = document.getElementById('book-content');
       if (!viewport || !container) return;
+
+      const leftVisible = getLeftmostVisiblePage(viewport, container);
+      if (leftVisible && leftVisible.page) {
+        const lastPage = leftVisible.allPages[leftVisible.allPages.length - 1];
+        const totalLabel = lastPage?.dataset.pageNumber || String(leftVisible.allPages.length);
+        const curLabel = leftVisible.page.dataset.pageNumber || leftVisible.page.dataset.pageIndex || '1';
+        setCurrentPageDisplay(curLabel, totalLabel, leftVisible.allPages.length);
+        if (leftVisible.page.dataset.sectionId) {
+          setActiveChapterInList(leftVisible.page.dataset.sectionId, { scrollBehavior: 'smooth', expandPart: true });
+          return;
+        }
+      }
 
       const pages = container.querySelectorAll('.folio-page[data-section-id]');
       if (!pages || pages.length === 0) return;
@@ -6875,6 +7188,14 @@ Lorem ipsum dolor sit amet, consectetur adipiscing elit. Proin eget tortor risus
           pageEl.classList.remove('jump-target');
           void pageEl.offsetWidth;
           pageEl.classList.add('jump-target');
+          const allPages = document.querySelectorAll('#book-content .folio-page[data-page-index]');
+          const lastPage = allPages.length > 0 ? allPages[allPages.length - 1] : null;
+          setCurrentPageDisplay(
+            pageEl.dataset.pageNumber || pageEl.dataset.pageIndex || '1',
+            lastPage?.dataset.pageNumber || String(allPages.length || 1),
+            allPages.length || 1,
+            true
+          );
         }
       }
 
@@ -7192,6 +7513,8 @@ Lorem ipsum dolor sit amet, consectetur adipiscing elit. Proin eget tortor risus
       const pageEl = document.createElement('section');
       pageEl.id = isFirstPage ? `page-${section.id}` : `page-${section.id}-p${subIndex + 1}`;
       pageEl.dataset.sectionId = section.id;
+      pageEl.dataset.pageIndex = String(pIndex);
+      pageEl.dataset.pageNumber = String(pageNumStr || pIndex);
       pageEl.className = `folio-page folio-section-${section.subType || 'chapter'} folio-section-type-${section.type || 'body'} ${isFirstPage ? 'folio-first-section-page ' : ''}${isLeft ? 'folio-left-page pagedjs_left_page' : 'folio-right-page pagedjs_right_page'}`;
       if (isFirstPage && dropCapEnabled && !isPartBanner && !isTocPage && (section.dropCap ?? (section.type === 'body'))) {
         pageEl.classList.add('has-drop-cap');
@@ -7672,6 +7995,16 @@ Lorem ipsum dolor sit amet, consectetur adipiscing elit. Proin eget tortor risus
         return measureHost;
       }
 
+      function getRemainingBodySpace(container) {
+        const lastChild = container.lastElementChild;
+        if (!lastChild) return container.clientHeight;
+        const containerRect = container.getBoundingClientRect();
+        const padBottom = parseFloat(window.getComputedStyle(container).paddingBottom) || 0;
+        const lastRect = lastChild.getBoundingClientRect();
+        const lastMarginBottom = parseFloat(window.getComputedStyle(lastChild).marginBottom) || 0;
+        return Math.max(0, (containerRect.bottom - padBottom) - (lastRect.bottom + lastMarginBottom));
+      }
+
       function paginateSectionList(sectionsList, buildDom = true) {
         const pagesList = [];
         let pIndex = 1;
@@ -7690,9 +8023,12 @@ Lorem ipsum dolor sit amet, consectetur adipiscing elit. Proin eget tortor risus
 
           // Honor Right-Hand (Recto) Page Openings by inserting an intentional blank verso page when landing on an even page
           if (effectivePageBreak === 'right' && pIndex > 1 && (pIndex % 2 === 0)) {
+            const blankPageNumStr = (!arabicStarted || section.startArabicNumbering) ? toRoman(rIndex) : String(aIndex);
             if (buildDom) {
               const blankVerso = createBlankPage(dim, true, 'Intentional Blank Verso');
               blankVerso.classList.add('folio-intentional-blank');
+              blankVerso.dataset.pageIndex = String(pIndex);
+              blankVerso.dataset.pageNumber = blankPageNumStr;
               pagesList.push(blankVerso);
             }
             // Blank verso before Arabic Page 1 belongs to frontmatter (Roman), never consuming Arabic Page 1
@@ -7746,12 +8082,15 @@ Lorem ipsum dolor sit amet, consectetur adipiscing elit. Proin eget tortor risus
 
           function maybeInsertBlankVersoAfterPartBanner() {
             if (isPartBanner && forcePartRecto && secIdx < sectionsList.length - 1 && (pIndex % 2 === 0)) {
+              const nextSec = sectionsList[secIdx + 1];
+              const blankPageNumStr = (!arabicStarted || nextSec?.startArabicNumbering) ? toRoman(rIndex) : String(aIndex);
               if (buildDom) {
                 const blankVersoAfterPart = createBlankPage(dim, true, 'Intentional Blank Verso');
                 blankVersoAfterPart.classList.add('folio-intentional-blank');
+                blankVersoAfterPart.dataset.pageIndex = String(pIndex);
+                blankVersoAfterPart.dataset.pageNumber = blankPageNumStr;
                 pagesList.push(blankVersoAfterPart);
               }
-              const nextSec = sectionsList[secIdx + 1];
               if (!arabicStarted || nextSec?.startArabicNumbering) rIndex++;
               else aIndex++;
               pIndex++;
@@ -7931,11 +8270,13 @@ Lorem ipsum dolor sit amet, consectetur adipiscing elit. Proin eget tortor risus
 
                 // 2. Split paragraphs across page boundaries (both empty and partially filled pages)
                 if (!splitSuccess && nextBlock.tagName === 'P' && !nextBlock.classList.contains('paragraph-spacer') && !nextBlock.classList.contains('keep-together-block')) {
-                  const remainingSpace = maxBodyHeight - bodyEl.scrollHeight;
+                  const remainingSpace = getRemainingBodySpace(bodyEl);
+                  const bodyLinePx = parseFloat(window.getComputedStyle(bodyEl).lineHeight) || 18;
+                  const minRemainingForSplit = Math.max(28, bodyLinePx * 1.65);
                   const originalHtml = nextBlock.innerHTML;
 
                   // Sub-case 1: <br>-separated lines (e.g., Prologue logs, verse, letters)
-                  if (/<br\s*\/?>/i.test(originalHtml) && (existingContent.length === 0 || remainingSpace >= 36)) {
+                  if (/<br\s*\/?>/i.test(originalHtml) && (existingContent.length === 0 || remainingSpace >= minRemainingForSplit)) {
                     const brSplitter = splitParagraphHtmlByBrLines(originalHtml);
                     if (brSplitter.lineCount >= 2) {
                       const probe = nextBlock.cloneNode(false);
@@ -7984,17 +8325,18 @@ Lorem ipsum dolor sit amet, consectetur adipiscing elit. Proin eget tortor risus
                   }
 
                   // Sub-case 2: Prose word-level split
-                  if (!splitSuccess && (existingContent.length === 0 || remainingSpace >= 36)) {
-                    const words = nextBlock.innerText.trim().split(/\s+/).filter(Boolean);
+                  if (!splitSuccess && (existingContent.length === 0 || remainingSpace >= minRemainingForSplit)) {
+                    const words = (nextBlock.textContent || '').trim().split(/\s+/).filter(Boolean);
                     const minWordsRequired = existingContent.length > 0 ? 16 : 3;
                     if (words.length >= minWordsRequired) {
                       const probe = nextBlock.cloneNode(false);
+                      probe.classList.add('paragraph-split-head');
                       let best = 0;
                       let headLineOk = existingContent.length === 0;
                       try {
                         bodyEl.appendChild(probe);
-                        let low = existingContent.length > 0 ? 6 : 1;
-                        let high = existingContent.length > 0 ? words.length - 6 : words.length - 1;
+                        let low = existingContent.length > 0 ? 4 : 1;
+                        let high = existingContent.length > 0 ? words.length - 4 : words.length - 1;
                         while (low <= high) {
                           const mid = Math.floor((low + high) / 2);
                           probe.innerHTML = splitParagraphHtmlAtWord(originalHtml, mid).headHtml;
@@ -8006,9 +8348,45 @@ Lorem ipsum dolor sit amet, consectetur adipiscing elit. Proin eget tortor risus
                           }
                         }
                         if (best > 0 && existingContent.length > 0) {
-                          probe.innerHTML = splitParagraphHtmlAtWord(originalHtml, best).headHtml;
-                          const lh = parseFloat(window.getComputedStyle(probe).lineHeight) || 18;
-                          headLineOk = probe.offsetHeight >= lh * 1.65;
+                          const measureHead = (wordIdx) => {
+                            probe.classList.add('paragraph-split-head');
+                            probe.style.removeProperty('text-indent');
+                            probe.innerHTML = splitParagraphHtmlAtWord(originalHtml, wordIdx).headHtml;
+                            return probe.offsetHeight;
+                          };
+                          const measureTail = (wordIdx) => {
+                            probe.classList.remove('paragraph-split-head');
+                            probe.style.setProperty('text-indent', '0', 'important');
+                            probe.innerHTML = splitParagraphHtmlAtWord(originalHtml, wordIdx).tailHtml;
+                            return probe.offsetHeight;
+                          };
+
+                          const lh = parseFloat(window.getComputedStyle(probe).lineHeight) || bodyLinePx;
+                          let headH = measureHead(best);
+                          let tailH = measureTail(best);
+
+                          // Widow guard (widows: 2): pull one line to next page if tail would be 1 orphan line
+                          if (tailH < lh * 1.65 && headH >= lh * 2.65 && best > 4) {
+                            let adjLow = 4;
+                            let adjHigh = best - 1;
+                            let adjustedBest = best;
+                            while (adjLow <= adjHigh) {
+                              const mid = Math.floor((adjLow + adjHigh) / 2);
+                              if (measureHead(mid) <= headH - lh * 0.5) {
+                                adjustedBest = mid;
+                                adjLow = mid + 1;
+                              } else {
+                                adjHigh = mid - 1;
+                              }
+                            }
+                            if (adjustedBest < best) {
+                              best = adjustedBest;
+                              headH = measureHead(best);
+                              tailH = measureTail(best);
+                            }
+                          }
+
+                          headLineOk = headH >= lh * 1.65 && tailH >= lh * 1.65;
                         }
                       } finally {
                         if (probe.parentNode === bodyEl) {
@@ -8018,13 +8396,14 @@ Lorem ipsum dolor sit amet, consectetur adipiscing elit. Proin eget tortor risus
 
                       if (best > 0 && headLineOk) {
                         const splitRes = splitParagraphHtmlAtWord(originalHtml, best);
+                        const baseClass = (nextBlock.className || '').replace(/\bparagraph-split-head\b/g, '').trim();
                         const headP = document.createElement('p');
-                        headP.className = nextBlock.className;
+                        headP.className = (baseClass ? baseClass + ' ' : '') + 'paragraph-split-head';
                         headP.innerHTML = splitRes.headHtml;
                         bodyEl.appendChild(headP);
 
                         const tailP = document.createElement('p');
-                        tailP.className = (nextBlock.className ? nextBlock.className + ' ' : '') + 'paragraph-continuation';
+                        tailP.className = (baseClass ? baseClass + ' ' : '') + 'paragraph-continuation';
                         tailP.style.setProperty('text-indent', '0', 'important');
                         tailP.innerHTML = splitRes.tailHtml;
                         blocks[0] = tailP;
@@ -8037,7 +8416,9 @@ Lorem ipsum dolor sit amet, consectetur adipiscing elit. Proin eget tortor risus
 
                 // 3. Split blockquotes across page boundaries (unless explicitly marked .keep-together-block via [keep-together])
                 if (!splitSuccess && nextBlock.tagName === 'BLOCKQUOTE' && !nextBlock.classList.contains('keep-together-block')) {
-                  const remainingSpace = maxBodyHeight - bodyEl.scrollHeight;
+                  const remainingSpace = getRemainingBodySpace(bodyEl);
+                  const bqLinePx = parseFloat(window.getComputedStyle(bodyEl).lineHeight) || 18;
+                  const minBqRemaining = Math.max(28, bqLinePx * 1.65);
                   const bqChildren = Array.from(nextBlock.children);
 
                   function makeBqShell(isHead) {
@@ -8047,7 +8428,7 @@ Lorem ipsum dolor sit amet, consectetur adipiscing elit. Proin eget tortor risus
                     return bq;
                   }
 
-                  if (bqChildren.length > 1 && (existingContent.length === 0 || remainingSpace >= 36)) {
+                  if (bqChildren.length > 1 && (existingContent.length === 0 || remainingSpace >= minBqRemaining)) {
                     const probeBQ = makeBqShell(true);
                     let fitChildren = 0;
                     try {
@@ -8076,7 +8457,7 @@ Lorem ipsum dolor sit amet, consectetur adipiscing elit. Proin eget tortor risus
                     }
                   }
 
-                  if (!splitSuccess && (bqChildren.length <= 1) && (existingContent.length === 0 || remainingSpace >= 36)) {
+                  if (!splitSuccess && (bqChildren.length <= 1) && (existingContent.length === 0 || remainingSpace >= minBqRemaining)) {
                     const innerP = (bqChildren.length === 1 && bqChildren[0].tagName === 'P') ? bqChildren[0] : null;
                     const innerHtml = innerP ? innerP.innerHTML : nextBlock.innerHTML;
 
@@ -8127,7 +8508,7 @@ Lorem ipsum dolor sit amet, consectetur adipiscing elit. Proin eget tortor risus
                     }
 
                     if (!splitSuccess) {
-                      const words = (innerP ? innerP.innerText : nextBlock.innerText).trim().split(/\s+/).filter(Boolean);
+                      const words = (innerP ? innerP.textContent : nextBlock.textContent || '').trim().split(/\s+/).filter(Boolean);
                       const minWordsRequired = existingContent.length > 0 ? 12 : 3;
                       if (words.length >= minWordsRequired) {
                         const probeBQ = makeBqShell(true);
@@ -11196,7 +11577,7 @@ language: "${meta.language || 'en-US'}"
       const parseImageSyntax = (rawAlt, rawSrc) => {
         const parts = rawAlt.split('|').map(p => p.trim());
         const alt = (parts[0] || '').replace(/"/g, '&quot;');
-        let widthStyle = '';
+        let widthVal = '';
         let alignClass = 'align-center';
 
         for (let i = 1; i < parts.length; i++) {
@@ -11207,11 +11588,14 @@ language: "${meta.language || 'en-US'}"
           if (mod === 'left' || mod === 'center' || mod === 'right') {
             alignClass = `align-${mod}`;
           } else if (/^\d+(\.\d+)?(%|px|in|cm|mm|em|rem|pt)$/.test(mod)) {
-            widthStyle = `width: ${mod};`;
+            widthVal = mod;
           } else if (/^\d+$/.test(mod)) {
-            widthStyle = `width: ${mod}%;`;
+            widthVal = `${mod}%`;
           }
         }
+        const pctMatch = widthVal.match(/^(\d+(?:\.\d+)?)%$/);
+        const isOversized = Boolean(pctMatch && parseFloat(pctMatch[1]) > 100);
+        const widthStyle = widthVal ? `width: ${widthVal};${isOversized ? ' max-width: none;' : ''}` : '';
 
         let resolvedSrc = rawSrc.trim();
         if (resolvedSrc.startsWith('asset://')) {
@@ -11252,13 +11636,13 @@ language: "${meta.language || 'en-US'}"
         }
         const safeSrc = resolvedSrc.replace(/"/g, '&quot;');
         const styleAttr = widthStyle ? ` style="${widthStyle}"` : '';
-        return `<figure class="folio-figure ${alignClass}"><img class="folio-image" src="${safeSrc}" alt="${alt}"${styleAttr} /></figure>`;
+        return `<figure class="folio-figure ${alignClass}${isOversized ? ' is-oversized' : ''}"><img class="folio-image" src="${safeSrc}" alt="${alt}"${styleAttr} /></figure>`;
       };
 
       const renderChapterHeaderArt = (rawAlt, rawSrc) => {
         const parts = rawAlt.split('|').map(p => p.trim());
         const alt = (parts[0] || '').replace(/"/g, '&quot;');
-        let widthStyle = 'width: 50%;';
+        let widthVal = '50%';
         let alignClass = 'align-center';
 
         for (let i = 1; i < parts.length; i++) {
@@ -11269,11 +11653,14 @@ language: "${meta.language || 'en-US'}"
           if (mod === 'left' || mod === 'center' || mod === 'right') {
             alignClass = `align-${mod}`;
           } else if (/^\d+(\.\d+)?(%|px|in|cm|mm|em|rem|pt)$/.test(mod)) {
-            widthStyle = `width: ${mod};`;
+            widthVal = mod;
           } else if (/^\d+$/.test(mod)) {
-            widthStyle = `width: ${mod}%;`;
+            widthVal = `${mod}%`;
           }
         }
+        const pctMatch = widthVal.match(/^(\d+(?:\.\d+)?)%$/);
+        const isOversized = Boolean(pctMatch && parseFloat(pctMatch[1]) > 100);
+        const widthStyle = `width: ${widthVal};${isOversized ? ' max-width: none;' : ''}`;
 
         let resolvedSrc = rawSrc.trim();
         if (resolvedSrc.startsWith('asset://')) {
@@ -11313,7 +11700,7 @@ language: "${meta.language || 'en-US'}"
         }
         const safeSrc = resolvedSrc.replace(/"/g, '&quot;');
         const styleAttr = widthStyle ? ` style="${widthStyle}"` : '';
-        return `<div class="chapter-header-art ${alignClass}"><img class="folio-image chapter-header-img" src="${safeSrc}" alt="${alt}"${styleAttr} /></div>`;
+        return `<div class="chapter-header-art ${alignClass}${isOversized ? ' is-oversized' : ''}"><img class="folio-image chapter-header-img" src="${safeSrc}" alt="${alt}"${styleAttr} /></div>`;
       };
 
       const inlineFormat = (str, preserveLineBreaks = false) => {
