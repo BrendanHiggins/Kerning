@@ -2004,6 +2004,10 @@
       margin-bottom: 0 !important;
     }
 
+    .folio-page-body > p.paragraph-split-head-loose {
+      margin-bottom: 0 !important;
+    }
+
     /* Classic Drop Cap (2 lines tall) */
     .has-drop-cap:not(.dropcap-inline):not(.dropcap-smallcaps) .chapter-opening > p:first-of-type::first-letter,
     .has-drop-cap.dropcap-classic .chapter-opening > p:first-of-type::first-letter,
@@ -2107,6 +2111,15 @@
       color: #4b5563 !important;
       letter-spacing: 0.35em !important;
       padding-left: 0.35em !important;
+    }
+    .folio-page-body > hr.scene-break:first-child {
+      margin-top: 0.4em !important;
+    }
+    .folio-page-body > hr.scene-break:last-child {
+      margin-bottom: 0.4em !important;
+    }
+    hr.scene-break.scene-break-blank-fallback::before {
+      content: "* * *" !important;
     }
 
     .kindle-reading-area hr.scene-break {
@@ -5129,6 +5142,48 @@ Lorem ipsum dolor sit amet, consectetur adipiscing elit. Proin eget tortor risus
       };
     }
 
+    function getNextWordHyphenCandidates(headHtml, tailHtml, allowSoftHyphen = true) {
+      if (!headHtml || !tailHtml) return [];
+      const closeMatch = headHtml.match(/((?:\s*<\/[a-zA-Z0-9]+>\s*)+)$/);
+      const closeTags = closeMatch ? closeMatch[1] : '';
+      const headCore = (closeTags ? headHtml.slice(0, headHtml.length - closeTags.length) : headHtml).replace(/\s+$/, '');
+
+      const leadMatch = tailHtml.match(/^((?:\s*<[a-zA-Z0-9]+\b[^>]*>\s*)+)/);
+      const leadTags = leadMatch ? leadMatch[1] : '';
+      const tailAfterTags = leadTags ? tailHtml.slice(leadTags.length) : tailHtml;
+
+      if (Boolean(closeTags) !== Boolean(leadTags)) return [];
+
+      const wordMatch = tailAfterTags.match(/^([^\s<]+)([\s\S]*)$/);
+      if (!wordMatch) return [];
+      const firstWord = wordMatch[1];
+      const remainder = wordMatch[2] || '';
+      if (firstWord.length < 5) return [];
+
+      const candidates = [];
+      for (let i = firstWord.length - 3; i >= 2; i--) {
+        const ch = firstWord[i];
+        if (ch === '\u00AD' && allowSoftHyphen) {
+          const prefix = firstWord.slice(0, i);
+          const suffix = firstWord.slice(i + 1);
+          if ((prefix.match(/[A-Za-z]/g) || []).length < 2) continue;
+          if ((suffix.match(/[A-Za-z]/g) || []).length < 2) continue;
+          const nextHead = (headCore ? headCore + ' ' : '') + prefix + '-' + closeTags;
+          const nextTail = leadTags + suffix + remainder;
+          candidates.push({ headHtml: nextHead, tailHtml: nextTail });
+        } else if (ch === '-' && /[A-Za-z]/.test(firstWord[i - 1]) && /[A-Za-z]/.test(firstWord[i + 1])) {
+          const prefixWithHyphen = firstWord.slice(0, i + 1);
+          const suffix = firstWord.slice(i + 1);
+          if ((prefixWithHyphen.match(/[A-Za-z]/g) || []).length < 2) continue;
+          if ((suffix.match(/[A-Za-z]/g) || []).length < 2) continue;
+          const nextHead = (headCore ? headCore + ' ' : '') + prefixWithHyphen + closeTags;
+          const nextTail = leadTags + suffix + remainder;
+          candidates.push({ headHtml: nextHead, tailHtml: nextTail });
+        }
+      }
+      return candidates;
+    }
+
     const CHAPTER_OPENING_LABELS = {
       classic: 'Classic drop cap (2 lines)',
       inline_bold: 'Inline bold initial (1 line)',
@@ -7738,6 +7793,19 @@ Lorem ipsum dolor sit amet, consectetur adipiscing elit. Proin eget tortor risus
       }
       collect(div, false);
 
+      // Preserve flush-left styling across page breaks when a paragraph follows a scene break, rule, heading, or spacer
+      for (let i = 1; i < blocks.length; i++) {
+        const prev = blocks[i - 1];
+        const curr = blocks[i];
+        if (curr && curr.tagName === 'P' && !curr.classList.contains('paragraph-spacer') && prev && (
+          prev.tagName === 'HR' ||
+          /^H[1-6]$/.test(prev.tagName) ||
+          (prev.tagName === 'P' && prev.classList.contains('paragraph-spacer'))
+        )) {
+          curr.classList.add('no-indent');
+        }
+      }
+
       if (blocks.length === 0 && htmlString.trim()) {
         const p = document.createElement('p');
         p.innerHTML = htmlString;
@@ -8005,6 +8073,34 @@ Lorem ipsum dolor sit amet, consectetur adipiscing elit. Proin eget tortor risus
         return Math.max(0, (containerRect.bottom - padBottom) - (lastRect.bottom + lastMarginBottom));
       }
 
+      function measureLastLineSlack(probeEl) {
+        const colWidth = probeEl.getBoundingClientRect().width || 1;
+        const prevAlign = probeEl.style.textAlign;
+        const prevAlignLast = probeEl.style.textAlignLast;
+        probeEl.style.textAlign = 'left';
+        probeEl.style.textAlignLast = 'left';
+        let fillRatio = 1;
+        let slackPx = 0;
+        try {
+          const range = document.createRange();
+          range.selectNodeContents(probeEl);
+          const rects = Array.from(range.getClientRects()).filter(r => r.width > 0.5 && r.height > 0.5);
+          if (rects.length > 0) {
+            const maxBottom = Math.max(...rects.map(r => r.bottom));
+            const lastLineRects = rects.filter(r => Math.abs(r.bottom - maxBottom) <= 4);
+            const minLeft = Math.min(...lastLineRects.map(r => r.left));
+            const maxRight = Math.max(...lastLineRects.map(r => r.right));
+            const lineWidth = Math.max(0, maxRight - minLeft);
+            fillRatio = Math.min(1, lineWidth / colWidth);
+            slackPx = Math.max(0, colWidth - lineWidth);
+          }
+        } finally {
+          probeEl.style.textAlign = prevAlign;
+          probeEl.style.textAlignLast = prevAlignLast;
+        }
+        return { fillRatio, slackPx };
+      }
+
       function paginateSectionList(sectionsList, buildDom = true) {
         const pagesList = [];
         let pIndex = 1;
@@ -8171,6 +8267,13 @@ Lorem ipsum dolor sit amet, consectetur adipiscing elit. Proin eget tortor risus
             while (blocks.length > 0) {
               const nextBlock = blocks[0];
 
+              // Collapse manual 1-line vertical spacer when it lands at the very top of a continuation page
+              if (!isFirstPage && bodyEl.children.length === 0 &&
+                  nextBlock.tagName === 'P' && nextBlock.classList && nextBlock.classList.contains('paragraph-spacer')) {
+                blocks.shift();
+                continue;
+              }
+
               // Explicit forced page break ([pagebreak] or ===)
               if (nextBlock.classList && nextBlock.classList.contains('page-break')) {
                 blocks.shift();
@@ -8333,6 +8436,8 @@ Lorem ipsum dolor sit amet, consectetur adipiscing elit. Proin eget tortor risus
                       probe.classList.add('paragraph-split-head');
                       let best = 0;
                       let headLineOk = existingContent.length === 0;
+                      let committedSplitRes = null;
+                      let shouldJustifyLastLine = true;
                       try {
                         bodyEl.appendChild(probe);
                         let low = existingContent.length > 0 ? 4 : 1;
@@ -8388,24 +8493,44 @@ Lorem ipsum dolor sit amet, consectetur adipiscing elit. Proin eget tortor risus
 
                           headLineOk = headH >= lh * 1.65 && tailH >= lh * 1.65;
                         }
+
+                        if (best > 0 && headLineOk) {
+                          let splitRes = splitParagraphHtmlAtWord(originalHtml, best);
+                          probe.classList.add('paragraph-split-head');
+                          probe.style.removeProperty('text-indent');
+                          probe.innerHTML = splitRes.headHtml;
+                          let lastMetrics = measureLastLineSlack(probe);
+                          if (lastMetrics.fillRatio < 0.90 && lastMetrics.slackPx > 24) {
+                            const hyphCandidates = getNextWordHyphenCandidates(splitRes.headHtml, splitRes.tailHtml, currentHyphenation);
+                            for (const cand of hyphCandidates) {
+                              probe.innerHTML = cand.headHtml;
+                              if (bodyEl.scrollHeight <= maxBodyHeight) {
+                                splitRes = cand;
+                                lastMetrics = measureLastLineSlack(probe);
+                                break;
+                              }
+                            }
+                          }
+                          committedSplitRes = splitRes;
+                          shouldJustifyLastLine = lastMetrics.fillRatio >= 0.85 || lastMetrics.slackPx <= 52;
+                        }
                       } finally {
                         if (probe.parentNode === bodyEl) {
                           bodyEl.removeChild(probe);
                         }
                       }
 
-                      if (best > 0 && headLineOk) {
-                        const splitRes = splitParagraphHtmlAtWord(originalHtml, best);
-                        const baseClass = (nextBlock.className || '').replace(/\bparagraph-split-head\b/g, '').trim();
+                      if (best > 0 && headLineOk && committedSplitRes) {
+                        const baseClass = (nextBlock.className || '').replace(/\bparagraph-split-head(?:-loose)?\b/g, '').trim();
                         const headP = document.createElement('p');
-                        headP.className = (baseClass ? baseClass + ' ' : '') + 'paragraph-split-head';
-                        headP.innerHTML = splitRes.headHtml;
+                        headP.className = (baseClass ? baseClass + ' ' : '') + (shouldJustifyLastLine ? 'paragraph-split-head' : 'paragraph-split-head-loose');
+                        headP.innerHTML = committedSplitRes.headHtml;
                         bodyEl.appendChild(headP);
 
                         const tailP = document.createElement('p');
                         tailP.className = (baseClass ? baseClass + ' ' : '') + 'paragraph-continuation';
                         tailP.style.setProperty('text-indent', '0', 'important');
-                        tailP.innerHTML = splitRes.tailHtml;
+                        tailP.innerHTML = committedSplitRes.tailHtml;
                         blocks[0] = tailP;
                         splitSuccess = true;
                         break;
@@ -8567,6 +8692,42 @@ Lorem ipsum dolor sit amet, consectetur adipiscing elit. Proin eget tortor risus
                 }
 
                 break;
+              }
+            }
+
+            // Clean up page-boundary trailing spacers, orphaned subheadings, and blank scene breaks at page edges
+            if (blocks.length > 0) {
+              while (bodyEl.lastElementChild &&
+                     bodyEl.lastElementChild.tagName === 'P' &&
+                     bodyEl.lastElementChild.classList.contains('paragraph-spacer')) {
+                bodyEl.removeChild(bodyEl.lastElementChild);
+              }
+
+              const nonHeaderChildren = Array.from(bodyEl.children).filter(c => !c.classList.contains('section-header'));
+              while (nonHeaderChildren.length > 1 &&
+                     bodyEl.lastElementChild &&
+                     /^H[2-6]$/.test(bodyEl.lastElementChild.tagName)) {
+                const orphanHeading = bodyEl.lastElementChild;
+                bodyEl.removeChild(orphanHeading);
+                blocks.unshift(orphanHeading);
+                nonHeaderChildren.pop();
+              }
+
+              while (bodyEl.lastElementChild &&
+                     bodyEl.lastElementChild.tagName === 'P' &&
+                     bodyEl.lastElementChild.classList.contains('paragraph-spacer')) {
+                bodyEl.removeChild(bodyEl.lastElementChild);
+              }
+            }
+
+            if (currentSceneBreakGlyph === 'blank' || !currentSceneBreakSymbol || !currentSceneBreakSymbol.trim()) {
+              const firstBodyChild = bodyEl.firstElementChild;
+              if (!isFirstPage && firstBodyChild && firstBodyChild.tagName === 'HR' && firstBodyChild.classList.contains('scene-break')) {
+                firstBodyChild.classList.add('scene-break-blank-fallback');
+              }
+              const lastBodyChild = bodyEl.lastElementChild;
+              if (blocks.length > 0 && lastBodyChild && lastBodyChild.tagName === 'HR' && lastBodyChild.classList.contains('scene-break')) {
+                lastBodyChild.classList.add('scene-break-blank-fallback');
               }
             }
 

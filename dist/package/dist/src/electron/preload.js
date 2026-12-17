@@ -57,5 +57,5 @@ const api = {
 };
 contextBridge.exposeInMainWorld('kerningNative', api);
 contextBridge.exposeInMainWorld('folioforgeNative', api);
-export {};
+
 //# sourceMappingURL=preload.js.map

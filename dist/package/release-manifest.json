@@ -1,8 +1,8 @@
 {
   "name": "Kerning Studio Desktop",
   "productName": "Kerning",
-  "version": "0.2.2",
-  "buildDate": "2026-12-17T04:16:25.725Z",
+  "version": "1.0.0",
+  "buildDate": "2026-12-17T05:23:38.154Z",
   "platform": "win32",
   "architecture": "x64",
   "runtime": "node",

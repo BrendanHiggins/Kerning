@@ -2109,6 +2109,14 @@ runTest('PaginationEngine', 'Splits long TOC lists and multi-line <br> blocks ac
   assert(previewHtml.includes('function getRemainingBodySpace('), 'PaginationEngine must define getRemainingBodySpace helper');
   assert(!previewHtml.includes('maxBodyHeight - bodyEl.scrollHeight'), 'PaginationEngine must not compute remainingSpace via bodyEl.scrollHeight');
   assert(previewHtml.includes('.paragraph-split-head') && previewHtml.includes('text-align-last: justify;'), 'Studio CSS must justify the bottom line of split paragraph heads');
+  assert(previewHtml.includes('function measureLastLineSlack(') && previewHtml.includes('paragraph-split-head-loose'),
+    'PaginationEngine must measure last-line slack and avoid forced justification when loose');
+  assert(
+    previewHtml.includes('scene-break-blank-fallback') &&
+    previewHtml.includes('blocks.unshift(orphanHeading)') &&
+    previewHtml.includes("prev.tagName === 'HR'"),
+    'PaginationEngine must preserve flush-left after scene breaks across page breaks, prevent orphaned subheadings, and show fallback ornament for blank scene breaks at page edges'
+  );
 
   // Verify PDF theme-engine CSS prevents orphaned TOC titles/part headers
   const tocTitleCssIdx = themeEngineTs.indexOf('.toc-title {');
@@ -2123,8 +2131,8 @@ runTest('PaginationEngine', 'Splits long TOC lists and multi-line <br> blocks ac
   const brFnEnd = previewHtml.indexOf('\n    const CHAPTER_OPENING_LABELS');
   assert(splitWordFnStart !== -1 && brFnEnd > splitWordFnStart, 'Could not extract paragraph splitting helpers for unit check');
   const helpersSrc = previewHtml.slice(splitWordFnStart, brFnEnd);
-  const buildHelpers = new Function(`${helpersSrc}; return { splitParagraphHtmlAtWord, splitParagraphHtmlByBrLines };`);
-  const { splitParagraphHtmlAtWord, splitParagraphHtmlByBrLines } = buildHelpers();
+  const buildHelpers = new Function(`${helpersSrc}; return { splitParagraphHtmlAtWord, splitParagraphHtmlByBrLines, getNextWordHyphenCandidates };`);
+  const { splitParagraphHtmlAtWord, splitParagraphHtmlByBrLines, getNextWordHyphenCandidates } = buildHelpers();
 
   // Test 1: Prologue 18-line log block with wrapping <strong> and <em> spans across <br />
   const logLines = Array.from({ length: 18 }, (_, i) =>
@@ -2144,6 +2152,29 @@ runTest('PaginationEngine', 'Splits long TOC lists and multi-line <br> blocks ac
   assert(!/<br\s*\/?>\s*$/i.test(wordSplit.headHtml), `splitParagraphHtmlAtWord headHtml must strip trailing <br>: ${wordSplit.headHtml}`);
   assert(!/^\s*<br\s*\/?>/i.test(wordSplit.tailHtml), `splitParagraphHtmlAtWord tailHtml must strip leading <br>: ${wordSplit.tailHtml}`);
   assert(wordSplit.tailHtml.startsWith('Line one'), `Expected tailHtml to start at Line one, got: ${wordSplit.tailHtml}`);
+
+  // Test 3: Hyphen-boundary split candidates at paragraph page breaks
+  const softCands = getNextWordHyphenCandidates('...modified with', 'glow\u00ADing blue inlays', true);
+  assert(
+    softCands.length === 1 &&
+    softCands[0].headHtml === '...modified with glow-' &&
+    softCands[0].tailHtml === 'ing blue inlays',
+    `Unexpected soft hyphen candidate: ${JSON.stringify(softCands)}`
+  );
+  const hardCands = getNextWordHyphenCandidates('...at a', 'non-standard hardware', false);
+  assert(
+    hardCands.length === 1 &&
+    hardCands[0].headHtml === '...at a non-' &&
+    hardCands[0].tailHtml === 'standard hardware',
+    `Unexpected real hyphen candidate: ${JSON.stringify(hardCands)}`
+  );
+  const tagCands = getNextWordHyphenCandidates('...with <em>such</em>', '<em>glow\u00ADing</em> blue', true);
+  assert(
+    tagCands.length === 1 &&
+    tagCands[0].headHtml === '...with <em>such glow-</em>' &&
+    tagCands[0].tailHtml === '<em>ing</em> blue',
+    `Unexpected tagged hyphen candidate: ${JSON.stringify(tagCands)}`
+  );
 });
 
 runTest('EpubBuilder', 'Produces DEFLATE-compressed, XML-valid EPUB 3 with extracted images, embedded fonts, hierarchical in-spine TOC, and UI cover picker', () => {
