@@ -53,6 +53,7 @@ ${fontFaceCss}
   --chapter-top-drop: ${typography.chapterTopDrop || '0.5in'};
   --chapter-title-align: ${typography.chapterTitleAlign || 'center'};
   --chapter-title-decoration: ${typography.chapterTitleUnderline ? 'underline' : 'none'};
+  --body-numeric-variant: ${typography.oldstyleFigures ? 'oldstyle-nums proportional-nums' : 'lining-nums proportional-nums'};
   --drop-cap-color: ${dropCaps.color || '#111827'};
   --scene-break-symbol: "${sceneBreak.type === 'symbol' ? (sceneBreak.symbol || '* * *') : '***'}";
 }
@@ -160,8 +161,19 @@ p {
   letter-spacing: var(--body-letter-spacing, 0em);
   font-kerning: normal;
   font-feature-settings: "kern" 1, "liga" 1;
+  font-variant-numeric: var(--body-numeric-variant, lining-nums proportional-nums);
+  text-wrap: pretty;
   ${typography.justifyText ? 'text-align: justify;' : 'text-align: left;'}
   ${typography.hyphenation ? 'hyphens: auto; -webkit-hyphens: auto;' : 'hyphens: none; -webkit-hyphens: none;'}
+}
+
+em.italic-punct-kern,
+i.italic-punct-kern {
+  padding-right: 0.07em;
+}
+
+h1, h2, h3, h4, blockquote, .inset-text, table, code, pre {
+  font-variant-numeric: lining-nums tabular-nums;
 }
 
 /* Unordered & Ordered Lists */

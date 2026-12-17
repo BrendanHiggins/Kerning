@@ -32,6 +32,7 @@ import {
   CssPagedMediaCompiler,
   hyphenateWord,
   hyphenateHtml,
+  applyMicroTypography,
   ZipPackager,
   EpubBuilder,
   PagedMediaHtmlGenerator,
@@ -1567,7 +1568,7 @@ runTest('EpubBuilder', 'Skips epigraph blockquotes and balances inline HTML tags
   assert(ch1.includes('<blockquote><p>Epigraph quote here</p></blockquote>'), 'Epigraph blockquote should not be modified by lead-in words');
   // Body paragraph with <em> spanning across the 3-word boundary must close </em> before </span> and reopen <em> after
   assert(
-    ch1.includes('<p><span class="chapter-lead-in-words"><em>When the storm</em></span><em> finally</em> broke over the ridge.</p>'),
+    /<p><span class="chapter-lead-in-words"><em>When the storm<\/em><\/span><em> finally<\/em> broke over the[ \u00A0]ridge\.<\/p>/.test(ch1),
     `Expected balanced XHTML tags across 3-word boundary, got: ${ch1}`
   );
 });
@@ -2109,13 +2110,27 @@ runTest('PaginationEngine', 'Splits long TOC lists and multi-line <br> blocks ac
   assert(previewHtml.includes('function getRemainingBodySpace('), 'PaginationEngine must define getRemainingBodySpace helper');
   assert(!previewHtml.includes('maxBodyHeight - bodyEl.scrollHeight'), 'PaginationEngine must not compute remainingSpace via bodyEl.scrollHeight');
   assert(previewHtml.includes('.paragraph-split-head') && previewHtml.includes('text-align-last: justify;'), 'Studio CSS must justify the bottom line of split paragraph heads');
-  assert(previewHtml.includes('function measureLastLineSlack(') && previewHtml.includes('paragraph-split-head-loose'),
-    'PaginationEngine must measure last-line slack and avoid forced justification when loose');
+  assert(
+    previewHtml.includes('function measureLastLineSlack(') &&
+    previewHtml.includes('paragraph-split-head-loose') &&
+    previewHtml.includes('paragraph-split-head-tight') &&
+    previewHtml.includes('lastMetrics.fillRatio >= 0.945 && lastMetrics.slackPx <= 20'),
+    'PaginationEngine must measure last-line slack, try micro-tracking pull-in, and strictly gate text-align-last: justify on <=20px slack'
+  );
   assert(
     previewHtml.includes('scene-break-blank-fallback') &&
     previewHtml.includes('blocks.unshift(orphanHeading)') &&
     previewHtml.includes("prev.tagName === 'HR'"),
     'PaginationEngine must preserve flush-left after scene breaks across page breaks, prevent orphaned subheadings, and show fallback ornament for blank scene breaks at page edges'
+  );
+  assert(
+    previewHtml.includes('folio-track-tight-1') &&
+    previewHtml.includes('folio-track-tight-3') &&
+    previewHtml.includes('folio-track-loose-1') &&
+    previewHtml.includes('PULL_BACK_TRACK_CLASSES') &&
+    previewHtml.includes('LOOSEN_TRACK_CLASSES') &&
+    previewHtml.includes('pulledBackWholeClass'),
+    'PaginationEngine must incorporate InDesign-style optical tracking pull-back and loosen cascade for widows and chapter endings'
   );
 
   // Verify PDF theme-engine CSS prevents orphaned TOC titles/part headers
@@ -2820,6 +2835,92 @@ runTest('PaginationAndOmitTocInPdf', 'Supports forcePartRecto, forceChapterRecto
     'Studio createPageShell must suppress page numbers on copyright and half_title pages');
   assert(previewHtml.includes('function maybeInsertBlankVersoAfterPartBanner('),
     'Studio paginateSectionList must insert intentional blank verso after part_banner when forcePartRecto is enabled');
+});
+
+runTest('MicroTypography', 'Applies no-break initials/titles, tight ellipses/em-dashes, italic punctuation kerning, runt prevention, and oldstyle figures', () => {
+  const sample = [
+    '<p>Capt. Grei spoke with Dr. Patel and J. R. R. Tolkien — waiting . . . then silent...</p>',
+    '<p>Was he <em>ready</em>? And <em>wouldn\'t</em> you call him <em>Arbiter</em>\u201D she asked, holding its breath.</p>',
+    '<p>Testing a longer final word avoids gluing electromagnetic transmission.</p>',
+    '<blockquote><p>Dr. Patel — test ... holding its breath.</p></blockquote>',
+    '<p>Check code <code>Dr. Patel</code> and heading below.</p>',
+    '<h1>Dr. Patel ... holding its breath.</h1>'
+  ].join('\n');
+
+  const mt = applyMicroTypography(sample);
+  assert(!mt.includes('&nbsp;') && !mt.includes('&hellip;') && !mt.includes('&mdash;'),
+    'applyMicroTypography must use Unicode code points rather than named HTML entities');
+  assert(mt.includes('Capt.\u00A0Grei') && mt.includes('Dr.\u00A0Patel') && mt.includes('J.\u00A0R.\u00A0R.\u00A0Tolkien'),
+    `Expected non-breaking spaces on honorifics and chained initials, got: ${mt}`);
+  assert(mt.includes('Tolkien\u2014waiting\u2026 then\u00A0silent\u2026'),
+    `Expected tight em-dash and ellipses, got: ${mt}`);
+  assert(mt.includes('<em class="italic-punct-kern">ready</em>?') && mt.includes('<em class="italic-punct-kern">Arbiter</em>\u201D'),
+    `Expected italic-punct-kern class when italic leans into upright punctuation, got: ${mt}`);
+  assert(mt.includes('<em>wouldn\'t</em> you'),
+    `Must not add italic-punct-kern when italic is followed by space: ${mt}`);
+  assert(mt.includes('holding its\u00A0breath.</p>'),
+    `Expected short trailing word to glue via non-breaking space against single-word runt: ${mt}`);
+  assert(mt.includes('electromagnetic transmission.</p>'),
+    'Must not glue long (>9 char) final words');
+  assert(mt.includes('<blockquote><p>Dr. Patel — test ... holding its breath.</p></blockquote>'),
+    'Must skip blockquotes completely');
+  assert(mt.includes('<code>Dr. Patel</code>') && mt.includes('<h1>Dr. Patel ... holding its breath.</h1>'),
+    'Must skip code spans and headings');
+
+  // Verify oldstyleFigures validator preservation, ThemeEngine CSS, and EpubBuilder strict XHTML + CSS
+  const oldstyleProj = validateAndNormalizeBookProject({
+    ...sampleProjectJson,
+    theme: {
+      ...sampleProjectJson.theme,
+      typography: {
+        ...sampleProjectJson.theme.typography,
+        oldstyleFigures: true
+      }
+    },
+    sections: [
+      {
+        id: 'sec-mt-1',
+        type: 'body',
+        subType: 'chapter',
+        title: 'Chapter 1',
+        dropCap: false,
+        htmlContent: '<p>Dr. Patel asked whether it was <em>ready</em>? Look at its breath.</p>'
+      }
+    ]
+  }).project;
+  assert(oldstyleProj.theme.typography.oldstyleFigures === true,
+    'Validator must preserve typography.oldstyleFigures: true');
+
+  const mtThemeCss = new ThemeEngine().generateBaseStyles(oldstyleProj.theme);
+  assert(mtThemeCss.includes('oldstyle-nums proportional-nums') && mtThemeCss.includes('text-wrap: pretty;') && mtThemeCss.includes('italic-punct-kern'),
+    'ThemeEngine CSS must include oldstyle-nums, text-wrap: pretty, and italic-punct-kern');
+
+  const mtEpub = new EpubBuilder().build(oldstyleProj);
+  const mtEpubCss = mtEpub.fileEntries['OEBPS/styles.css'] || '';
+  const mtSection = (Object.entries(mtEpub.fileEntries).find(([k]) => k.startsWith('OEBPS/sections/')) || [])[1] || '';
+  assert(mtEpubCss.includes('font-variant-numeric: oldstyle-nums proportional-nums;') && mtEpubCss.includes('italic-punct-kern'),
+    'EpubBuilder CSS must include oldstyle-nums option and italic-punct-kern');
+  assert(mtSection.includes('Dr.\u00A0Patel') && mtSection.includes('italic-punct-kern') && mtSection.includes('its\u00A0breath.'),
+    'EpubBuilder chapter XHTML must include Unicode micro-typography');
+  assert(!/&(?:nbsp|hellip|mdash);/.test(mtSection),
+    'EpubBuilder chapter XHTML must remain free of named HTML entities');
+
+  const previewHtml = fs.readFileSync(path.join(rootDir, 'web-preview/index.html'), 'utf8');
+  assert(
+    previewHtml.includes('id="oldstyle-figures-check"') &&
+    previewHtml.includes('function toggleOldstyleFigures(') &&
+    previewHtml.includes('function applyMicroTypographyClient(') &&
+    previewHtml.includes('text-wrap: pretty;') &&
+    previewHtml.includes('em.italic-punct-kern'),
+    'Studio UI and CSS must expose Oldstyle Figures toggle, applyMicroTypographyClient, text-wrap: pretty, and italic-punct-kern'
+  );
+  const pagFnStart = previewHtml.indexOf('function paginateSectionList(');
+  const pagFnEnd = previewHtml.indexOf('function renderKindleView(');
+  const pagFnSlice = previewHtml.slice(pagFnStart, pagFnEnd);
+  assert(!pagFnSlice.includes('activeSection'),
+    'paginateSectionList must not reference undefined activeSection');
+  assert((previewHtml.match(/rawContent = applyMicroTypographyClient\(rawContent\)/g) || []).length === 1,
+    'renderKindleView must apply applyMicroTypographyClient(rawContent) exactly once after let rawContent is initialized');
 });
 
 console.log('\n====================================================');

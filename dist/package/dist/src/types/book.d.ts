@@ -79,6 +79,7 @@ export interface TypographyTheme {
     chapterTitleUnderline?: boolean;
     justifyText: boolean;
     hyphenation: boolean;
+    oldstyleFigures?: boolean;
     orphans: number;
     widows: number;
     customFonts?: CustomFontDefinition[];

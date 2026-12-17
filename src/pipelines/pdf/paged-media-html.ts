@@ -9,6 +9,7 @@
 import { BookProject, BookSection } from '../../types/book.js';
 import { CssPagedMediaCompiler } from '../../engine/css-paged-media.js';
 import { hyphenateHtml } from '../../engine/hyphenator.js';
+import { applyMicroTypography } from '../../engine/micro-typography.js';
 
 export interface PagedMediaHtmlOptions {
   includePagedJsScript?: boolean;
@@ -335,6 +336,9 @@ ${sectionsHtml}
         const count = dropCapSetting.style?.includes('5') ? 5 : 3;
         const isBold = !!dropCapSetting.style?.includes('bold');
         content = this.wrapLeadInWords(content, count, isBold);
+      }
+      if (content && !nonHyphenatedSubTypes.has(section.subType || '')) {
+        content = applyMicroTypography(content);
       }
       if (hyphenationEnabled && content && !nonHyphenatedSubTypes.has(section.subType || '')) {
         content = hyphenateHtml(content);

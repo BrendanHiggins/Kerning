@@ -26,6 +26,7 @@
   --chapter-top-drop: 0.5in;
   --chapter-title-align: center;
   --chapter-title-decoration: none;
+  --body-numeric-variant: lining-nums proportional-nums;
   --drop-cap-color: #1e293b;
   --scene-break-symbol: "* * *";
 }
@@ -133,8 +134,19 @@ p {
   letter-spacing: var(--body-letter-spacing, 0em);
   font-kerning: normal;
   font-feature-settings: "kern" 1, "liga" 1;
+  font-variant-numeric: var(--body-numeric-variant, lining-nums proportional-nums);
+  text-wrap: pretty;
   text-align: justify;
   hyphens: auto; -webkit-hyphens: auto;
+}
+
+em.italic-punct-kern,
+i.italic-punct-kern {
+  padding-right: 0.07em;
+}
+
+h1, h2, h3, h4, blockquote, .inset-text, table, code, pre {
+  font-variant-numeric: lining-nums tabular-nums;
 }
 
 /* Unordered & Ordered Lists */
@@ -1192,7 +1204,7 @@ section.folio-section-part_banner {
         
       </header>
       <div class="section-content">
-        <div class="chapter-opening"><p>Lorem ipsum dolor sit amet, con­sec­tetur adipi­sc­ing elit. Vivamus lacinia odio vitae vestibulum vestibulum. Cras venenatis eui­smod malesuada. Nulla facilisi. Pel­len­tes­que habit­ant morbi tri­stique senec­tus et netus et malesuada fames ac tur­pis ege­stas. Mauris con­val­lis hen­drerit mi sed porta.</p><p>Duis sit amet orci et lec­tus dic­tum vehicula a non nisi. Integer vitae leo vel lec­tus varius sol­licitudin at sed sem. Aliquam erat volut­pat. Ut aliquam diam ac dic­tum dic­tum. Integer porta ipsum non sapien tin­cidunt venenatis.</p><p>Curabitur arcu erat, accum­san id imper­diet et, por­ttitor at sem. Proin eget tor­tor risus. Curabitur aliquet quam id dui posuere blan­dit. Vivamus magna justo, lacinia eget con­sec­tetur sed, con­val­lis at tel­lus.</p><hr class="scene-break" /><p>Nulla quis lorem ut libero malesuada feugiat. Curabitur non nulla sit amet nisl tem­pus con­val­lis quis ac lec­tus. Vivamus suscipit tor­tor eget felis por­ttitor volut­pat. Mauris blan­dit aliquet elit, eget tin­cidunt nibh pul­vinar a.</p><p>Pel­len­tes­que in ipsum id orci porta dapibus. Sed por­ttitor lec­tus nibh. Vestibulum ac diam sit amet quam vehicula elemen­tum sed sit amet dui. Donec sol­licitudin mole­stie malesuada.</p></div>
+        <div class="chapter-opening"><p>Lorem ipsum dolor sit amet, con­sec­tetur adipi­sc­ing elit. Vivamus lacinia odio vitae vestibulum vestibulum. Cras venenatis eui­smod malesuada. Nulla facilisi. Pel­len­tes­que habit­ant morbi tri­stique senec­tus et netus et malesuada fames ac tur­pis ege­stas. Mauris con­val­lis hen­drerit mi sed porta.</p><p>Duis sit amet orci et lec­tus dic­tum vehicula a non nisi. Integer vitae leo vel lec­tus varius sol­licitudin at sed sem. Aliquam erat volut­pat. Ut aliquam diam ac dic­tum dic­tum. Integer porta ipsum non sapien tin­cidunt venenatis.</p><p>Curabitur arcu erat, accum­san id imper­diet et, por­ttitor at sem. Proin eget tor­tor risus. Curabitur aliquet quam id dui posuere blan­dit. Vivamus magna justo, lacinia eget con­sec­tetur sed, con­val­lis at tel­lus.</p><hr class="scene-break" /><p>Nulla quis lorem ut libero malesuada feugiat. Curabitur non nulla sit amet nisl tem­pus con­val­lis quis ac lec­tus. Vivamus suscipit tor­tor eget felis por­ttitor volut­pat. Mauris blan­dit aliquet elit, eget tin­cidunt nibh pul­vinar a.</p><p>Pel­len­tes­que in ipsum id orci porta dapibus. Sed por­ttitor lec­tus nibh. Vestibulum ac diam sit amet quam vehicula elemen­tum sed sit amet dui. Donec sol­licitudin mole­stie malesuada.</p></div>
       </div>
     </section>
       
@@ -1206,7 +1218,7 @@ section.folio-section-part_banner {
         
       </header>
       <div class="section-content">
-        <div class="chapter-opening"><p>At vero eos et accusamus et iusto odio dig­nis­simos ducimus qui blan­ditiis praesen­tium volup­tatum deleniti atque cor­rupti quos dolores et quas mole­stias excep­turi sint occaecati cupiditate non provid­ent.</p><p>Similique sunt in culpa qui officia deserunt mol­litia animi, id est laborum et dolorum fuga. Et harum quidem rerum facilis est et expedita dis­tin­ctio. Nam libero tem­pore, cum soluta nobis est eligendi optio cum­que nihil impedit quo minus id quod maxime placeat facere pos­simus.</p><blockquote><p>01001001 01001110 01010011: Terminal subsystem 09 online. Automated telemetry scan indicates orbital parameters are nominal. All core log entries verified and archived.</p></blockquote><p>Omnis volup­tas assumenda est, omnis dolor repel­len­dus. Tem­poribus autem quibus­dam et aut officiis debitis aut rerum neces­sitatibus saepe eveniet ut et volup­tates repudian­dae sint et mole­stiae non recusan­dae.</p></div>
+        <div class="chapter-opening"><p>At vero eos et accusamus et iusto odio dig­nis­simos ducimus qui blan­ditiis praesen­tium volup­tatum deleniti atque cor­rupti quos dolores et quas mole­stias excep­turi sint occaecati cupiditate non provid­ent.</p><p>Similique sunt in culpa qui officia deserunt mol­litia animi, id est laborum et dolorum fuga. Et harum quidem rerum facilis est et expedita dis­tin­ctio. Nam libero tem­pore, cum soluta nobis est eligendi optio cum­que nihil impedit quo minus id quod maxime placeat facere pos­simus.</p><blockquote><p>01001001 01001110 01010011: Terminal subsystem 09 online. Automated telemetry scan indicates orbital parameters are nominal. All core log entries verified and archived.</p></blockquote><p>Omnis volup­tas assumenda est, omnis dolor repel­len­dus. Tem­poribus autem quibus­dam et aut officiis debitis aut rerum neces­sitatibus saepe eveniet ut et volup­tates repudian­dae sint et mole­stiae non recusan­dae.</p></div>
       </div>
     </section>
       
@@ -1220,7 +1232,7 @@ section.folio-section-part_banner {
         
       </header>
       <div class="section-content">
-        <p>Lorem ipsum dolor sit amet, con­sec­tetur adipi­sc­ing elit. Praes­ent sapien massa, con­val­lis a pel­len­tes­que nec, ege­stas non nisi. Mauris blan­dit aliquet elit, eget tin­cidunt nibh pul­vinar a.</p><p>Nulla por­ttitor accum­san tin­cidunt. Curabitur arcu erat, accum­san id imper­diet et, por­ttitor at sem. Vivamus magna justo, lacinia eget con­sec­tetur sed, con­val­lis at tel­lus.</p>
+        <p>Lorem ipsum dolor sit amet, con­sec­tetur adipi­sc­ing elit. Praes­ent sapien massa, con­val­lis a pel­len­tes­que nec, ege­stas non nisi. Mauris blan­dit aliquet elit, eget tin­cidunt nibh pul­vinar a.</p><p>Nulla por­ttitor accum­san tin­cidunt. Curabitur arcu erat, accum­san id imper­diet et, por­ttitor at sem. Vivamus magna justo, lacinia eget con­sec­tetur sed, con­val­lis at tel­lus.</p>
       </div>
     </section>
       
@@ -1234,7 +1246,7 @@ section.folio-section-part_banner {
         
       </header>
       <div class="section-content">
-        <p>Bren­dan Hig­gins is an author and engineer. Lorem ipsum dolor sit amet, con­sec­tetur adipi­sc­ing elit. Proin eget tor­tor risus. Vivamus magna justo, lacinia eget con­sec­tetur sed, con­val­lis at tel­lus.</p><p>Vestibulum ante ipsum primis in faucibus orci luc­tus et ultrices posuere cubilia curae; Donec velit neque, auc­tor sit amet aliquam vel, ullam­cor­per sit amet ligula.</p>
+        <p>Bren­dan Hig­gins is an author and engineer. Lorem ipsum dolor sit amet, con­sec­tetur adipi­sc­ing elit. Proin eget tor­tor risus. Vivamus magna justo, lacinia eget con­sec­tetur sed, con­val­lis at tel­lus.</p><p>Vestibulum ante ipsum primis in faucibus orci luc­tus et ultrices posuere cubilia curae; Donec velit neque, auc­tor sit amet aliquam vel, ullam­cor­per sit amet ligula.</p>
       </div>
     </section>
       

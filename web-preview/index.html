@@ -1342,6 +1342,7 @@
     }
     .kindle-reading-area > p {
       text-align: justify;
+      font-variant-numeric: var(--body-numeric-variant, lining-nums proportional-nums);
       hyphens: auto;
       -webkit-hyphens: auto;
     }
@@ -2005,7 +2006,36 @@
     }
 
     .folio-page-body > p.paragraph-split-head-loose {
+      text-align-last: left !important;
       margin-bottom: 0 !important;
+    }
+
+    .folio-page-body > p.paragraph-split-head-tight {
+      letter-spacing: calc(var(--body-letter-spacing, 0em) - 0.01em) !important;
+      word-spacing: -0.03em !important;
+      margin-bottom: 0 !important;
+    }
+
+    /* Gentle InDesign-style optical tracking classes (-0.8% to -2.0% pull-back, +1.0% to +1.5% loosen) for widow/orphan resolution */
+    .folio-page-body > p.folio-track-tight-1 {
+      letter-spacing: calc(var(--body-letter-spacing, 0em) - 0.008em) !important;
+      word-spacing: -0.02em !important;
+    }
+    .folio-page-body > p.folio-track-tight-2 {
+      letter-spacing: calc(var(--body-letter-spacing, 0em) - 0.014em) !important;
+      word-spacing: -0.03em !important;
+    }
+    .folio-page-body > p.folio-track-tight-3 {
+      letter-spacing: calc(var(--body-letter-spacing, 0em) - 0.020em) !important;
+      word-spacing: -0.04em !important;
+    }
+    .folio-page-body > p.folio-track-loose-1 {
+      letter-spacing: calc(var(--body-letter-spacing, 0em) + 0.010em) !important;
+      word-spacing: 0.02em !important;
+    }
+    .folio-page-body > p.folio-track-loose-2 {
+      letter-spacing: calc(var(--body-letter-spacing, 0em) + 0.015em) !important;
+      word-spacing: 0.03em !important;
     }
 
     /* Classic Drop Cap (2 lines tall) */
@@ -2369,8 +2399,27 @@
       letter-spacing: var(--body-letter-spacing, 0em);
       font-kerning: normal;
       font-feature-settings: "kern" 1, "liga" 1;
+      font-variant-numeric: var(--body-numeric-variant, lining-nums proportional-nums);
+      text-wrap: pretty;
       hyphens: var(--body-hyphens, auto);
       -webkit-hyphens: var(--body-hyphens, auto);
+    }
+    em.italic-punct-kern,
+    i.italic-punct-kern {
+      padding-right: 0.07em;
+    }
+    .folio-page h1,
+    .folio-page h2,
+    .folio-page h3,
+    .folio-page h4,
+    .folio-page .folio-page-footer,
+    .folio-page .toc-page,
+    .folio-page table,
+    .folio-page blockquote,
+    .folio-page .inset-text,
+    .folio-page code,
+    .folio-page pre {
+      font-variant-numeric: lining-nums tabular-nums;
     }
     .folio-page .toc-container,
     .folio-page .toc-list,
@@ -3844,6 +3893,10 @@
               <input type="checkbox" id="hyphenation-check" checked onchange="toggleHyphenation(this.checked)" />
               <span>Auto-Hyphenation (Justified Text)</span>
             </label>
+            <label class="checkbox-row" style="margin-top: 6px;" title="Use classic book oldstyle numerals (with ascenders &amp; descenders) in body prose while keeping lining numerals in titles, tables, logs &amp; page numbers">
+              <input type="checkbox" id="oldstyle-figures-check" onchange="toggleOldstyleFigures(this.checked)" />
+              <span>Oldstyle Proportional Figures (Prose)</span>
+            </label>
             <div style="border-top: 1px solid rgba(255,255,255,0.06); padding-top: 8px; margin-top: 8px; display: flex; flex-direction: column; gap: 6px;">
               <label class="checkbox-row" title="Start Part/Book dividers on a right-hand (recto) page and insert a blank back page so the next section also opens on a right-hand page">
                 <input type="checkbox" id="force-part-recto-check" checked onchange="toggleForcePartRecto(this.checked)" />
@@ -4530,6 +4583,7 @@ Lorem ipsum dolor sit amet, consectetur adipiscing elit. Proin eget tortor risus
     let currentSceneBreakCount = 3;
     let currentSceneBreakSymbol = '* * *';
     let currentHyphenation = true;
+    let currentOldstyleFigures = false;
     let forcePartRecto = true;
     let forceChapterRecto = false;
     let printBleedEnabled = false;
@@ -6613,6 +6667,21 @@ Lorem ipsum dolor sit amet, consectetur adipiscing elit. Proin eget tortor risus
       showToast(currentHyphenation ? 'Auto-hyphenation enabled' : 'Auto-hyphenation disabled');
     }
 
+    function toggleOldstyleFigures(enabled) {
+      currentOldstyleFigures = Boolean(enabled);
+      if (currentProject) {
+        currentProject.theme = currentProject.theme || {};
+        currentProject.theme.typography = currentProject.theme.typography || {};
+        currentProject.theme.typography.oldstyleFigures = currentOldstyleFigures;
+        currentProject._hasCustomEdits = true;
+      }
+      isMarkdownDirty = true;
+      updateMarkdownSaveBadge();
+      updatePrintStylesheet();
+      scheduleLayoutRender();
+      showToast(currentOldstyleFigures ? 'Oldstyle proportional figures enabled in prose' : 'Standard lining figures enabled');
+    }
+
     function toggleForcePartRecto(enabled) {
       forcePartRecto = Boolean(enabled);
       scheduleLayoutRender();
@@ -7604,6 +7673,7 @@ Lorem ipsum dolor sit amet, consectetur adipiscing elit. Proin eget tortor risus
       pageEl.style.setProperty('--scene-break-symbol', `"${currentSceneBreakSymbol.replace(/"/g, '\\"')}"`);
       pageEl.style.setProperty('--body-hyphens', currentHyphenation ? 'auto' : 'none');
       pageEl.style.setProperty('--body-letter-spacing', currentLetterSpacing || '0em');
+      pageEl.style.setProperty('--body-numeric-variant', currentOldstyleFigures ? 'oldstyle-nums proportional-nums' : 'lining-nums proportional-nums');
       const effectiveHeaderFont = (currentHeaderFont && currentHeaderFont !== 'inherit') ? currentHeaderFont : currentHeadingFont;
       pageEl.style.setProperty('--header-font', effectiveHeaderFont);
       pageEl.style.setProperty('--header-font-size', currentHeaderFontSize);
@@ -8023,6 +8093,137 @@ Lorem ipsum dolor sit amet, consectetur adipiscing elit. Proin eget tortor risus
       return out;
     }
 
+    function applyMicroTypographyClient(html) {
+      if (!html) return html;
+      const SKIP_TAGS = new Set(['blockquote', 'pre', 'code', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'script', 'style', 'svg', 'table', 'th', 'td']);
+      const SKIP_CLASS = /\b(?:inset-text|toc-container|toc-list|toc-entry|section-copyright|title-page-container|part-banner-container|chapter-title|chapter-subtitle|section-dedication|no-microtype)\b/i;
+      const HONORIFIC_RE = /\b(Mr|Mrs|Ms|Miss|Dr|Prof|Rev|St|Sgt|Lt|Capt|Maj|Col|Gen|Cmdr|Adm|Cpl|Pvt|Hon|Sen|Rep)\.\s+(?=[A-Z])/g;
+      const INITIAL_RE = /(?<=^|[\s(\u201C\u2018"'\u00A0])([A-Z])\.\s+(?=[A-Z])/g;
+
+      function transformText(text) {
+        if (!text) return text;
+        let t = text;
+        t = t.replace(HONORIFIC_RE, '$1.\u00A0');
+        t = t.replace(INITIAL_RE, '$1.\u00A0');
+        t = t.replace(/(?:\.\s+){2}\./g, '\u2026');
+        t = t.replace(/(^|[^.])\.{3}(?!\.)/g, '$1\u2026');
+        t = t.replace(/[ \t]+\u2026/g, '\u2026');
+        t = t.replace(/[ \t]+\u2014[ \t]+/g, '\u2014');
+        return t;
+      }
+
+      function addKernClass(attrs) {
+        if (/\bitalic-punct-kern\b/i.test(attrs)) return attrs;
+        if (/\bclass\s*=\s*"([^"]*)"/i.test(attrs)) {
+          return attrs.replace(/\bclass\s*=\s*"([^"]*)"/i, (_m, cls) => `class="${cls ? cls + ' ' : ''}italic-punct-kern"`);
+        }
+        if (/\bclass\s*=\s*'([^']*)'/i.test(attrs)) {
+          return attrs.replace(/\bclass\s*=\s*'([^']*)'/i, (_m, cls) => `class='${cls ? cls + ' ' : ''}italic-punct-kern'`);
+        }
+        return `${attrs} class="italic-punct-kern"`;
+      }
+
+      function enhanceParagraph(pInnerHtml) {
+        let res = pInnerHtml.replace(
+          /<(em|i)\b([^>]*)>((?:(?!<\/?(?:em|i)\b)[\s\S])*?)<\/\1>(?=[?!\u201D"\u2019'\)\];:])/gi,
+          (_m, tag, attrs, inner) => `<${tag}${addKernClass(attrs)}>${inner}</${tag}>`
+        );
+        if (!/<(?:br|img)\b/i.test(res)) {
+          const plain = res.replace(/<[^>]+>/g, '').replace(/\u00AD/g, '').trim();
+          const words = plain.split(/\s+/).filter(Boolean);
+          if (words.length >= 4) {
+            const tailMatch = res.match(/^([\s\S]*?\S)([ \t]+)((?:<[a-zA-Z0-9]+\b[^>]*>)*[^\s<>]+(?:\s*<\/[a-zA-Z0-9]+>)*)$/);
+            if (tailMatch && !/<[^>]*$/.test(tailMatch[1])) {
+              const lastPlain = tailMatch[3].replace(/<[^>]+>/g, '').replace(/\u00AD/g, '').trim();
+              const prevMatch = tailMatch[1].replace(/<[^>]+>/g, '').replace(/\u00AD/g, '').match(/([^\s]+)$/);
+              const prevPlain = prevMatch ? prevMatch[1] : '';
+              if (lastPlain.length > 0 && lastPlain.length <= 9 && /[A-Za-z0-9]/.test(lastPlain) && prevPlain.length > 0 && prevPlain.length <= 12) {
+                res = `${tailMatch[1]}\u00A0${tailMatch[3]}`;
+              }
+            }
+          }
+        }
+        return res;
+      }
+
+      const tokens = html.split(/(<[^>]+>)/g);
+      const skipStack = [];
+      const outTokens = [];
+      for (const tok of tokens) {
+        if (!tok) continue;
+        if (tok.startsWith('<') && tok.endsWith('>')) {
+          outTokens.push(tok);
+          const isSelf = tok.endsWith('/>') || /^<(?:br|hr|img|meta|link|input)\b/i.test(tok);
+          const closeM = tok.match(/^<\/([a-zA-Z0-9:-]+)/);
+          if (closeM) {
+            const tag = closeM[1].toLowerCase();
+            for (let j = skipStack.length - 1; j >= 0; j--) {
+              if (skipStack[j] === tag) { skipStack.splice(j, 1); break; }
+            }
+            continue;
+          }
+          if (!isSelf && !tok.startsWith('<!')) {
+            const openM = tok.match(/^<([a-zA-Z0-9:-]+)/);
+            if (openM) {
+              const tag = openM[1].toLowerCase();
+              const clsM = tok.match(/\bclass\s*=\s*(?:"([^"]*)"|'([^']*)')/i);
+              const clsVal = clsM ? (clsM[1] ?? clsM[2] ?? '') : '';
+              if (SKIP_TAGS.has(tag) || SKIP_CLASS.test(clsVal)) skipStack.push(tag);
+              else if (skipStack.length > 0 && skipStack[skipStack.length - 1] === tag) skipStack.push(tag);
+            }
+          }
+          continue;
+        }
+        outTokens.push(skipStack.length > 0 ? tok : transformText(tok));
+      }
+
+      const paraTokens = outTokens.join('').split(/(<[^>]+>)/g);
+      const pSkipStack = [];
+      let result = '';
+      let inP = false;
+      let pOpen = '';
+      let pBuf = '';
+      for (const tok of paraTokens) {
+        if (!tok) continue;
+        if (tok.startsWith('<') && tok.endsWith('>')) {
+          const isSelf = tok.endsWith('/>') || /^<(?:br|hr|img|meta|link|input)\b/i.test(tok);
+          const closeM = tok.match(/^<\/([a-zA-Z0-9:-]+)/);
+          if (closeM) {
+            const tag = closeM[1].toLowerCase();
+            if (tag === 'p' && inP && pSkipStack.length === 0) {
+              result += `${pOpen}${enhanceParagraph(pBuf)}</p>`;
+              inP = false; pOpen = ''; pBuf = '';
+              continue;
+            }
+            for (let j = pSkipStack.length - 1; j >= 0; j--) {
+              if (pSkipStack[j] === tag) { pSkipStack.splice(j, 1); break; }
+            }
+            if (inP) pBuf += tok; else result += tok;
+            continue;
+          }
+          if (!isSelf && !tok.startsWith('<!')) {
+            const openM = tok.match(/^<([a-zA-Z0-9:-]+)/);
+            if (openM) {
+              const tag = openM[1].toLowerCase();
+              const clsM = tok.match(/\bclass\s*=\s*(?:"([^"]*)"|'([^']*)')/i);
+              const clsVal = clsM ? (clsM[1] ?? clsM[2] ?? '') : '';
+              if (tag === 'p' && pSkipStack.length === 0 && !/\bparagraph-spacer\b/i.test(clsVal) && !SKIP_CLASS.test(clsVal)) {
+                inP = true; pOpen = tok; pBuf = '';
+                continue;
+              }
+              if (SKIP_TAGS.has(tag) || SKIP_CLASS.test(clsVal)) pSkipStack.push(tag);
+              else if (pSkipStack.length > 0 && pSkipStack[pSkipStack.length - 1] === tag) pSkipStack.push(tag);
+            }
+          }
+          if (inP) pBuf += tok; else result += tok;
+          continue;
+        }
+        if (inP) pBuf += tok; else result += tok;
+      }
+      if (inP) result += `${pOpen}${enhanceParagraph(pBuf)}`;
+      return result;
+    }
+
     function computeBookPages(project, options = {}) {
       if (!project || !Array.isArray(project.sections)) {
         return { pages: [], pageCount: 0, totalWords: 0, startMap: {} };
@@ -8031,7 +8232,7 @@ Lorem ipsum dolor sit amet, consectetur adipiscing elit. Proin eget tortor risus
       const dim = TRIM_DIMS[currentPreset] || TRIM_DIMS['us_trade_6x9'];
       const sections = project.sections || [];
       const totalWords = calculateTotalWordCount(project);
-      const layoutKey = `${currentPreset}|${currentGutter}|${currentOuter}|${currentTopMargin}|${currentBottomMargin}|${currentFont}|${currentHeadingFont}|${currentHeadingFontSize}|${currentInsetFont}|${currentInsetFontSize}|${currentFontSize}|${currentLineHeight}|${currentLetterSpacing}|${currentChapterTopDrop}|${currentChapterTitleAlign}|${currentChapterTitleUnderline}|${currentParagraphStyle}|${currentSceneBreakSymbol}|${currentHyphenation}|${forcePartRecto}|${forceChapterRecto}|${tocOmitInPdf}|${dropCapEnabled}|${dropCapStyle}|${runningHeaderRuleAbove}|${footerPageNumberRule}`;
+      const layoutKey = `${currentPreset}|${currentGutter}|${currentOuter}|${currentTopMargin}|${currentBottomMargin}|${currentFont}|${currentHeadingFont}|${currentHeadingFontSize}|${currentInsetFont}|${currentInsetFontSize}|${currentFontSize}|${currentLineHeight}|${currentLetterSpacing}|${currentChapterTopDrop}|${currentChapterTitleAlign}|${currentChapterTitleUnderline}|${currentParagraphStyle}|${currentSceneBreakSymbol}|${currentHyphenation}|${currentOldstyleFigures}|${forcePartRecto}|${forceChapterRecto}|${tocOmitInPdf}|${dropCapEnabled}|${dropCapStyle}|${runningHeaderRuleAbove}|${footerPageNumberRule}`;
 
       function resolveSectionPageBreak(section) {
         const ovKey = getSectionOverrideKey(section);
@@ -8074,29 +8275,41 @@ Lorem ipsum dolor sit amet, consectetur adipiscing elit. Proin eget tortor risus
       }
 
       function measureLastLineSlack(probeEl) {
-        const colWidth = probeEl.getBoundingClientRect().width || 1;
-        const prevAlign = probeEl.style.textAlign;
-        const prevAlignLast = probeEl.style.textAlignLast;
-        probeEl.style.textAlign = 'left';
-        probeEl.style.textAlignLast = 'left';
+        probeEl.style.setProperty('text-align-last', 'left', 'important');
         let fillRatio = 1;
         let slackPx = 0;
         try {
-          const range = document.createRange();
-          range.selectNodeContents(probeEl);
-          const rects = Array.from(range.getClientRects()).filter(r => r.width > 0.5 && r.height > 0.5);
-          if (rects.length > 0) {
-            const maxBottom = Math.max(...rects.map(r => r.bottom));
-            const lastLineRects = rects.filter(r => Math.abs(r.bottom - maxBottom) <= 4);
-            const minLeft = Math.min(...lastLineRects.map(r => r.left));
-            const maxRight = Math.max(...lastLineRects.map(r => r.right));
-            const lineWidth = Math.max(0, maxRight - minLeft);
-            fillRatio = Math.min(1, lineWidth / colWidth);
-            slackPx = Math.max(0, colWidth - lineWidth);
+          const probeRect = probeEl.getBoundingClientRect();
+          const colWidth = probeRect.width || 1;
+          const walker = document.createTreeWalker(probeEl, NodeFilter.SHOW_TEXT, null);
+          let lastNode = null;
+          let lastCharIdx = -1;
+          let cur = walker.nextNode();
+          while (cur) {
+            const val = cur.nodeValue || '';
+            for (let i = val.length - 1; i >= 0; i--) {
+              const ch = val[i];
+              if (ch !== '\u00AD' && !/\s/.test(ch)) {
+                lastNode = cur;
+                lastCharIdx = i;
+                break;
+              }
+            }
+            cur = walker.nextNode();
+          }
+          if (lastNode && lastCharIdx >= 0) {
+            const range = document.createRange();
+            range.setStart(lastNode, lastCharIdx);
+            range.setEnd(lastNode, lastCharIdx + 1);
+            const charRect = range.getBoundingClientRect();
+            if (charRect.width > 0 || charRect.right > probeRect.left) {
+              const lineWidth = Math.max(0, charRect.right - probeRect.left);
+              fillRatio = Math.min(1, lineWidth / colWidth);
+              slackPx = Math.max(0, probeRect.right - charRect.right);
+            }
           }
         } finally {
-          probeEl.style.textAlign = prevAlign;
-          probeEl.style.textAlignLast = prevAlignLast;
+          probeEl.style.removeProperty('text-align-last');
         }
         return { fillRatio, slackPx };
       }
@@ -8172,8 +8385,11 @@ Lorem ipsum dolor sit amet, consectetur adipiscing elit. Proin eget tortor risus
             else if (dropCapStyle === 'smallcaps_bold_3') contentToProcess = wrapLeadInWordsInHtml(rawContent, 3, true);
             else if (dropCapStyle === 'smallcaps_bold_5') contentToProcess = wrapLeadInWordsInHtml(rawContent, 5, true);
           }
-          if (currentHyphenation && !['title_page', 'copyright', 'part_banner', 'table_of_contents', 'half_title', 'dedication'].includes(section.subType || '')) {
-            contentToProcess = hyphenateHtmlClient(contentToProcess);
+          if (!['title_page', 'copyright', 'part_banner', 'table_of_contents', 'half_title', 'dedication'].includes(section.subType || '')) {
+            contentToProcess = applyMicroTypographyClient(contentToProcess);
+            if (currentHyphenation) {
+              contentToProcess = hyphenateHtmlClient(contentToProcess);
+            }
           }
 
           function maybeInsertBlankVersoAfterPartBanner() {
@@ -8427,17 +8643,49 @@ Lorem ipsum dolor sit amet, consectetur adipiscing elit. Proin eget tortor risus
                     }
                   }
 
-                  // Sub-case 2: Prose word-level split
+                  // Sub-case 2: Prose word-level split (with InDesign-style gentle tracking pull-back/loosen for widows & chapter endings)
+                  const PULL_BACK_TRACK_CLASSES = ['folio-track-tight-1', 'folio-track-tight-2', 'folio-track-tight-3'];
+                  const LOOSEN_TRACK_CLASSES = ['folio-track-loose-1', 'folio-track-loose-2'];
+
+                  // Chapter-end 1-line orphan pull-back: if the final block of a section is a short 1-line paragraph that just barely overflowed,
+                  // try gently tightening (-0.8% to -2.0%) the preceding multi-line paragraph on the page to pull it back onto this page.
+                  if (!splitSuccess && blocks.length === 1 && existingContent.length > 0) {
+                    const prevPara = bodyEl.lastElementChild;
+                    const nextWordCount = (nextBlock.textContent || '').trim().split(/\s+/).filter(Boolean).length;
+                    if (prevPara && prevPara.tagName === 'P' &&
+                        !prevPara.classList.contains('paragraph-spacer') &&
+                        !prevPara.classList.contains('paragraph-split-head') &&
+                        nextWordCount > 0 && nextWordCount <= 16 &&
+                        prevPara.offsetHeight >= bodyLinePx * 3.5) {
+                      for (const trackCls of PULL_BACK_TRACK_CLASSES) {
+                        prevPara.classList.add(trackCls);
+                        bodyEl.appendChild(nextBlock);
+                        const fitsNow = bodyEl.scrollHeight <= maxBodyHeight;
+                        if (fitsNow) {
+                          blocks.shift();
+                          splitSuccess = true;
+                          break;
+                        }
+                        bodyEl.removeChild(nextBlock);
+                        prevPara.classList.remove(trackCls);
+                      }
+                      if (splitSuccess) break;
+                    }
+                  }
+
                   if (!splitSuccess && (existingContent.length === 0 || remainingSpace >= minRemainingForSplit)) {
                     const words = (nextBlock.textContent || '').trim().split(/\s+/).filter(Boolean);
-                    const minWordsRequired = existingContent.length > 0 ? 16 : 3;
+                    const minWordsRequired = existingContent.length > 0 ? 12 : 3;
                     if (words.length >= minWordsRequired) {
                       const probe = nextBlock.cloneNode(false);
                       probe.classList.add('paragraph-split-head');
                       let best = 0;
                       let headLineOk = existingContent.length === 0;
                       let committedSplitRes = null;
-                      let shouldJustifyLastLine = true;
+                      let shouldJustifyLastLine = false;
+                      let useMicroTight = false;
+                      let pulledBackWholeClass = null;
+                      let appliedTrackingClass = null;
                       try {
                         bodyEl.appendChild(probe);
                         let low = existingContent.length > 0 ? 4 : 1;
@@ -8452,67 +8700,158 @@ Lorem ipsum dolor sit amet, consectetur adipiscing elit. Proin eget tortor risus
                             high = mid - 1;
                           }
                         }
+                        const lh = parseFloat(window.getComputedStyle(probe).lineHeight) || bodyLinePx;
                         if (best > 0 && existingContent.length > 0) {
-                          const measureHead = (wordIdx) => {
+                          const measureHead = (wordIdx, trackCls = null) => {
+                            probe.classList.remove(...PULL_BACK_TRACK_CLASSES, ...LOOSEN_TRACK_CLASSES);
+                            if (trackCls) probe.classList.add(trackCls);
                             probe.classList.add('paragraph-split-head');
                             probe.style.removeProperty('text-indent');
                             probe.innerHTML = splitParagraphHtmlAtWord(originalHtml, wordIdx).headHtml;
                             return probe.offsetHeight;
                           };
-                          const measureTail = (wordIdx) => {
-                            probe.classList.remove('paragraph-split-head');
+                          const measureTail = (wordIdx, trackCls = null) => {
+                            probe.classList.remove('paragraph-split-head', ...PULL_BACK_TRACK_CLASSES, ...LOOSEN_TRACK_CLASSES);
+                            if (trackCls) probe.classList.add(trackCls);
                             probe.style.setProperty('text-indent', '0', 'important');
                             probe.innerHTML = splitParagraphHtmlAtWord(originalHtml, wordIdx).tailHtml;
                             return probe.offsetHeight;
                           };
 
-                          const lh = parseFloat(window.getComputedStyle(probe).lineHeight) || bodyLinePx;
                           let headH = measureHead(best);
                           let tailH = measureTail(best);
 
-                          // Widow guard (widows: 2): pull one line to next page if tail would be 1 orphan line
-                          if (tailH < lh * 1.65 && headH >= lh * 2.65 && best > 4) {
-                            let adjLow = 4;
-                            let adjHigh = best - 1;
-                            let adjustedBest = best;
-                            while (adjLow <= adjHigh) {
-                              const mid = Math.floor((adjLow + adjHigh) / 2);
-                              if (measureHead(mid) <= headH - lh * 0.5) {
-                                adjustedBest = mid;
-                                adjLow = mid + 1;
-                              } else {
-                                adjHigh = mid - 1;
+                          // Widow guard (widows: 2): prefer InDesign gentle tracking pull-back (-0.8%..-2.0%) -> gentle loosen (+1.0%..+1.5%) -> push 1 line forward
+                          if (tailH < lh * 1.65) {
+                            // Tier 1 (Preferred): Gently tighten tracking (-0.8% to -2.0%) across the entire paragraph to pull the single stray line back onto this page
+                            probe.classList.remove('paragraph-split-head', ...PULL_BACK_TRACK_CLASSES, ...LOOSEN_TRACK_CLASSES);
+                            probe.style.removeProperty('text-indent');
+                            probe.innerHTML = originalHtml;
+                            for (const trackCls of PULL_BACK_TRACK_CLASSES) {
+                              probe.classList.add(trackCls);
+                              if (bodyEl.scrollHeight <= maxBodyHeight) {
+                                pulledBackWholeClass = trackCls;
+                                break;
+                              }
+                              probe.classList.remove(trackCls);
+                            }
+
+                            // Tier 2: If stray line was too long to pull back and current page has 4+ lines of this paragraph,
+                            // gently loosen (+1.0% to +1.5%) so 2-3 extra words wrap to the next page (giving 2 lines there without leaving this page 1 line short)
+                            if (!pulledBackWholeClass && headH >= lh * 3.65) {
+                              for (const trackCls of LOOSEN_TRACK_CLASSES) {
+                                probe.classList.remove(...PULL_BACK_TRACK_CLASSES, ...LOOSEN_TRACK_CLASSES);
+                                probe.classList.add('paragraph-split-head', trackCls);
+                                probe.style.removeProperty('text-indent');
+                                let lLow = 4;
+                                let lHigh = words.length - 4;
+                                let lBest = 0;
+                                while (lLow <= lHigh) {
+                                  const mid = Math.floor((lLow + lHigh) / 2);
+                                  probe.innerHTML = splitParagraphHtmlAtWord(originalHtml, mid).headHtml;
+                                  if (bodyEl.scrollHeight <= maxBodyHeight) {
+                                    lBest = mid;
+                                    lLow = mid + 1;
+                                  } else {
+                                    lHigh = mid - 1;
+                                  }
+                                }
+                                if (lBest > 0) {
+                                  const lHeadH = measureHead(lBest, trackCls);
+                                  const lTailH = measureTail(lBest, trackCls);
+                                  if (lHeadH >= headH - 2 && lHeadH >= lh * 1.65 && lTailH >= lh * 1.65) {
+                                    best = lBest;
+                                    headH = lHeadH;
+                                    tailH = lTailH;
+                                    appliedTrackingClass = trackCls;
+                                    break;
+                                  }
+                                }
+                                probe.classList.remove(trackCls);
                               }
                             }
-                            if (adjustedBest < best) {
-                              best = adjustedBest;
-                              headH = measureHead(best);
-                              tailH = measureTail(best);
+
+                            // Tier 3 (Fallback): Push one full line forward onto the next page so both pages have >= 2 lines
+                            if (!pulledBackWholeClass && !appliedTrackingClass && headH >= lh * 2.65 && best > 4) {
+                              let adjLow = 4;
+                              let adjHigh = best - 1;
+                              let adjustedBest = best;
+                              while (adjLow <= adjHigh) {
+                                const mid = Math.floor((adjLow + adjHigh) / 2);
+                                if (measureHead(mid) <= headH - lh * 0.5) {
+                                  adjustedBest = mid;
+                                  adjLow = mid + 1;
+                                } else {
+                                  adjHigh = mid - 1;
+                                }
+                              }
+                              if (adjustedBest < best) {
+                                best = adjustedBest;
+                                headH = measureHead(best);
+                                tailH = measureTail(best);
+                              }
                             }
                           }
 
-                          headLineOk = headH >= lh * 1.65 && tailH >= lh * 1.65;
+                          headLineOk = Boolean(pulledBackWholeClass) || (headH >= lh * 1.65 && tailH >= lh * 1.65);
                         }
 
-                        if (best > 0 && headLineOk) {
+                        if (!pulledBackWholeClass && best > 0 && headLineOk) {
                           let splitRes = splitParagraphHtmlAtWord(originalHtml, best);
+                          probe.classList.remove(...PULL_BACK_TRACK_CLASSES, ...LOOSEN_TRACK_CLASSES);
+                          if (appliedTrackingClass) probe.classList.add(appliedTrackingClass);
                           probe.classList.add('paragraph-split-head');
                           probe.style.removeProperty('text-indent');
                           probe.innerHTML = splitRes.headHtml;
+                          const allowedHeadHeight = probe.offsetHeight + 2;
                           let lastMetrics = measureLastLineSlack(probe);
-                          if (lastMetrics.fillRatio < 0.90 && lastMetrics.slackPx > 24) {
+
+                          // 1. Try breaking next word at soft/real hyphen whenever line has > 14px slack
+                          if (lastMetrics.slackPx > 14) {
                             const hyphCandidates = getNextWordHyphenCandidates(splitRes.headHtml, splitRes.tailHtml, currentHyphenation);
+                            let hyphApplied = false;
                             for (const cand of hyphCandidates) {
                               probe.innerHTML = cand.headHtml;
-                              if (bodyEl.scrollHeight <= maxBodyHeight) {
+                              if (probe.offsetHeight <= allowedHeadHeight && bodyEl.scrollHeight <= maxBodyHeight) {
                                 splitRes = cand;
                                 lastMetrics = measureLastLineSlack(probe);
+                                hyphApplied = true;
                                 break;
                               }
                             }
+                            if (!hyphApplied) {
+                              probe.innerHTML = splitRes.headHtml;
+                            }
                           }
+
+                          // 2. If still > 18px slack (e.g. short unhyphenatable word barely missed),
+                          // try imperceptible -0.01em micro-tracking to pull that word onto the same line cleanly
+                          if (!appliedTrackingClass && lastMetrics.slackPx > 18 && best + 1 <= words.length - 4) {
+                            const pullCandidate = splitParagraphHtmlAtWord(originalHtml, best + 1);
+                            let nextTailOk = existingContent.length === 0;
+                            if (!nextTailOk) {
+                              probe.classList.remove('paragraph-split-head');
+                              probe.style.setProperty('text-indent', '0', 'important');
+                              probe.innerHTML = pullCandidate.tailHtml;
+                              nextTailOk = probe.offsetHeight >= lh * 1.65;
+                            }
+                            probe.classList.add('paragraph-split-head', 'paragraph-split-head-tight');
+                            probe.style.removeProperty('text-indent');
+                            probe.innerHTML = pullCandidate.headHtml;
+                            if (nextTailOk && probe.offsetHeight <= allowedHeadHeight && bodyEl.scrollHeight <= maxBodyHeight) {
+                              best = best + 1;
+                              splitRes = pullCandidate;
+                              useMicroTight = true;
+                              lastMetrics = measureLastLineSlack(probe);
+                            } else {
+                              probe.classList.remove('paragraph-split-head-tight');
+                              probe.innerHTML = splitRes.headHtml;
+                            }
+                          }
+
                           committedSplitRes = splitRes;
-                          shouldJustifyLastLine = lastMetrics.fillRatio >= 0.85 || lastMetrics.slackPx <= 52;
+                          // Only justify the split final line when naturally full (<= 20px slack & >= 94.5% width)
+                          shouldJustifyLastLine = lastMetrics.fillRatio >= 0.945 && lastMetrics.slackPx <= 20;
                         }
                       } finally {
                         if (probe.parentNode === bodyEl) {
@@ -8520,15 +8859,35 @@ Lorem ipsum dolor sit amet, consectetur adipiscing elit. Proin eget tortor risus
                         }
                       }
 
+                      if (pulledBackWholeClass) {
+                        nextBlock.classList.add(pulledBackWholeClass);
+                        bodyEl.appendChild(nextBlock);
+                        blocks.shift();
+                        splitSuccess = true;
+                        break;
+                      }
+
                       if (best > 0 && headLineOk && committedSplitRes) {
-                        const baseClass = (nextBlock.className || '').replace(/\bparagraph-split-head(?:-loose)?\b/g, '').trim();
+                        const baseClass = (nextBlock.className || '')
+                          .replace(/\bparagraph-split-head(?:-(?:loose|tight))?\b/g, '')
+                          .replace(/\bfolio-track-(?:tight|loose)-[123]\b/g, '')
+                          .trim();
+                        const headClasses = [];
+                        if (baseClass) headClasses.push(baseClass);
+                        headClasses.push(shouldJustifyLastLine ? 'paragraph-split-head' : 'paragraph-split-head-loose');
+                        if (appliedTrackingClass) headClasses.push(appliedTrackingClass);
+                        else if (useMicroTight) headClasses.push('paragraph-split-head-tight');
                         const headP = document.createElement('p');
-                        headP.className = (baseClass ? baseClass + ' ' : '') + (shouldJustifyLastLine ? 'paragraph-split-head' : 'paragraph-split-head-loose');
+                        headP.className = headClasses.join(' ');
                         headP.innerHTML = committedSplitRes.headHtml;
                         bodyEl.appendChild(headP);
 
+                        const tailClasses = [];
+                        if (baseClass) tailClasses.push(baseClass);
+                        tailClasses.push('paragraph-continuation');
+                        if (appliedTrackingClass) tailClasses.push(appliedTrackingClass);
                         const tailP = document.createElement('p');
-                        tailP.className = (baseClass ? baseClass + ' ' : '') + 'paragraph-continuation';
+                        tailP.className = tailClasses.join(' ');
                         tailP.style.setProperty('text-indent', '0', 'important');
                         tailP.innerHTML = committedSplitRes.tailHtml;
                         blocks[0] = tailP;
@@ -8924,6 +9283,7 @@ Lorem ipsum dolor sit amet, consectetur adipiscing elit. Proin eget tortor risus
       readingArea.style.setProperty('--para-spacing', currentParagraphStyle === 'block' ? '0.8em' : '0');
       readingArea.style.setProperty('--scene-break-symbol', `"${currentSceneBreakSymbol.replace(/"/g, '\\"')}"`);
       readingArea.style.setProperty('--body-hyphens', currentHyphenation ? 'auto' : 'none');
+      readingArea.style.setProperty('--body-numeric-variant', currentOldstyleFigures ? 'oldstyle-nums proportional-nums' : 'lining-nums proportional-nums');
 
       readingArea.classList.add(`folio-section-${activeSection?.subType || 'chapter'}`);
       const shouldApplyDropCap = dropCapEnabled && activeSection?.subType !== 'part_banner' && (activeSection?.dropCap ?? (activeSection?.type === 'body'));
@@ -8965,6 +9325,9 @@ Lorem ipsum dolor sit amet, consectetur adipiscing elit. Proin eget tortor risus
         else if (dropCapStyle === 'smallcaps_bold_5') rawContent = wrapLeadInWordsInHtml(rawContent, 5, true);
       }
       
+      if (!['title_page', 'copyright', 'part_banner', 'table_of_contents', 'half_title', 'dedication'].includes(activeSection?.subType || '')) {
+        rawContent = applyMicroTypographyClient(rawContent);
+      }
       if (isTitlePage) {
         readingArea.innerHTML = rawContent.includes('title-page-container')
           ? rawContent
@@ -10264,6 +10627,7 @@ language: "${meta.language || 'en-US'}"
           --scene-break-symbol: "${currentSceneBreakSymbol.replace(/"/g, '\\"')}";
           --body-hyphens: ${currentHyphenation ? 'auto' : 'none'};
           --body-letter-spacing: ${currentLetterSpacing || '0em'};
+          --body-numeric-variant: ${currentOldstyleFigures ? 'oldstyle-nums proportional-nums' : 'lining-nums proportional-nums'};
         }
         @page {
           size: ${printBleedEnabled ? `${(parseFloat(dim.width) + 0.125).toFixed(3)}in ${(parseFloat(dim.height) + 0.25).toFixed(3)}in` : `${dim.width} ${dim.height}`};
@@ -10459,6 +10823,9 @@ language: "${meta.language || 'en-US'}"
         const chk = document.getElementById('hyphenation-check');
         if (chk) chk.checked = currentHyphenation;
       }
+      currentOldstyleFigures = Boolean(project.theme?.typography?.oldstyleFigures === true);
+      const oldstyleChk = document.getElementById('oldstyle-figures-check');
+      if (oldstyleChk) oldstyleChk.checked = currentOldstyleFigures;
       if (typeof project.theme?.dropCaps?.enabled === 'boolean') {
         dropCapEnabled = project.theme.dropCaps.enabled;
         const chk = document.getElementById('dropcap-check');
@@ -10656,6 +11023,7 @@ language: "${meta.language || 'en-US'}"
       currentProject.theme.typography.paragraphIndent = currentParagraphStyle === 'block' ? '0' : '1.5em';
       currentProject.theme.typography.paragraphSpacing = currentParagraphStyle === 'block' ? '0.8em' : '0em';
       currentProject.theme.typography.hyphenation = currentHyphenation;
+      currentProject.theme.typography.oldstyleFigures = currentOldstyleFigures;
       currentProject.theme.typography.customFonts = customFonts;
 
       currentProject.theme.sceneBreak = {

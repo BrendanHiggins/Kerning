@@ -119,6 +119,7 @@ export interface TypographyTheme {
   chapterTitleUnderline?: boolean;
   justifyText: boolean;   // true for classic trade book justification
   hyphenation: boolean;   // true for automatic hyphenation
+  oldstyleFigures?: boolean; // true for proportional oldstyle numerals in running prose
   orphans: number;        // default: 2
   widows: number;         // default: 2
   customFonts?: CustomFontDefinition[];

@@ -15,6 +15,7 @@
 
 import { BookProject, BookSection } from '../../types/book.js';
 import { ThemeEngine } from '../../engine/theme-engine.js';
+import { applyMicroTypography } from '../../engine/micro-typography.js';
 import { ZipPackager } from './zip-packager.js';
 
 export interface EpubBuildResult {
@@ -738,6 +739,11 @@ ${renderNavPoints(tocTree, '    ')}
       contentHtml = this.wrapLeadInWords(contentHtml, count, isBold);
     }
 
+    const nonMicroTypeSubTypes = new Set(['title_page', 'copyright', 'part_banner', 'table_of_contents', 'half_title', 'dedication']);
+    if (contentHtml && !nonMicroTypeSubTypes.has(section.subType || '')) {
+      contentHtml = applyMicroTypography(contentHtml);
+    }
+
     contentHtml = this.sanitizeHtmlForXhtml(contentHtml);
     const headerHtml = this.sanitizeHtmlForXhtml(this.generateSectionHeader(section, project));
 
@@ -1048,8 +1054,18 @@ p {
   margin-bottom: ${paraSpacing};
   text-indent: ${textIndent};
   color: inherit;
+  ${typography.oldstyleFigures ? 'font-variant-numeric: oldstyle-nums proportional-nums;' : ''}
   ${typography.justifyText ? 'text-align: justify;' : 'text-align: left;'}
   ${typography.hyphenation ? 'hyphens: auto; -webkit-hyphens: auto;' : 'hyphens: none; -webkit-hyphens: none;'}
+}
+
+em.italic-punct-kern,
+i.italic-punct-kern {
+  padding-right: 0.07em;
+}
+
+h1, h2, h3, h4, blockquote, .inset-text, table, code, pre {
+  font-variant-numeric: lining-nums;
 }
 
 ul, ol {
